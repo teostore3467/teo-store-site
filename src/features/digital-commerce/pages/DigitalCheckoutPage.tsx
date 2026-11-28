@@ -42,11 +42,16 @@ type PaymentMethod = {
 
 type CheckoutQuote = { plan_id: string; original_price: number; total_mru: number; discount_mru: number; currency: string; checkout_enabled: boolean; discount_type: string; coupon_code?: string | null }
 
+function isFreeCouponQuote(q: CheckoutQuote | null): boolean {
+  return !!q && q.checkout_enabled === true && q.currency === 'MRU' && q.discount_type === 'coupon' &&
+    q.total_mru === 0 && q.original_price > 0 && q.discount_mru === q.original_price && Boolean(q.coupon_code?.trim())
+}
+
 async function fetchCheckoutQuote(planId: string, coupon: string | null): Promise<CheckoutQuote> {
   const { data, error } = await supabase.rpc('teo_v6_checkout_quote', { p_plan_id: planId, p_coupon_code: coupon })
   if (error) throw new Error(error.message)
   const q = data as CheckoutQuote | null
-  if (!q || q.plan_id !== planId || q.currency !== 'MRU' || typeof q.checkout_enabled !== 'boolean' || !Number.isFinite(Number(q.total_mru)) || Number(q.total_mru) <= 0 || !Number.isFinite(Number(q.original_price)) || Number(q.total_mru) > Number(q.original_price)) throw new Error('INVALID_QUOTE')
+  if (!q || q.plan_id !== planId || q.currency !== 'MRU' || typeof q.checkout_enabled !== 'boolean' || q.total_mru == null || !Number.isFinite(Number(q.total_mru)) || Number(q.total_mru) < 0 || !Number.isFinite(Number(q.original_price)) || Number(q.original_price) <= 0 || Number(q.total_mru) > Number(q.original_price) || (Number(q.total_mru) === 0 && (!q.coupon_code || q.discount_type !== 'coupon' || q.checkout_enabled !== true || Number(q.discount_mru) !== Number(q.original_price)))) throw new Error('INVALID_QUOTE')
   return { ...q, original_price: Number(q.original_price), total_mru: Number(q.total_mru), discount_mru: Number(q.original_price) - Number(q.total_mru) }
 }
 
@@ -293,11 +298,12 @@ function DigitalCheckoutPage() {
     return !field.required || (field.type === 'checkbox' ? value === true : typeof value === 'string' && value.trim().length > 0)
   })
   const quoteReady = Boolean(quote && quote.checkout_enabled === true && quote.plan_id === planDatabaseId && !quoteBusy && quote.original_price === Number(selectedPlan.price))
-  const canConfirmPayment = Boolean(quoteReady && customerName.trim() && customerPhone.trim() && selectedPayment &&
-    paymentSenderNumber.trim() && paymentProofFile && fieldsComplete && !isSubmitting && !uncertainSubmission)
+  const freeQuote = quoteReady && isFreeCouponQuote(quote) && Boolean(appliedCoupon && appliedCoupon === quote?.coupon_code)
+  const canConfirmPayment = Boolean(quoteReady && customerName.trim() && customerPhone.trim() &&
+    (freeQuote || (selectedPayment && paymentSenderNumber.trim() && paymentProofFile)) && fieldsComplete && !isSubmitting && !uncertainSubmission)
 
   const handleSubmitOrder = async () => {
-    if (submittingRef.current || !canConfirmPayment || !selectedPayment || !paymentProofFile) return
+    if (submittingRef.current || !canConfirmPayment) return
     submittingRef.current = true
     setIsSubmitting(true)
     setSubmissionError(null)
@@ -310,6 +316,39 @@ function DigitalCheckoutPage() {
         navigate(`/connexion?redirect=${encodeURIComponent(location.pathname + location.search)}`, { replace: true })
         return
       }
+      if (freeQuote) {
+        if (!quote || !appliedCoupon || !isDatabaseId(planDatabaseId) || !isDatabaseId(groupDatabaseId)) throw new Error('INVALID_FREE_COUPON')
+        const currentQuote = await fetchCheckoutQuote(planDatabaseId, appliedCoupon)
+        if (!isFreeCouponQuote(currentQuote) || currentQuote.coupon_code !== appliedCoupon || currentQuote.original_price !== quote.original_price) {
+          throw new Error(t('تغيرت صلاحية الكوبون أو السعر. تحقق من الكوبون مجددًا.', 'La validité du code ou le prix a changé. Vérifiez le coupon.'))
+        }
+        const emailField = fields.find(field => field.type === 'email')
+        const emailValue = emailField ? customerValues[emailField.id] : undefined
+        const customerEmail = typeof emailValue === 'string' && emailValue.trim() ? emailValue.trim() : auth.user.email ?? ''
+        rpcStarted = true
+        const { data, error, status } = await supabase.rpc('teo_customer_redeem_free_coupon_v1', {
+          p_service_slug: service.slug,
+          p_group_id: groupDatabaseId,
+          p_plan_id: planDatabaseId,
+          p_customer_name: customerName.trim(),
+          p_customer_phone: customerPhone.trim(),
+          p_customer_email: customerEmail,
+          p_customer_values: { ...customerValues },
+          p_coupon_code: appliedCoupon,
+          p_expected_original_price: currentQuote.original_price,
+        })
+        if (error) {
+          if (status >= 400 && status < 500 && status !== 408) rpcStarted = false
+          throw error
+        }
+        const order = Array.isArray(data) ? data[0] : data
+        if (typeof order?.order_number !== 'string' || !order.order_number.trim() || Number(order.total_amount) !== 0 || order.currency !== 'MRU') {
+          throw new Error(t('تعذّر التحقق من الطلب. راجع طلباتك.', 'Commande non vérifiée. Consultez vos commandes.'))
+        }
+        navigate(`/commande/${order.order_number}`, { replace: true })
+        return
+      }
+      if (!selectedPayment || !paymentProofFile) throw new Error('PAYMENT_PROOF_REQUIRED')
       const { data: method, error: methodError } = await supabase.from('payment_methods')
         .select('code,payment_number').eq('code', selectedPayment.code).eq('is_active', true).eq('payment_currency', 'MRU').maybeSingle()
       if (methodError) throw methodError
@@ -422,7 +461,7 @@ function DigitalCheckoutPage() {
       <h1 className="mt-3 text-[26px] font-black tracking-tight text-slate-950 sm:text-3xl lg:text-4xl">{t('أكمل طلبك', 'Finalisez votre commande')}</h1>
       <p className="mt-2 max-w-xl text-sm leading-5 text-slate-500 sm:text-sm">{t('أدخل معلوماتك، ادفع من تطبيقك، ثم ارفع إثبات الدفع.', 'Renseignez vos informations, payez depuis votre application puis ajoutez votre preuve de paiement.')}</p>
       <div className="mt-5 grid grid-cols-3 gap-2" aria-label={t('مراحل الطلب', 'Étapes de commande')}>
-        {[[t('معلوماتك','Coordonnées'), Boolean(customerName.trim() && customerPhone.trim())], [t('الخدمة','Service'), fieldsComplete], [t('الدفع','Paiement'), Boolean(selectedPayment && paymentSenderNumber.trim() && paymentProofFile)]].map(([label, done], index) => <div key={index} className="rounded-xl border border-slate-200 bg-white p-3 text-xs font-bold"><span className={done ? 'text-emerald-600' : 'text-blue-600'}>{done ? '✓' : index + 1}</span> {label}</div>)}
+        {[[t('معلوماتك','Coordonnées'), Boolean(customerName.trim() && customerPhone.trim())], [t('الخدمة','Service'), fieldsComplete], [t('الدفع','Paiement'), Boolean(freeQuote || (selectedPayment && paymentSenderNumber.trim() && paymentProofFile))]].map(([label, done], index) => <div key={index} className="rounded-xl border border-slate-200 bg-white p-3 text-xs font-bold"><span className={done ? 'text-emerald-600' : 'text-blue-600'}>{done ? '✓' : index + 1}</span> {label}</div>)}
       </div>
       <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         <fieldset disabled={isSubmitting || uncertainSubmission} className="min-w-0 space-y-4">
@@ -465,7 +504,7 @@ function DigitalCheckoutPage() {
             {instructions && <div className="mt-3 rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs leading-5 text-slate-600"><strong>{t('التعليمات', 'Instructions')}</strong><p className="whitespace-pre-wrap break-words">{instructions}</p></div>}
           </section>
           <section className={panel}>
-            <SectionTitle number={3} title={t('الدفع', 'Paiement')} subtitle={t('اختر تطبيق الدفع واتبع الخطوات', 'Choisissez votre application et suivez les étapes')} />
+            <SectionTitle number={3} title={t('الدفع', 'Paiement')} subtitle={freeQuote ? t('كوبون مجاني صالح — لا يلزم دفع', 'Coupon gratuit valide — aucun paiement requis') : t('اختر تطبيق الدفع واتبع الخطوات', 'Choisissez votre application et suivez les étapes')} />
             <div className="mt-4 rounded-xl border border-slate-200 p-3 text-sm">
               {quote?.checkout_enabled === false &&
   <p role="alert" className="mb-3 rounded-xl bg-amber-100 p-3 font-bold text-amber-900">
@@ -480,7 +519,7 @@ function DigitalCheckoutPage() {
               {quoteReady && quote?.checkout_enabled && quote.discount_type !== 'flash_sale' && <><label className="font-bold">{t('رمز التخفيض', 'Code promotionnel')}</label><div className="mt-2 flex gap-2"><input className={inputClass} maxLength={40} value={couponInput} disabled={Boolean(selectedPaymentCode) || quote.discount_type === 'flash_sale'} onChange={e => setCouponInput(e.target.value)} /><button type="button" className="rounded-xl bg-blue-600 px-3 text-white disabled:opacity-50" disabled={Boolean(selectedPaymentCode) || !couponInput.trim() || quote.discount_type === 'flash_sale'} onClick={() => void applyCoupon(couponInput.trim().toUpperCase())}>{t('تطبيق', 'Appliquer')}</button></div>{appliedCoupon && <p className="mt-2 text-sm font-semibold text-emerald-600">{t('الكوبون المطبق', 'Code appliqué')} : {appliedCoupon}</p>}{appliedCoupon && <button type="button" disabled={Boolean(selectedPaymentCode)} className="mt-2 text-blue-600" onClick={() => void applyCoupon(null)}>{t('إزالة الكوبون', 'Retirer le code')}</button>}{quote.discount_mru > 0 && <p className="mt-2 font-bold text-emerald-600">{t('التخفيض', 'Réduction')} : {quote.discount_mru} MRU</p>}</>}
               {quoteError && <p role="alert" className="mt-2 text-red-600">{t('تعذر تطبيق السعر أو الكوبون. تحقق من صلاحيته.', 'Prix ou code non validé. Vérifiez sa disponibilité.')}</p>}
             </div>
-            {paymentMethodsLoading ? <div className="mt-5 rounded-2xl bg-slate-50 p-5 text-center text-xs">{t('جارٍ تحميل وسائل الدفع...', 'Chargement des moyens de paiement...')}</div>
+            {freeQuote ? <div role="status" className="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm font-bold text-emerald-800">{t('خصم 100% — إجمالي الطلب 0 MRU. لا تحول أي مبلغ ولا ترفع إثبات دفع.', 'Remise de 100 % — total 0 MRU. Aucun virement ni justificatif requis.')}</div> : paymentMethodsLoading ? <div className="mt-5 rounded-2xl bg-slate-50 p-5 text-center text-xs">{t('جارٍ تحميل وسائل الدفع...', 'Chargement des moyens de paiement...')}</div>
               : paymentMethods.length ? <div className="mt-4 grid grid-cols-4 gap-x-1 gap-y-3 sm:grid-cols-5 sm:gap-x-2">{paymentMethods.map(method => {
                 const selected = method.code === selectedPaymentCode
                 return <button type="button" key={method.id} aria-pressed={selected}
@@ -490,7 +529,7 @@ function DigitalCheckoutPage() {
                   <span className="mt-1.5 block break-words text-[10px] leading-tight font-semibold sm:text-xs">{(isArabic ? method.name_ar : method.name_fr) || method.name}</span>
                 </button>
               })}</div> : <div className="mt-4 rounded-2xl bg-amber-50 p-4 text-center text-xs text-amber-700">{t('لا توجد وسيلة دفع متاحة حاليًا.', 'Aucun moyen de paiement n’est disponible actuellement.')}</div>}
-            {quoteReady && selectedPayment && <div className="mt-5 space-y-4">
+            {!freeQuote && quoteReady && selectedPayment && <div className="mt-5 space-y-4">
               <div className="overflow-hidden rounded-[22px] bg-slate-950 text-white">
                 <div className="p-4 sm:p-5"><div className="flex items-center gap-3">
                   <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-white"><PaymentLogo method={selectedPayment} /></div>
@@ -541,16 +580,16 @@ function DigitalCheckoutPage() {
               <h2 className="mt-2 text-base font-black">{serviceName}</h2><p className="mt-1 text-xs text-slate-400">{groupName} · {planLabel}</p></div>
             <div className="space-y-3 p-5">
               {[[t('الخدمة', 'Service'), serviceName], [t('الخطة', 'Formule'), planLabel], [t('طريقة التسليم','Mode de livraison'), fulfillmentLabel]].map(([label, value]) => <div key={label} className="flex items-center justify-between gap-4 rounded-xl bg-slate-50 p-3 text-xs"><span className="text-slate-400">{label}</span><strong>{value}</strong></div>)}
-              {selectedPayment && <div className="flex items-center gap-3 rounded-xl bg-emerald-50 p-3"><div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white"><PaymentLogo method={selectedPayment} /></div>
+              {!freeQuote && selectedPayment && <div className="flex items-center gap-3 rounded-xl bg-emerald-50 p-3"><div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white"><PaymentLogo method={selectedPayment} /></div>
                 <div className="text-xs text-emerald-800"><p>{t('طريقة الدفع', 'Paiement')}</p><strong>{selectedPayment.name}</strong></div></div>}
               {quoteReady && quote && quote.discount_mru > 0 && <div className="space-y-2 text-sm"><div className="flex justify-between"><span>{t('السعر الأصلي', 'Prix initial')}</span><del>{quote.original_price} MRU</del></div><div className="flex justify-between text-emerald-600"><span>{t('التخفيض', 'Réduction')}</span><strong>−{quote.discount_mru} MRU</strong></div></div>}
               <div className="flex items-center justify-between gap-4 rounded-xl bg-slate-950 p-4 text-white"><span className={smallTitle}>{t('المبلغ المطلوب', 'Montant à payer')}</span><strong dir="ltr" className="text-lg">{totalLabel}</strong></div>
               <button type="button" disabled={!canConfirmPayment} onClick={() => void handleSubmitOrder()} className="h-12 w-full rounded-[14px] bg-blue-600 text-xs font-black text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400">
-                {isSubmitting ? t('جارٍ إرسال الطلب...', 'Envoi en cours...') : t('إرسال الطلب للمراجعة', 'Envoyer la commande')}
+                {isSubmitting ? t('جارٍ إرسال الطلب...', 'Envoi en cours...') : freeQuote ? t('تأكيد الطلب المجاني', 'Confirmer ma commande gratuite') : t('إرسال الطلب للمراجعة', 'Envoyer la commande')}
               </button>
               {uncertainSubmission && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">{t('قد يكون الطلب قد سُجل. تحقق من طلباتك أو تواصل مع الدعم قبل إعادة المحاولة. لا تدفع مرة أخرى.', 'La commande a peut-être été enregistrée. Vérifiez vos commandes ou contactez le support avant de réessayer. Ne payez pas à nouveau.')}</p>}
               {submissionError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-xs text-red-600">{submissionError}</p>}
-              {!isSubmitting && !uncertainSubmission && <p className={`text-center text-xs ${canConfirmPayment ? 'font-bold text-emerald-600' : 'text-slate-400'}`}>{canConfirmPayment ? t('كل شيء جاهز لإرسال الطلب ✓', 'Tout est prêt pour envoyer la commande ✓') : t('أكمل المعلومات واختر طريقة الدفع وارفع الإثبات لتفعيل الزر.', 'Complétez les informations, choisissez un moyen de paiement et ajoutez la preuve.')}</p>}
+              {!isSubmitting && !uncertainSubmission && <p className={`text-center text-xs ${canConfirmPayment ? 'font-bold text-emerald-600' : 'text-slate-400'}`}>{canConfirmPayment ? t('كل شيء جاهز لإرسال الطلب ✓', 'Tout est prêt pour envoyer la commande ✓') : freeQuote ? t('أكمل معلومات الزبون والخدمة لتأكيد الطلب المجاني.', 'Complétez les informations client et service pour confirmer la commande gratuite.') : t('أكمل المعلومات واختر طريقة الدفع وارفع الإثبات لتفعيل الزر.', 'Complétez les informations, choisissez un moyen de paiement et ajoutez la preuve.')}</p>}
             </div>
           </div>
           <div className="mt-4 rounded-[18px] border border-slate-200 bg-white p-4">
