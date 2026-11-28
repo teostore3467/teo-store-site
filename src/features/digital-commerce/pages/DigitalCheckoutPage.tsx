@@ -55,6 +55,37 @@ async function fetchCheckoutQuote(planId: string, coupon: string | null): Promis
   return { ...q, original_price: Number(q.original_price), total_mru: Number(q.total_mru), discount_mru: Number(q.original_price) - Number(q.total_mru) }
 }
 
+
+function checkoutCouponError(code: string, ar: boolean): string {
+  const messages: Record<string, [string,string]> = {
+    INVALID_COUPON: ['الكوبون غير نشط أو غير صالح حاليًا أو انتهت مدته.', 'Code inactif, inconnu ou hors période de validité.'],
+    COUPON_NOT_VALID_FOR_PRODUCT: ['الكوبون غير مرتبط بهذه الباقة تحديدًا. تحقق من الباقة مع المتجر.', 'Ce coupon ne correspond pas à cette offre précise. Vérifiez le forfait avec la boutique.'],
+    PRODUCT_NOT_ELIGIBLE: ['هذه الباقة لا تسمح بالكوبونات حاليًا.', 'Les coupons ne sont pas autorisés pour cette offre.'],
+    COUPON_NOT_ELIGIBLE: ['هذا الكوبون مخصص لزبائن محددين.', 'Ce coupon est réservé à certains clients.'],
+    COUPON_LIMIT_REACHED: ['نفدت استعمالات هذا الكوبون.', 'Ce coupon a atteint sa limite totale.'],
+    CUSTOMER_COUPON_LIMIT_REACHED: ['استنفدت عدد استعمالاتك لهذا الكوبون.', 'Votre limite personnelle est atteinte.'],
+    FLASH_COUPON_STACKING_FORBIDDEN: ['لا يمكن الجمع بين الكوبون وعرض Flash Sale.', 'Le coupon ne peut pas être cumulé avec une Flash Sale.'],
+    COUPONS_DISABLED: ['نظام الكوبونات غير مفعل حاليًا.', 'Les coupons sont actuellement désactivés.'],
+    CHECKOUT_V5_DISABLED: ['الشراء عبر الموقع غير مفعل حاليًا.', 'Le paiement en ligne est actuellement désactivé.'],
+    AUTH_REQUIRED: ['سجل الدخول لتطبيق الكوبون.', 'Connectez-vous pour utiliser le coupon.'],
+    PRODUCT_NOT_AVAILABLE: ['الباقة غير متوفرة حاليًا.', 'Cette offre est actuellement indisponible.'],
+    PRODUCT_COST_REQUIRED: ['لا يمكن تطبيق الكوبون لهذه الباقة حاليًا. تواصل مع الدعم.', 'Cette offre ne peut pas recevoir ce coupon actuellement. Contactez le support.'],
+    DISCOUNT_PROFIT_LIMIT: ['تعذر تطبيق هذا الخصم. تواصل مع المتجر للتحقق.', 'Cette réduction ne peut pas être appliquée. Contactez la boutique.'],
+    INVALID_FINAL_PRICE: ['تعذر التحقق من السعر النهائي. تواصل مع الدعم.', 'Impossible de valider le prix final. Contactez le support.'],
+    INVALID_QUOTE: ['تعذر التحقق من عرض السعر. تواصل مع الدعم.', 'Impossible de vérifier le devis. Contactez le support.'],
+    PRICE_CHANGED: ['تغير السعر. أعد المحاولة قبل الدفع.', 'Le prix a changé. Réessayez avant tout paiement.'],
+    SELF_COUPON_FORBIDDEN: ['لا يمكنك استعمال كوبون الشريك الخاص بك.', 'Vous ne pouvez pas utiliser votre propre coupon partenaire.'],
+    INVALID_REQUEST: ['تحقق من رمز الكوبون.', 'Vérifiez le format du coupon.'],
+    PARTNERS_DISABLED: ['نظام الشركاء معطل.', 'Le système partenaires est désactivé.'],
+    PARTNER_PRODUCT_NOT_ELIGIBLE: ['الباقة غير مؤهلة للشركاء.', 'Offre non éligible aux partenaires.'],
+    INVALID_FINAL_DISCOUNT: ['قيمة الخصم غير صالحة.', 'Montant de remise invalide.'],
+    INVALID_MINIMUM_PROFIT: ['إعداد الربح غير صالح.', 'Paramètre de profit invalide.'],
+    INVALID_FREE_COUPON: ['الكوبون المجاني غير صالح لهذا الطلب.', 'Ce coupon gratuit n’est pas valide pour cette commande.'],
+  }
+  const message = messages[code.trim()]
+  return message ? `${message[ar ? 0 : 1]} (${code.trim()})` : (ar ? 'تعذر التحقق من السعر أو الكوبون. أعد المحاولة أو تواصل مع الدعم.' : 'Prix ou code non validé. Réessayez ou contactez le support.')
+}
+
 const PAYMENT_PROOFS_BUCKET = 'payment-proofs'
 const MAX_PAYMENT_PROOF_SIZE = 5 * 1024 * 1024
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -517,7 +548,7 @@ function DigitalCheckoutPage() {
 {quoteBusy && <p role="status">{t('جارٍ التحقق من السعر...', 'Vérification du prix…')}</p>}
               {!quoteBusy && !quoteReady && <><p role="alert">{t('تعذر تأكيد السعر. لا تدفع الآن.', 'Prix non confirmé. Ne payez pas maintenant.')}</p><button type="button" className="mt-2 font-bold text-blue-600" onClick={() => void applyCoupon(null)} disabled={Boolean(selectedPaymentCode)}>{t('إعادة المحاولة', 'Réessayer')}</button></>}
               {quoteReady && quote?.checkout_enabled && quote.discount_type !== 'flash_sale' && <><label className="font-bold">{t('رمز التخفيض', 'Code promotionnel')}</label><div className="mt-2 flex gap-2"><input className={inputClass} maxLength={40} value={couponInput} disabled={Boolean(selectedPaymentCode) || quote.discount_type === 'flash_sale'} onChange={e => setCouponInput(e.target.value)} /><button type="button" className="rounded-xl bg-blue-600 px-3 text-white disabled:opacity-50" disabled={Boolean(selectedPaymentCode) || !couponInput.trim() || quote.discount_type === 'flash_sale'} onClick={() => void applyCoupon(couponInput.trim().toUpperCase())}>{t('تطبيق', 'Appliquer')}</button></div>{appliedCoupon && <p className="mt-2 text-sm font-semibold text-emerald-600">{t('الكوبون المطبق', 'Code appliqué')} : {appliedCoupon}</p>}{appliedCoupon && <button type="button" disabled={Boolean(selectedPaymentCode)} className="mt-2 text-blue-600" onClick={() => void applyCoupon(null)}>{t('إزالة الكوبون', 'Retirer le code')}</button>}{quote.discount_mru > 0 && <p className="mt-2 font-bold text-emerald-600">{t('التخفيض', 'Réduction')} : {quote.discount_mru} MRU</p>}</>}
-              {quoteError && <p role="alert" className="mt-2 text-red-600">{t('تعذر تطبيق السعر أو الكوبون. تحقق من صلاحيته.', 'Prix ou code non validé. Vérifiez sa disponibilité.')}</p>}
+              {quoteError && <p role="alert" className="mt-2 text-red-600">{checkoutCouponError(quoteError, t('ar','fr') === 'ar')}{isDatabaseId(planDatabaseId) && <span className="block text-xs opacity-80">{t('مرجع الباقة','Réf. offre')} : #{planDatabaseId.slice(0,8)}</span>}</p>}
             </div>
             {freeQuote ? <div role="status" className="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm font-bold text-emerald-800">{t('خصم 100% — إجمالي الطلب 0 MRU. لا تحول أي مبلغ ولا ترفع إثبات دفع.', 'Remise de 100 % — total 0 MRU. Aucun virement ni justificatif requis.')}</div> : paymentMethodsLoading ? <div className="mt-5 rounded-2xl bg-slate-50 p-5 text-center text-xs">{t('جارٍ تحميل وسائل الدفع...', 'Chargement des moyens de paiement...')}</div>
               : paymentMethods.length ? <div className="mt-4 grid grid-cols-4 gap-x-1 gap-y-3 sm:grid-cols-5 sm:gap-x-2">{paymentMethods.map(method => {
