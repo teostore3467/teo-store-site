@@ -1702,6 +1702,7 @@ function DigitalOrderStatusPage() {
       if (
         !digitalOrder ||
         digitalOrder.status !== 'fulfillment_sent' ||
+        selectedRating < 1 || selectedRating > 5 ||
         isConfirmingReceipt
       ) {
         return
@@ -1714,10 +1715,11 @@ function DigitalOrderStatusPage() {
         error,
       } =
         await supabase.rpc(
-          'customer_confirm_digital_order',
+          'teo_confirm_and_review_v1',
           {
-            p_order_number:
-              digitalOrder.order_number,
+            p_order_number: digitalOrder.order_number,
+            p_rating: selectedRating,
+            p_comment: reviewComment.trim() || null,
           },
         )
 
@@ -1752,11 +1754,12 @@ function DigitalOrderStatusPage() {
 
         message:
           isArabic
-            ? 'تم تأكيد الاستلام.'
-            : 'Réception confirmée.',
+            ? 'تم تأكيد الاستلام وحفظ تقييمك.'
+            : 'Réception confirmée et avis enregistré.',
       })
 
       await loadDigitalOrder()
+      await loadReview(digitalOrder)
 
       setIsConfirmingReceipt(
         false,
@@ -3032,6 +3035,14 @@ html[data-teo-theme="dark"] .teo-order-status :is(.text-blue-600,.text-blue-500)
                         : 'Vérifiez les informations ci-dessus avant de confirmer la réception.'}
                     </p>
 
+                    <div className="mt-3 rounded-xl border border-blue-200 bg-white p-3">
+                      <p className="text-sm font-bold text-slate-900">{isArabic ? 'قيّم الخدمة قبل تأكيد الاستلام *' : 'Évaluez le service avant de confirmer *'}</p>
+                      <p className="mt-1 text-xs text-slate-600">{isArabic ? 'اختر تقييمك الحقيقي من 1 إلى 5. التعليق اختياري.' : 'Choisissez votre avis réel de 1 à 5. Commentaire facultatif.'}</p>
+                      <div dir="ltr" className="mt-2 flex flex-wrap gap-2" role="group" aria-label={isArabic ? 'التقييم' : 'Note'}>
+                        {[1,2,3,4,5].map(rating => <button key={rating} type="button" aria-label={`${rating}/5`} aria-pressed={selectedRating===rating} disabled={isConfirmingReceipt} onClick={()=>setSelectedRating(rating)} className={`min-h-[44px] min-w-[44px] rounded-lg text-3xl ${rating<=selectedRating?'text-amber-500':'text-slate-300'}`}>★</button>)}
+                      </div>
+                      <textarea rows={2} maxLength={2000} value={reviewComment} disabled={isConfirmingReceipt} onChange={event=>setReviewComment(event.target.value)} placeholder={isArabic?'تعليق اختياري':'Commentaire facultatif'} className="mt-2 w-full rounded-lg border border-slate-200 p-2 text-sm text-slate-900" />
+                    </div>
                     <div className="mt-4 grid gap-2 sm:grid-cols-2">
                       <button
                         type="button"
@@ -3039,7 +3050,7 @@ html[data-teo-theme="dark"] .teo-order-status :is(.text-blue-600,.text-blue-500)
                           void handleConfirmReceipt()
                         }
                         disabled={
-                          isConfirmingReceipt
+                          isConfirmingReceipt || selectedRating < 1 || selectedRating > 5
                         }
                         className="min-h-[48px] rounded-[14px] bg-emerald-600 px-4 text-sm font-black text-white disabled:opacity-50"
                       >
@@ -3048,8 +3059,8 @@ html[data-teo-theme="dark"] .teo-order-status :is(.text-blue-600,.text-blue-500)
                             ? 'جاري التأكيد...'
                             : 'Confirmation...'
                           : isArabic
-                            ? 'نعم، استلمت الخدمة'
-                            : 'Oui, service reçu'}
+                            ? 'تأكيد الاستلام وإرسال التقييم'
+                            : 'Confirmer et envoyer mon avis'}
                       </button>
 
                       <button

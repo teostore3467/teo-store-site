@@ -17,6 +17,7 @@ import {
 
 import { useLanguage } from '../../../i18n/LanguageContext'
 import OrderDetailsSummary from '../components/OrderDetailsSummary'
+import { TeoDeliveryReceipt, TeoPlayerDetails } from '../components/TeoDeliveryReceipt'
 
 type OrderStatus =
   | 'payment_review'
@@ -2558,11 +2559,11 @@ function AdminOrdersPage() {
                   : 0
 
       const steps = [
-        'Paiement reçu',
-        'Paiement confirmé',
-        'Préparation',
-        'Envoyée',
-        'Confirmée',
+        et('الدفع','Reçu'),
+        et('مؤكد','Validé'),
+        et('تجهيز','Préparation'),
+        et('أُرسل','Envoyée'),
+        et('مكتمل','Confirmée'),
       ]
 
       return (
@@ -2601,7 +2602,7 @@ function AdminOrdersPage() {
 
                   <p
                     className={[
-                      'mt-2 text-xs font-black leading-4',
+                      'mt-1 break-words text-[10px] font-bold leading-tight sm:text-xs',
 
                       current
                         ? 'text-blue-600'
@@ -3010,8 +3011,8 @@ function AdminOrdersPage() {
                     ' ',
                   )}
                 >
-                  <div className="border-b border-slate-100 p-5 sm:p-6">
-                    <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+                  <div className="border-b border-slate-100 p-3 sm:p-4">
+                    <div className="flex flex-col gap-2 xl:flex-row xl:items-start xl:justify-between">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
                           <p
@@ -3064,7 +3065,7 @@ function AdminOrdersPage() {
                               proofLoadingOrderId ===
                               order.id
                             }
-                            className="rounded-[12px] border border-blue-100 bg-blue-50 px-4 py-2.5 text-sm font-black text-blue-700"
+                            className="rounded-[12px] border border-blue-100 bg-blue-50 px-3 py-2 text-xs font-black text-blue-700"
                           >
                             {proofLoadingOrderId ===
                             order.id
@@ -3080,7 +3081,7 @@ function AdminOrdersPage() {
                               order,
                             )
                           }
-                          className="rounded-[12px] border border-slate-200 px-4 py-2.5 text-sm font-black text-slate-700"
+                          className="rounded-[12px] border border-slate-200 px-3 py-2 text-xs font-black text-slate-700"
                         >
                           {order.admin_note
                             ? 'Modifier la note'
@@ -3089,100 +3090,48 @@ function AdminOrdersPage() {
                       </div>
                     </div>
 
-                    <div className="mt-5">
+                    <div className="mt-3">
                       {renderTimeline(
                         order,
                       )}
                     </div>
                   </div>
 
-                  <div className="p-5 sm:p-6">
-                    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                      <div className="rounded-[17px] bg-slate-50 p-4">
-                        <p className="text-xs font-black uppercase text-slate-400">
-                          Service
-                        </p>
-
-                        <p className="mt-2 text-sm font-black text-slate-950">
-                          {
-                            order.service_name
-                          }
-                        </p>
-
-                        <p className="mt-1 text-xs text-slate-500">
-                          {
-                            [order.group_name, order.plan_label].filter(Boolean).join(" · ")
-                          }
-                        </p>
+                  <div className="p-3 sm:p-4">
+                    <div className="grid grid-cols-2 gap-2" style={{gridTemplateColumns:'repeat(2,minmax(0,1fr))'}}>
+                      <div className="col-span-2 min-w-0 rounded-xl border border-slate-200 p-2.5 dark:border-slate-700">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-semibold text-slate-500">{et('الخدمة','Service')}</p>
+                            <p className="mt-0.5 break-words text-sm font-bold">{order.service_name}</p>
+                            <p className="mt-0.5 break-words text-xs opacity-75">{[order.group_name, order.plan_label].filter(Boolean).join(' · ')}</p>
+                          </div>
+                          <div className="shrink-0 rounded-lg bg-slate-950 px-2.5 py-2 text-white">
+                            <p className="text-[10px] opacity-75">{et('الإجمالي','Total')}</p>
+                            <p dir="ltr" className="text-sm font-black">{formatAmount(order.total_amount,order.currency)}</p>
+                          </div>
+                        </div>
+                        <p className="mt-1 text-xs opacity-75">{getFulfillmentTitle(order.fulfillment_type)}</p>
                       </div>
-
-                      <div className="rounded-[17px] bg-slate-50 p-4">
-                        <p className="text-xs font-black uppercase text-slate-400">
-                          Client
-                        </p>
-
-                        <p className="mt-2 text-sm font-black text-slate-950">
-                          {
-                            order.customer_name
-                          }
-                        </p>
-
-                        <p
-                          dir="ltr"
-                          className="mt-1 text-left text-xs text-slate-500"
-                        >
-                          {
-                            order.customer_phone
-                          }
-                        </p>
+                      <div className="min-w-0 rounded-xl border border-slate-200 p-2.5 dark:border-slate-700">
+                        <p className="text-xs font-semibold text-slate-500">{et('الزبون','Client')}</p>
+                        <p className="mt-0.5 break-words text-sm font-bold">{order.customer_name}</p>
+                        <p dir="ltr" className="mt-0.5 break-all text-xs opacity-75">{order.customer_phone}</p>
                       </div>
-
-                      <div className="rounded-[17px] bg-slate-50 p-4">
-                        <p className="text-xs font-black uppercase text-slate-400">
-                          Paiement
-                        </p>
-
-                        <p className="mt-2 text-sm font-black text-slate-950">
-                          {order.payment_method_name ||
-                            order.payment_method}
-                        </p>
-
-                        {order.payment_sender_number && (
-                          <p
-                            dir="ltr"
-                            className="mt-1 text-left text-xs text-slate-500"
-                          >
-                            {
-                              order.payment_sender_number
-                            }
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="rounded-[17px] bg-slate-950 p-4 text-white">
-                        <p className="text-xs font-black uppercase text-white/40">
-                          Total
-                        </p>
-
-                        <p
-                          dir="ltr"
-                          className="mt-2 text-left text-lg font-black"
-                        >
-                          {formatAmount(
-                            order.total_amount,
-                            order.currency,
-                          )}
-                        </p>
-
-                        <p className="mt-1 text-xs text-white/40">
-                          {getFulfillmentTitle(
-                            order.fulfillment_type,
-                          )}
-                        </p>
+                      <div className="min-w-0 rounded-xl border border-slate-200 p-2.5 dark:border-slate-700">
+                        <p className="text-xs font-semibold text-slate-500">{et('الدفع','Paiement')}</p>
+                        <p className="mt-0.5 break-words text-sm font-bold">{order.payment_method_name || order.payment_method}</p>
+                        {order.payment_sender_number && <p dir="ltr" className="mt-0.5 break-all text-xs opacity-75">{order.payment_sender_number}</p>}
                       </div>
                     </div>
-
-                    <OrderDetailsSummary order={order} ar={esimArabic} />
+                    <TeoPlayerDetails order={order} ar={esimArabic} />
+                    <details className="mt-2 rounded-xl border border-slate-200 px-2.5 py-2 dark:border-slate-700">
+                      <summary className="cursor-pointer text-xs font-bold">{et('تفاصيل الطلب والباقة','Détails de la commande et de l’offre')}</summary>
+                      <OrderDetailsSummary order={order} ar={esimArabic} />
+                    </details>
+                    {(status === 'fulfillment_sent' || status === 'completed') && Boolean(order.fulfillment_sent_at) && (
+                      <TeoDeliveryReceipt key={order.id} order={order} ar={esimArabic} />
+                    )}
 
                     {status ===
                       'payment_partial' && (
@@ -3245,7 +3194,7 @@ function AdminOrdersPage() {
 
                     {status ===
                       'payment_review' && (
-                      <div className="mt-5 grid gap-2 border-t border-slate-100 pt-5 sm:grid-cols-2">
+                      <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-2">
                         <button
                           type="button"
                           onClick={() =>
@@ -3282,8 +3231,8 @@ function AdminOrdersPage() {
 
                     {status ===
                       'payment_confirmed' && (
-                      <div className="mt-5 border-t border-slate-100 pt-5">
-                        <div className="rounded-[17px] border border-indigo-100 bg-indigo-50 p-4">
+                      <div className="mt-3 border-t border-slate-100 pt-3">
+                        <div className="rounded-xl border border-indigo-100 bg-indigo-50 p-3">
                           <p className="text-sm font-black text-indigo-900">
                             Paiement validé — commande prête à traiter
                           </p>
@@ -3314,8 +3263,8 @@ function AdminOrdersPage() {
 
                     {status ===
                       'processing' && (
-                      <div className="mt-5 border-t border-slate-100 pt-5">
-                        <div className="rounded-[18px] border border-blue-100 bg-blue-50 p-4">
+                      <div className="mt-3 border-t border-slate-100 pt-3">
+                        <div className="rounded-xl border border-blue-100 bg-blue-50 p-3">
                           <p className="text-sm font-black text-blue-800">
                             Livraison obligatoire
                           </p>
@@ -3333,7 +3282,7 @@ function AdminOrdersPage() {
                             }
                             className="mt-4 min-h-[46px] rounded-[13px] bg-blue-600 px-5 text-sm font-black text-white"
                           >
-                            {fulfillmentOrder?.service_slug === 'esim'
+                            {order.service_slug === 'esim'
                   ? et(
                       'تسليم باقة eSIM',
                       'Livrer le forfait eSIM'
@@ -3870,6 +3819,17 @@ function AdminOrdersPage() {
             )}
 
             {fulfillmentOrder.service_slug !== 'esim' && <>
+            <div className="mt-3 rounded-xl border border-blue-200 bg-blue-50 p-3 text-blue-900 dark:border-blue-800 dark:bg-slate-800 dark:text-blue-100">
+              <p className="text-sm font-black">TEO SMART DELIVERY</p>
+              <p className="mt-1 text-xs">{fulfillmentOrder.service_name} · {fulfillmentOrder.plan_label} · ×{fulfillmentOrder.quantity}</p>
+              <p className="mt-1 text-xs">{et('بعد الإرسال يمكنك حفظ بطاقة تسليم آمنة بدون أكواد أو كلمات مرور.','Après envoi, exportez un reçu PNG sans code ni mot de passe.')}</p>
+            </div>
+            <TeoPlayerDetails order={fulfillmentOrder} ar={esimArabic} />
+            {fulfillmentOrder.fulfillment_type === 'player_id_verification' && (
+              <button type="button" className="mt-2 w-full rounded-lg border border-blue-200 p-2 text-xs font-bold text-blue-700 dark:text-blue-300" onClick={()=>setFulfillmentForm(current=>({...current,note:current.note.trim() || 'Recharge effectuée. Veuillez vérifier votre solde dans le jeu. / تم الشحن، يرجى التحقق من الرصيد داخل اللعبة.'}))}>
+                {et('تم الشحن فعليًا — إعداد رسالة التأكيد','Recharge effectuée — préparer la confirmation')}
+              </button>
+            )}
 {fulfillmentOrder.fulfillment_type ===
               'account_credentials' && (
               <div className="mt-5 space-y-3">
