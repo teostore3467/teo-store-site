@@ -58,6 +58,11 @@ async function fetchCheckoutQuote(planId: string, coupon: string | null): Promis
 
 function checkoutCouponError(code: string, ar: boolean): string {
   const messages: Record<string, [string,string]> = {
+    COUPON_EMPTY: ['أدخل رمز الكوبون أولاً.','Veuillez saisir un code promotionnel.'],
+    COUPON_UNKNOWN: ['رمز الكوبون غير موجود. تحقق من الرمز.','Code introuvable. Vérifiez le code saisi.'],
+    COUPON_EXPIRED: ['انتهت صلاحية هذا الكوبون.','Ce coupon a expiré.'],
+    COUPON_INACTIVE: ['هذا الكوبون معطل حاليًا.','Ce coupon est désactivé.'],
+    COUPON_NOT_STARTED: ['لم تبدأ صلاحية هذا الكوبون بعد.','Ce coupon n’est pas encore valable.'],
     INVALID_COUPON: ['الكوبون غير نشط أو غير صالح حاليًا أو انتهت مدته.', 'Code inactif, inconnu ou hors période de validité.'],
     COUPON_NOT_VALID_FOR_PRODUCT: ['الكوبون غير مرتبط بهذه الباقة تحديدًا. تحقق من الباقة مع المتجر.', 'Ce coupon ne correspond pas à cette offre précise. Vérifiez le forfait avec la boutique.'],
     PRODUCT_NOT_ELIGIBLE: ['هذه الباقة لا تسمح بالكوبونات حاليًا.', 'Les coupons ne sont pas autorisés pour cette offre.'],
@@ -257,6 +262,7 @@ function DigitalCheckoutPage() {
   }, [authenticatedUserId, planDatabaseId])
   async function applyCoupon(code: string | null) {
     if (!isDatabaseId(planDatabaseId) || selectedPaymentCode || quoteBusy || submittingRef.current) return
+    if (code !== null && !code.trim()) { setQuoteError('COUPON_EMPTY'); return }
     const request = ++quoteRequest.current
     setQuoteBusy(true); setQuoteError('')
     try {
@@ -547,7 +553,7 @@ function DigitalCheckoutPage() {
 }
 {quoteBusy && <p role="status">{t('جارٍ التحقق من السعر...', 'Vérification du prix…')}</p>}
               {!quoteBusy && !quoteReady && <><p role="alert">{t('تعذر تأكيد السعر. لا تدفع الآن.', 'Prix non confirmé. Ne payez pas maintenant.')}</p><button type="button" className="mt-2 font-bold text-blue-600" onClick={() => void applyCoupon(null)} disabled={Boolean(selectedPaymentCode)}>{t('إعادة المحاولة', 'Réessayer')}</button></>}
-              {quoteReady && quote?.checkout_enabled && quote.discount_type !== 'flash_sale' && <><label className="font-bold">{t('رمز التخفيض', 'Code promotionnel')}</label><div className="mt-2 flex gap-2"><input className={inputClass} maxLength={40} value={couponInput} disabled={Boolean(selectedPaymentCode) || quote.discount_type === 'flash_sale'} onChange={e => setCouponInput(e.target.value)} /><button type="button" className="rounded-xl bg-blue-600 px-3 text-white disabled:opacity-50" disabled={Boolean(selectedPaymentCode) || !couponInput.trim() || quote.discount_type === 'flash_sale'} onClick={() => void applyCoupon(couponInput.trim().toUpperCase())}>{t('تطبيق', 'Appliquer')}</button></div>{appliedCoupon && <p className="mt-2 text-sm font-semibold text-emerald-600">{t('الكوبون المطبق', 'Code appliqué')} : {appliedCoupon}</p>}{appliedCoupon && <button type="button" disabled={Boolean(selectedPaymentCode)} className="mt-2 text-blue-600" onClick={() => void applyCoupon(null)}>{t('إزالة الكوبون', 'Retirer le code')}</button>}{quote.discount_mru > 0 && <p className="mt-2 font-bold text-emerald-600">{t('التخفيض', 'Réduction')} : {quote.discount_mru} MRU</p>}</>}
+              {quoteReady && quote?.checkout_enabled && quote.discount_type !== 'flash_sale' && <><label className="font-bold">{t('رمز التخفيض', 'Code promotionnel')}</label><div className="mt-2 flex gap-2"><input className={inputClass} maxLength={40} value={couponInput} disabled={Boolean(selectedPaymentCode) || quote.discount_type === 'flash_sale'} onChange={e => setCouponInput(e.target.value)} /><button type="button" className="rounded-xl bg-blue-600 px-3 text-white disabled:opacity-50" disabled={Boolean(selectedPaymentCode) || quoteBusy || quote.discount_type === 'flash_sale'} onClick={() => void applyCoupon(couponInput.trim().toUpperCase())}>{t('تطبيق', 'Appliquer')}</button></div>{appliedCoupon && <p className="mt-2 text-sm font-semibold text-emerald-600">{t('الكوبون المطبق', 'Code appliqué')} : {appliedCoupon}</p>}{appliedCoupon && <button type="button" disabled={Boolean(selectedPaymentCode)} className="mt-2 text-blue-600" onClick={() => void applyCoupon(null)}>{t('إزالة الكوبون', 'Retirer le code')}</button>}{quote.discount_mru > 0 && <p className="mt-2 font-bold text-emerald-600">{t('التخفيض', 'Réduction')} : {quote.discount_mru} MRU</p>}</>}
               {quoteError && <p role="alert" className="mt-2 text-red-600">{checkoutCouponError(quoteError, t('ar','fr') === 'ar')}{isDatabaseId(planDatabaseId) && <span className="block text-xs opacity-80">{t('مرجع الباقة','Réf. offre')} : #{planDatabaseId.slice(0,8)}</span>}</p>}
             </div>
             {freeQuote ? <div role="status" className="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm font-bold text-emerald-800">{t('خصم 100% — إجمالي الطلب 0 MRU. لا تحول أي مبلغ ولا ترفع إثبات دفع.', 'Remise de 100 % — total 0 MRU. Aucun virement ni justificatif requis.')}</div> : paymentMethodsLoading ? <div className="mt-5 rounded-2xl bg-slate-50 p-5 text-center text-xs">{t('جارٍ تحميل وسائل الدفع...', 'Chargement des moyens de paiement...')}</div>
