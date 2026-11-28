@@ -425,6 +425,7 @@ function AdminLayout() {
         key: 'sales',
         label: ar ? 'المبيعات والمالية' : 'Ventes & finances',
         items: [
+          { label: 'TEO REQUEST', description: ar ? 'طلبات توفير الخدمات' : 'Demandes de services', to: '/admin/service-requests', icon: FileText },
           { label: 'TEO CREATIVE STUDIO', description: ar ? 'التصاميم والجمعة وجدول النشر' : 'Création, vendredi et planning', to: '/admin/creative-studio', icon: FileText },
           { label: 'TEO ADMIN PRO', description: ar ? 'المالية والتسويق والأنظمة الجديدة' : 'Finance, marketing et nouveaux modules', to: '/admin/pro', icon: LayoutDashboard },
           {

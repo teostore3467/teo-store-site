@@ -33,6 +33,8 @@ import AdminServiceEditPage from './features/admin/pages/AdminServiceEditPage'
 import AdminServicesPage from './features/admin/pages/AdminServicesPage'
 import AdminSettingsPage from './features/admin/pages/AdminSettingsPage'
 import AdminCreativeStudio from './features/admin/pages/AdminCreativeStudio'
+import AdminTeoRequests from './features/admin/pages/AdminTeoRequests'
+import TeoRequestPage from './features/digital-commerce/pages/TeoRequestPage'
 import AdminSuppliersPage from './features/admin/pages/AdminSuppliersPage'
 import AdminStoreReviewsPage from './features/admin/pages/AdminStoreReviewsPage'
 
@@ -67,6 +69,7 @@ function App() {
             <Route path="pro" element={<AdminProPage />} />
             <Route path="suppliers" element={<AdminSuppliersPage />} />
             <Route path="creative-studio" element={<AdminCreativeStudio />} />
+            <Route path="service-requests" element={<AdminTeoRequests />} />
             <Route path="support" element={<SupportCenter admin />} />
             <Route path="footer" element={<AdminContent />} />
             <Route
@@ -133,6 +136,7 @@ function App() {
               <div className="flex-1 min-w-0">
               <Routes>
                 <Route path="/assistance" element={<SupportCenter />} />
+                <Route path="/demande-service" element={<TeoRequestPage />} />
                 <Route path="/information/:slug" element={<StoreContent />} />
                 <Route
                   path="/"

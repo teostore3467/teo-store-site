@@ -510,6 +510,7 @@ function DigitalStorePage() {
           {esimSearchError&&<p className="text-sm">{isArabic?'تعذر تحميل نتائج eSIM':'Résultats eSIM indisponibles'}</p>}
           <p className="mb-4 text-sm text-slate-500">{fullResults.length} {isArabic?'نتيجة':'résultat(s)'}</p>
           {!fullResults.length&&!catalogLoading&&!esimSearchLoading?<p>{isArabic?'لا توجد نتائج':'Aucun résultat'}</p>:<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{fullResults.map(r=>r.digital?<DigitalPlanCard key={r.id} item={r.digital}/>:<Link key={r.id} to={r.href} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900"><h2 className="font-bold break-words">{r.title}</h2><p className="mt-1 text-sm text-slate-500">{r.subtitle}</p><p className="mt-3 font-black text-blue-600 dark:text-blue-300">{r.price}</p>{!r.available&&<p className="text-xs">{isArabic?'غير متوفر':'Indisponible'}</p>}</Link>)}</div>}
+          {!catalogLoading&&!esimSearchLoading&&<Link to={'/demande-service?name='+encodeURIComponent(queryParam.trim().slice(0,100))} className="mt-4 inline-block text-sm font-bold text-blue-600 dark:text-blue-400">{isArabic?'لم تجد خدمتك؟ اطلب توفيرها':'Service introuvable ? Demandez-le'}</Link>}
         </>:catalogLoading ? <p>{isArabic ? 'جار التحميل...' : 'Chargement...'}</p> : filteredServices.length === 0 ? <p>{isArabic ? 'لا توجد نتائج متاحة' : 'Aucun résultat disponible'}</p> : <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{flattenDigitalPlans(filteredServices).map(item=><DigitalPlanCard key={item.plan.databaseId??`${item.service.slug}:${item.group.id}:${item.plan.id}`} item={item}/>)}</div>}
       </Container>
     </main>
@@ -895,6 +896,7 @@ function DigitalStorePage() {
         </Container>
       </section>
 
+      <Container className="py-2"><Link to="/demande-service" className="text-sm font-bold text-blue-600 dark:text-blue-400">{isArabic?'لم تجد خدمتك؟ اطلب توفيرها':'Service introuvable ? Demandez-le'}</Link></Container>
       <DigitalCategoriesSection />
 
       <DigitalProductsSection />
