@@ -32,6 +32,7 @@ import AdminPlansPage from './features/admin/pages/AdminPlansPage'
 import AdminServiceEditPage from './features/admin/pages/AdminServiceEditPage'
 import AdminServicesPage from './features/admin/pages/AdminServicesPage'
 import AdminSettingsPage from './features/admin/pages/AdminSettingsPage'
+import AdminCreativeStudio from './features/admin/pages/AdminCreativeStudio'
 import AdminSuppliersPage from './features/admin/pages/AdminSuppliersPage'
 import AdminStoreReviewsPage from './features/admin/pages/AdminStoreReviewsPage'
 
@@ -65,6 +66,7 @@ function App() {
           <Route path="/admin" element={<AdminLayout />}>
             <Route path="pro" element={<AdminProPage />} />
             <Route path="suppliers" element={<AdminSuppliersPage />} />
+            <Route path="creative-studio" element={<AdminCreativeStudio />} />
             <Route path="support" element={<SupportCenter admin />} />
             <Route path="footer" element={<AdminContent />} />
             <Route
