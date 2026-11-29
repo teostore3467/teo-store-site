@@ -1090,7 +1090,7 @@ function AdminDashboardPage() {
 
       {/* PERIOD FILTER */}
 
-      <section className={panel}>
+      <details className={panel+' group'}><summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold [&::-webkit-details-marker]:hidden"><span>{t('الفترة الإحصائية', 'Période statistique')}</span><span aria-hidden="true" className="text-xl group-open:rotate-180 transition-transform">⌄</span></summary><div className="mt-4">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-3">
             <div className="teo-dash-soft flex h-11 w-11 shrink-0 items-center justify-center rounded-xl">
@@ -1131,7 +1131,7 @@ function AdminDashboardPage() {
             ))}
           </div>
         </div>
-      </section>
+      </div></details>
 
       {/* PRIMARY METRICS */}
 
@@ -1190,7 +1190,7 @@ function AdminDashboardPage() {
       {/* CHART AND URGENT ACTIONS */}
 
       <div className="grid min-w-0 gap-5 xl:grid-cols-[1.65fr_1fr]">
-        <section className={panel}>
+        <details className={panel+' group'}><summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold [&::-webkit-details-marker]:hidden"><span>{t('الأداء التجاري', 'Performance commerciale')}</span><span aria-hidden="true" className="text-xl group-open:rotate-180 transition-transform">⌄</span></summary><div className="mt-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="teo-dash-link flex items-center gap-2 text-xs font-bold">
@@ -1341,9 +1341,9 @@ function AdminDashboardPage() {
               'Cliquez sur une barre pour afficher sa valeur. Calcul selon la date de création et le statut actuel.',
             )}
           </p>
-        </section>
+        </div></details>
 
-        <section className={panel}>
+        <details className={panel+' group'}><summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold [&::-webkit-details-marker]:hidden"><span>{t('العمليات العاجلة', 'Centre des actions')}</span><span aria-hidden="true" className="text-xl group-open:rotate-180 transition-transform">⌄</span></summary><div className="mt-4">
           <div className="flex items-center gap-2">
             <AlertTriangle size={20} className="text-amber-500" />
 
@@ -1416,12 +1416,12 @@ function AdminDashboardPage() {
             <Headphones size={18} />
             {t('فتح مركز الدعم', 'Ouvrir le support')}
           </Link>
-        </section>
+        </div></details>
       </div>
 
       {/* ORDER STATUS */}
 
-      <section className={panel}>
+      <details className={panel+' group'}><summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold [&::-webkit-details-marker]:hidden"><span>{t('حالة الطلبات', 'État des commandes')}</span><span aria-hidden="true" className="text-xl group-open:rotate-180 transition-transform">⌄</span></summary><div className="mt-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-black">
             {t('حالة الطلبات', 'État des commandes')}
@@ -1503,11 +1503,11 @@ function AdminDashboardPage() {
             </Link>
           ))}
         </div>
-      </section>
+      </div></details>
 
       {/* CUSTOMER STATISTICS */}
 
-      <section className={panel}>
+      <details className={panel+' group'}><summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold [&::-webkit-details-marker]:hidden"><span>{t('العملاء والحسابات', 'Clients et comptes')}</span><span aria-hidden="true" className="text-xl group-open:rotate-180 transition-transform">⌄</span></summary><div className="mt-4">
         <div className="flex items-center gap-2">
           <Users size={21} className="teo-dash-link" />
 
@@ -1556,12 +1556,12 @@ function AdminDashboardPage() {
           />
         </div>
         <TeoClubStats arabic={ar} />
-      </section>
+      </div></details>
 
       {/* CATALOG AND REVIEWS */}
 
       <div className="grid gap-5 xl:grid-cols-2">
-        <section className={panel}>
+        <details className={panel+' group'}><summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold [&::-webkit-details-marker]:hidden"><span>{t('الكتالوج والخدمات', 'Catalogue et services')}</span><span aria-hidden="true" className="text-xl group-open:rotate-180 transition-transform">⌄</span></summary><div className="mt-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Boxes size={21} className="teo-dash-link" />
@@ -1645,9 +1645,9 @@ function AdminDashboardPage() {
               )
             })}
           </div>
-        </section>
+        </div></details>
 
-        <section className={panel}>
+        <details className={panel+' group'}><summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold [&::-webkit-details-marker]:hidden"><span>{t('التقييمات', 'Réputation et avis')}</span><span aria-hidden="true" className="text-xl group-open:rotate-180 transition-transform">⌄</span></summary><div className="mt-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Star size={21} className="text-amber-500" />
@@ -1724,13 +1724,13 @@ function AdminDashboardPage() {
               </div>
             ))}
           </div>
-        </section>
+        </div></details>
       </div>
 
       {/* RECENT ORDERS AND BEST SERVICES */}
 
       <div className="grid min-w-0 gap-5 xl:grid-cols-[1.5fr_1fr]">
-        <section className={panel}>
+        <details className={panel+' group'}><summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold [&::-webkit-details-marker]:hidden"><span>{t('أحدث الطلبات', 'Dernières commandes')}</span><span aria-hidden="true" className="text-xl group-open:rotate-180 transition-transform">⌄</span></summary><div className="mt-4">
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="teo-dash-link flex items-center gap-2 text-xs font-bold">
@@ -1814,9 +1814,9 @@ function AdminDashboardPage() {
               </p>
             )}
           </div>
-        </section>
+        </div></details>
 
-        <section className={panel}>
+        <details className={panel+' group'}><summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold [&::-webkit-details-marker]:hidden"><span>{t('أفضل الخدمات', 'Meilleurs services')}</span><span aria-hidden="true" className="text-xl group-open:rotate-180 transition-transform">⌄</span></summary><div className="mt-4">
           <div className="flex items-center gap-2">
             <TrendingUp size={21} className="text-emerald-500" />
 
@@ -1882,12 +1882,12 @@ function AdminDashboardPage() {
             <Boxes size={17} />
             {t('إدارة الخدمات', 'Gérer les services')}
           </Link>
-        </section>
+        </div></details>
       </div>
 
       {/* QUICK ACTIONS */}
 
-      <section className={panel}>
+      <details className={panel+' group'}><summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold [&::-webkit-details-marker]:hidden"><span>{t('الوصول السريع', 'Accès rapide')}</span><span aria-hidden="true" className="text-xl group-open:rotate-180 transition-transform">⌄</span></summary><div className="mt-4">
         <h2 className="text-lg font-black">
           {t('الوصول السريع', 'Accès rapide')}
         </h2>
@@ -1913,11 +1913,11 @@ function AdminDashboardPage() {
             )
           })}
         </div>
-      </section>
+      </div></details>
 
       {/* FINANCIAL INFORMATION */}
 
-      <section className={panel}>
+      <details className={panel+' group'}><summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold [&::-webkit-details-marker]:hidden"><span>{t('معلومات مالية', 'Informations financières')}</span><span aria-hidden="true" className="text-xl group-open:rotate-180 transition-transform">⌄</span></summary><div className="mt-4">
         <div className="flex items-start gap-3">
           <Wallet size={22} className="teo-dash-link shrink-0" />
 
@@ -1934,7 +1934,7 @@ function AdminDashboardPage() {
             </p>
           </div>
         </div>
-      </section>
+      </div></details>
 
       <footer className="teo-dash-muted py-3 text-center text-[10px]">
         TEO STORE · ADMIN DASHBOARD V5

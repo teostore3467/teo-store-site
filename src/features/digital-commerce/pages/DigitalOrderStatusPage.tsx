@@ -467,6 +467,30 @@ type OrderState = {
   senderNumber?: string
 }
 
+function CustomerServiceLogo({slug,name}:{slug:string;name:string}) {
+  const [logos,setLogos]=useState({light:'',dark:''})
+  useEffect(()=>{let active=true;setLogos({light:'',dark:''});const load=async()=>{
+    const result=await supabase.from('service_logos').select('logo_path,logo_light_path,logo_dark_path').eq('service_slug',slug).maybeSingle()
+    const legacy=result.error?await supabase.from('service_logos').select('logo_path').eq('service_slug',slug).maybeSingle():null
+    const general=result.data?.logo_path||legacy?.data?.logo_path
+    const light=result.data?.logo_light_path||general||result.data?.logo_dark_path
+    const dark=result.data?.logo_dark_path||general||result.data?.logo_light_path
+    const url=(path:string|undefined|null)=>path?supabase.storage.from('service-logos').getPublicUrl(path).data.publicUrl:''
+    const fallback=await supabase.from('digital_services').select('image_url').eq('slug',slug).maybeSingle()
+    if(active)setLogos({light:url(light)||fallback.data?.image_url||'',dark:url(dark)||fallback.data?.image_url||''})
+  };void load().catch(()=>{});return()=>{active=false}},[slug])
+  const logo=(src:string,mode:string)=><img key={src+mode} src={src||undefined} alt={name} className={'teo-delivery-logo-'+mode+' h-full w-full object-contain p-2'} onError={e=>{e.currentTarget.style.display='none'}}/>
+  return <div className="teo-delivery-logo relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100"><bdi className="absolute text-sm font-bold text-slate-600">{name.trim().slice(0,2).toUpperCase()}</bdi>{logos.light&&logo(logos.light,'light')}{logos.dark&&logo(logos.dark,'dark')}</div>
+}
+function CustomerRefundReceipt({orderId,ar}:{orderId:string;ar:boolean}) {
+  const [receipt,setReceipt]=useState<{amount:number;currency:string;reason:string;proof_path:string;created_at:string}|null>(null)
+  const [error,setError]=useState(false)
+  const [busy,setBusy]=useState(false)
+  useEffect(()=>{let active=true;setReceipt(null);setError(false);void supabase.from('teo_order_refunds').select('amount,currency,reason,proof_path,created_at').eq('order_id',orderId).maybeSingle().then(({data,error})=>{if(active){setReceipt(data);setError(!!error)}});return()=>{active=false}},[orderId])
+  async function openProof(){if(!receipt||busy)return;setBusy(true);setError(false);try{const {data,error}=await supabase.storage.from('teo-refund-proofs').createSignedUrl(receipt.proof_path,120);if(error||!data?.signedUrl)throw error||new Error('proof');window.location.assign(data.signedUrl)}catch{setError(true)}finally{setBusy(false)}}
+  return <div className="mt-3 space-y-2">{receipt&&<><p className="text-xl font-bold"><bdi>{receipt.amount} {receipt.currency}</bdi></p><p className="whitespace-pre-wrap break-words" dir="auto">{receipt.reason}</p><p className="text-xs"><bdi>{new Date(receipt.created_at).toLocaleString('fr-FR',{timeZone:'Africa/Nouakchott'})}</bdi></p><button type="button" disabled={busy} onClick={()=>void openProof()} className="rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white">{ar?'عرض إثبات الاسترداد':'Voir la preuve de remboursement'}</button></>}{error&&<p className="text-sm" role="alert">{ar?'تعذر تحميل الإثبات. أعد المحاولة.':'Preuve inaccessible. Réessayez.'}</p>}</div>
+}
+
 type DigitalOrderRow = {
   id: string
   order_number: string
@@ -2455,6 +2479,21 @@ html[data-teo-theme="dark"] .teo-order-status :is(.text-amber-950,.text-amber-80
 html[data-teo-theme="dark"] .teo-order-status :is(.text-rose-950,.text-rose-800,.text-rose-600) {color:#fda4af}
 html[data-teo-theme="dark"] .teo-order-status :is(.text-blue-600,.text-blue-500) {color:#93c5fd}
 html[data-teo-theme="dark"] .teo-order-status .teo-customer-delivery .bg-emerald-50 {background-color:#17352f;color:#9ae6c5}
+
+.teo-customer-delivery {background:#fff;border-color:#d7e2f1;box-shadow:0 16px 45px #172e5714;}
+.teo-customer-delivery > .bg-emerald-50 {background:linear-gradient(135deg,#e0f8ec,#f1fbf6);border:1px solid #b3e5cd;color:#075e41;}
+.teo-customer-delivery .bg-slate-50 {background:#f1f5fb;border:1px solid #d9e3f0;}
+.teo-customer-delivery .text-slate-500 {color:#52647b;}
+.teo-customer-delivery .teo-delivery-logo {background:#f0f4fa;}
+.teo-delivery-logo img {position:absolute;inset:0;background:#f0f4fa;}
+html[data-teo-theme="dark"] .teo-delivery-logo img {background:#15243d;}
+.teo-delivery-logo-dark {display:none;}
+html[data-teo-theme="dark"] .teo-delivery-logo-light {display:none;}
+html[data-teo-theme="dark"] .teo-delivery-logo-dark {display:block;}
+html[data-teo-theme="dark"] .teo-customer-delivery {border-color:#334155;box-shadow:none;}
+html[data-teo-theme="dark"] .teo-customer-delivery > .bg-emerald-50 {background:#17352f;border-color:#285549;color:#9ae6c5;}
+html[data-teo-theme="dark"] .teo-customer-delivery .bg-slate-50 {border-color:#334155;}
+html[data-teo-theme="dark"] .teo-customer-delivery .text-slate-500 {color:#a8b8ce;}
 html[data-teo-theme="dark"] .teo-order-status .teo-customer-delivery .teo-delivery-note {background-color:#332b1c;border-color:#806b36;color:#f4d68c}
 `}</style>
       {toast && (
@@ -2493,7 +2532,7 @@ html[data-teo-theme="dark"] .teo-order-status .teo-customer-delivery .teo-delive
                 <p className="mt-2 text-sm"><span>{deliveryText('الطلب','Commande')} </span><bdi>{digitalOrder.order_number}</bdi></p>
               </div>
               <div className="flex items-center gap-3 px-1 py-2">
-                <div aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-lg font-bold text-slate-800"><bdi>{serviceName.trim().slice(0,2).toUpperCase()}</bdi></div>
+                <CustomerServiceLogo key={digitalOrder.service_slug} slug={digitalOrder.service_slug ?? ""} name={serviceName}/>
                 <div className="min-w-0 flex-1"><h3 className="break-words text-xl font-bold text-slate-950"><bdi>{serviceName}</bdi></h3><p className="mt-1 break-words text-sm text-slate-500">{[deliveryGroup, deliveryPlan].filter(Boolean).map((part,index)=><span key={index}>{index > 0 && ' · '}<bdi>{part}</bdi></span>)}</p></div>
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -2646,7 +2685,7 @@ html[data-teo-theme="dark"] .teo-order-status .teo-customer-delivery .teo-delive
           <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_320px]">
             <div className="min-w-0 space-y-4">
               {status === 'payment_confirmed' && <section className="rounded-[20px] border border-emerald-200 bg-emerald-50 p-5"><h2 className="text-lg font-black text-emerald-950">{isArabic ? 'تم تأكيد الدفع' : 'Paiement confirmé'}</h2><p className="mt-2 text-sm text-emerald-800">{isArabic ? 'تم التحقق من الدفع. انتظر تجهيز الخدمة.' : 'Votre paiement est validé. Le service sera préparé.'}</p></section>}
-              {(status === 'cancelled' || status === 'refunded') && <section className="rounded-[20px] border border-rose-200 bg-rose-50 p-5"><h2 className="text-lg font-black text-rose-950">{status === 'refunded' ? (isArabic ? 'تم استرجاع المبلغ' : 'Commande remboursée') : (isArabic ? 'الطلب ملغى' : 'Commande annulée')}</h2>{digitalOrder.rejection_reason && <p className="mt-2 whitespace-pre-line text-sm text-rose-800">{digitalOrder.rejection_reason}</p>}</section>}
+              {(status === 'cancelled' || status === 'refunded') && <section className="rounded-[20px] border border-rose-200 bg-rose-50 p-5"><h2 className="text-lg font-black text-rose-950">{status === 'refunded' ? (isArabic ? 'تم استرجاع المبلغ' : 'Commande remboursée') : (isArabic ? 'الطلب ملغى' : 'Commande annulée')}</h2>{digitalOrder.rejection_reason && <p className="mt-2 whitespace-pre-line text-sm text-rose-800">{digitalOrder.rejection_reason}</p>}{status==='refunded'&&<CustomerRefundReceipt key={digitalOrder.id} orderId={digitalOrder.id} ar={isArabic}/>}</section>}
               {status ===
                 'payment_review' && (
                 <section className="rounded-[20px] border border-amber-200 bg-amber-50 p-5">

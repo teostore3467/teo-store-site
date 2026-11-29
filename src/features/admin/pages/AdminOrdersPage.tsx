@@ -267,6 +267,17 @@ function decodeEsimDelivery(
   }
 }
 
+function ManualRefund({order,ar,onDone}:{order:DigitalOrderRow;ar:boolean;onDone:()=>Promise<void>}) {
+ const t=(a:string,f:string)=>ar?a:f
+ const [open,setOpen]=useState(false),[proof,setProof]=useState<File|null>(null),[reason,setReason]=useState(''),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('')
+ const lock=useRef(false)
+ const amount=Number(order.amount_received??0)
+ const eligible=['payment_confirmed','processing','payment_partial'].includes(order.status)&&amount>0&&Number.isFinite(amount)
+ if(!eligible)return null
+ async function submit(){if(lock.current||!proof||!confirmed||!reason.trim())return;const ext:Record<string,string>={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'};if(!ext[proof.type]||proof.size<1||proof.size>5*1024*1024){setError(t('صورة PNG/JPEG/WebP حتى 5 MB','Image PNG/JPEG/WebP de 5 Mo maximum'));return}lock.current=true;setBusy(true);setError('');const path=`${order.id}/${crypto.randomUUID()}.${ext[proof.type]}`;try{const upload=await supabase.storage.from('teo-refund-proofs').upload(path,proof,{upsert:false,contentType:proof.type,cacheControl:'0'});if(upload.error)throw upload.error;const {error}=await supabase.rpc('teo_admin_record_refund',{p_order_id:order.id,p_expected_amount:amount,p_reason:reason.trim(),p_proof_path:path});if(error)throw error;setOpen(false);await onDone()}catch(e){setError(t('تعذر تسجيل الاسترداد. تحقق من الطلب ولا تحول المال مرة أخرى.','Enregistrement impossible. Vérifiez la commande avant toute nouvelle opération.')+' '+(e instanceof Error?e.message:typeof e==='object'&&e&&'message' in e?String(e.message):''))}finally{setBusy(false);lock.current=false}}
+ return <div className="mt-3"><button type="button" onClick={()=>setOpen(v=>!v)} className="min-h-[44px] w-full rounded-xl border border-rose-300 px-4 text-sm font-bold text-rose-700">{t('استرداد المبلغ','Rembourser le client')}</button>{open&&<div className="mt-3 space-y-3 rounded-xl border border-rose-200 p-4"><p className="font-bold">{t('المبلغ المستلم فعليًا','Montant encaissé enregistré')} : <bdi>{amount} {order.currency}</bdi></p><p className="text-xs">{t('حوّل المبلغ فعليًا إلى الزبون أولًا ثم سجل الإثبات هنا. لا يتم التحويل من الموقع.','Effectuez le virement au client avant de joindre sa preuve. Le site ne transfère pas l’argent.')}</p><textarea disabled={busy} value={reason} onChange={e=>setReason(e.target.value)} maxLength={1000} className="w-full rounded-lg border p-2 bg-transparent" placeholder={t('سبب الاسترداد (مثلاً الخدمة غير متوفرة)','Motif (ex. service indisponible)')}/><label className="block text-sm">{t('صورة إثبات التحويل','Capture de la preuve du remboursement')}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>setProof(e.target.files?.[0]??null)} className="mt-2 block w-full text-sm"/></label><label className="flex gap-2 text-sm"><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/>{t('أؤكد أنني حولت المبلغ للزبون بالفعل','Je confirme avoir effectivement remboursé le client')}</label>{error&&<p role="alert" className="text-sm text-rose-700">{error}</p>}<button type="button" disabled={busy||!proof||!confirmed||!reason.trim()} onClick={()=>void submit()} className="w-full rounded-xl bg-rose-700 p-3 font-bold text-white disabled:opacity-50">{busy?t('جاري التسجيل…','Enregistrement…'):t('تسجيل الاسترداد وإشعار الزبون','Enregistrer et notifier le client')}</button></div>}</div>
+}
+
 function AdminOrdersPage() {
   const [esimQrFile,setEsimQrFile] = useState<File|null>(null)
   const [esimQrError,setEsimQrError] = useState('')
@@ -3292,6 +3303,7 @@ function AdminOrdersPage() {
                         </div>
                       </div>
                     )}
+                    <ManualRefund key={order.id} order={order} ar={esimArabic} onDone={async()=>{await loadOrders(false,false)}}/>
                   </div>
                 </article>
               )
