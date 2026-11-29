@@ -480,6 +480,7 @@ type DigitalOrderRow = {
 
   plan_id: string | null
   plan_label: string
+  teo_order_details?: Record<string, unknown> | null
 
   quantity: number | null
   unit_price: number | null
@@ -1074,11 +1075,21 @@ function DigitalOrderStatusPage() {
           return
         }
 
-        setDigitalOrder(
-          data as
-            | DigitalOrderRow
-            | null,
-        )
+        const order = data as DigitalOrderRow | null
+        if (order && order.service_slug !== 'esim' && ['fulfillment_sent', 'completed', 'disputed'].includes(order.status)) {
+          try {
+            const { data: snapshot, error: snapshotError } = await supabase
+              .from('digital_orders')
+              .select('teo_order_details')
+              .eq('id', order.id)
+              .eq('user_id', userData.user.id)
+              .maybeSingle()
+            if (!snapshotError && snapshot?.teo_order_details && typeof snapshot.teo_order_details === 'object' && !Array.isArray(snapshot.teo_order_details)) {
+              order.teo_order_details = snapshot.teo_order_details as Record<string, unknown>
+            }
+          } catch { /* Keep the original order available if the optional snapshot is inaccessible. */ }
+        }
+        setDigitalOrder(order)
 
         setIsLoading(
           false,
@@ -1239,6 +1250,7 @@ function DigitalOrderStatusPage() {
 
   useEffect(() => {
     setDigitalOrder(null)
+    setShowPassword(false)
     setIsLoading(true)
     setShowPassword(false)
     setReview(null)
@@ -2400,6 +2412,26 @@ html[data-teo-theme="dark"] .teo-order-status :is(.text-blue-600,.text-blue-500)
         digitalOrder.fulfillment_note,
     )
 
+  const showCustomerDelivery = digitalOrder.service_slug !== 'esim' && !esimDelivery &&
+    (status === 'fulfillment_sent' || status === 'completed' || (status === 'disputed' && fulfillmentAvailable))
+  const deliveryText = (ar: string, fr: string) => isArabic ? ar : fr
+  const snapshot = digitalOrder.teo_order_details ?? {}
+  const recordedText = (value: unknown) => typeof value === 'string' ? value.trim().replace(/[٠-٩۰-۹]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.includes(digit) ? '٠١٢٣٤٥٦٧٨٩'.indexOf(digit) : '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))) : typeof value === 'number' && Number.isFinite(value) ? String(value) : ''
+  const recordedLocalized = (key: string) => recordedText(snapshot[`${key}_${isArabic ? 'ar' : 'fr'}`])
+  const fixFrenchDuration = (value: string) => isArabic ? value : value.replace(/^(mois|jours?|heures?|minutes?|semaines?|ans?|années?)\s+(\d+(?:[.,]\d+)?)$/i, '$2 $1')
+  const durationUnits: Record<string, [string, string, string]> = { minutes: ['دقيقة','minute','minutes'], hours: ['ساعة','heure','heures'], days: ['يوم','jour','jours'], weeks: ['أسبوع','semaine','semaines'], months: ['شهر','mois','mois'], years: ['سنة','an','ans'] }
+  const formatRecordedDuration = (value: unknown, unit: string) => {
+    const n = recordedText(value)
+    const labels = durationUnits[unit]
+    return n && labels && Number.isFinite(Number(n)) && Number(n) >= 0 ? `${n} ${isArabic ? labels[0] : Number(n) === 1 ? labels[1] : labels[2]}` : ''
+  }
+  const deliveryDuration = formatRecordedDuration(snapshot.duration_value, recordedText(snapshot.duration_unit)) || fixFrenchDuration(recordedLocalized('duration')) || formatRecordedDuration(snapshot.validity_days, 'days')
+  const deliveryWarranty = snapshot.warranty_full_subscription === true ? deliveryText('طيلة مدة الاشتراك','Toute la durée de l’abonnement') : fixFrenchDuration(recordedLocalized('warranty')) || (recordedText(snapshot.warranty_days) === '0' ? deliveryText('بدون ضمان','Sans garantie') : formatRecordedDuration(snapshot.warranty_days, 'days'))
+  const deliveryGroup = recordedLocalized('group') || recordedText(digitalOrder.group_name)
+  const deliveryPlan = fixFrenchDuration(recordedLocalized('plan') || recordedText(digitalOrder.plan_label))
+  const hasCredentials = Boolean(digitalOrder.fulfillment_email || digitalOrder.fulfillment_password)
+  const deliveryCopy = (value: string) => <button type="button" aria-label={deliveryText('نسخ','Copier')} title={deliveryText('نسخ','Copier')} onClick={() => void handleCopy(value)} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
+
   return (
     <main
       dir={
@@ -2422,6 +2454,8 @@ html[data-teo-theme="dark"] .teo-order-status :is(.text-emerald-950,.text-emeral
 html[data-teo-theme="dark"] .teo-order-status :is(.text-amber-950,.text-amber-800,.text-orange-950,.text-orange-800,.text-orange-700) {color:#fde68a}
 html[data-teo-theme="dark"] .teo-order-status :is(.text-rose-950,.text-rose-800,.text-rose-600) {color:#fda4af}
 html[data-teo-theme="dark"] .teo-order-status :is(.text-blue-600,.text-blue-500) {color:#93c5fd}
+html[data-teo-theme="dark"] .teo-order-status .teo-customer-delivery .bg-emerald-50 {background-color:#17352f;color:#9ae6c5}
+html[data-teo-theme="dark"] .teo-order-status .teo-customer-delivery .teo-delivery-note {background-color:#332b1c;border-color:#806b36;color:#f4d68c}
 `}</style>
       {toast && (
         <div className="fixed inset-x-3 top-3 z-[250] sm:left-auto sm:right-4 sm:w-full sm:max-w-sm">
@@ -2451,6 +2485,39 @@ html[data-teo-theme="dark"] .teo-order-status :is(.text-blue-600,.text-blue-500)
 
       <Container>
         <div className="mx-auto max-w-5xl">
+          {showCustomerDelivery && (
+            <section dir={isArabic ? 'rtl' : 'ltr'} className="teo-customer-delivery mx-auto mb-5 max-w-xl space-y-3 rounded-[26px] border border-slate-200 bg-white p-3 shadow-sm sm:p-5">
+              <div className="rounded-[20px] bg-emerald-50 px-4 py-6 text-center text-emerald-800">
+                <svg aria-hidden="true" className="mx-auto mb-2" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                <h2 className="text-xl font-bold">{status === 'completed' ? deliveryText('تم تأكيد الاستلام','Réception confirmée') : status === 'disputed' ? deliveryText('الخدمة المرسلة','Service envoyé') : deliveryText('خدمتك جاهزة!','Votre service est prêt !')}</h2>
+                <p className="mt-2 text-sm"><span>{deliveryText('الطلب','Commande')} </span><bdi>{digitalOrder.order_number}</bdi></p>
+              </div>
+              <div className="flex items-center gap-3 px-1 py-2">
+                <div aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-lg font-bold text-slate-800"><bdi>{serviceName.trim().slice(0,2).toUpperCase()}</bdi></div>
+                <div className="min-w-0 flex-1"><h3 className="break-words text-xl font-bold text-slate-950"><bdi>{serviceName}</bdi></h3><p className="mt-1 break-words text-sm text-slate-500">{[deliveryGroup, deliveryPlan].filter(Boolean).map((part,index)=><span key={index}>{index > 0 && ' · '}<bdi>{part}</bdi></span>)}</p></div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{deliveryText('الصلاحية','Validité')}</p><p className="mt-1 break-words text-base font-bold text-slate-950"><bdi>{deliveryDuration || deliveryText('غير مسجلة','Non enregistrée')}</bdi></p></div>
+                <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{deliveryText('الضمان','Garantie')}</p><p className="mt-1 break-words text-base font-bold text-slate-950"><bdi>{deliveryWarranty || deliveryText('غير مسجل','Non enregistrée')}</bdi></p></div>
+              </div>
+              {(hasCredentials || digitalOrder.fulfillment_code || digitalOrder.fulfillment_link) && <div className="rounded-[20px] bg-slate-50 p-4 text-slate-950">
+                <h3 className="flex items-center gap-2 text-base font-bold"><svg aria-hidden="true" className="shrink-0" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>{hasCredentials ? deliveryText('بيانات الدخول إلى الحساب','Identifiants du compte') : deliveryText('بيانات التفعيل','Informations d’activation')}</h3>
+                {digitalOrder.fulfillment_email && <div className="mt-4"><p className="text-sm text-slate-500">{deliveryText('البريد الإلكتروني','Adresse e-mail')}</p><div className="mt-2 flex items-center gap-2"><bdi dir="ltr" className="min-w-0 flex-1 break-all text-start text-sm font-medium">{digitalOrder.fulfillment_email}</bdi>{deliveryCopy(digitalOrder.fulfillment_email)}</div></div>}
+                {digitalOrder.fulfillment_password && <div className="mt-3 border-t border-slate-200 pt-3"><p className="text-sm text-slate-500">{deliveryText('كلمة المرور','Mot de passe')}</p><div className="mt-2 flex items-center gap-2"><bdi dir="ltr" className="min-w-0 flex-1 break-all text-start text-sm font-medium">{showPassword ? digitalOrder.fulfillment_password : '••••••••'}</bdi><button type="button" aria-label={showPassword ? deliveryText('إخفاء كلمة المرور','Masquer le mot de passe') : deliveryText('إظهار كلمة المرور','Afficher le mot de passe')} aria-pressed={showPassword} onClick={()=>setShowPassword(current=>!current)} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>{showPassword && <path d="m3 3 18 18"/>}</svg></button>{deliveryCopy(digitalOrder.fulfillment_password)}</div></div>}
+                {digitalOrder.fulfillment_code && <div className="mt-3 border-t border-slate-200 pt-3"><p className="text-sm text-slate-500">{deliveryText('رمز التفعيل','Code d’activation')}</p><div className="mt-2 flex items-center gap-2"><bdi dir="ltr" className="min-w-0 flex-1 break-all text-start text-sm font-medium">{digitalOrder.fulfillment_code}</bdi>{deliveryCopy(digitalOrder.fulfillment_code)}</div></div>}
+                {digitalOrder.fulfillment_link && !digitalOrder.fulfillment_link.startsWith('teo-esim-qr:') && <div className="mt-3 border-t border-slate-200 pt-3"><p className="text-sm text-slate-500">{deliveryText('رابط التفعيل','Lien d’activation')}</p><div className="mt-2 flex items-center gap-2"><a dir="ltr" href={/^https?:\/\//i.test(digitalOrder.fulfillment_link) ? digitalOrder.fulfillment_link : undefined} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 break-all text-start text-sm text-blue-600 underline">{digitalOrder.fulfillment_link}</a>{deliveryCopy(digitalOrder.fulfillment_link)}</div></div>}
+              </div>}
+              {digitalOrder.fulfillment_note?.trim() && <div className="teo-delivery-note rounded-[20px] border border-amber-200 bg-amber-50 p-4 text-amber-950"><h3 className="flex items-center gap-2 text-base font-bold"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M14 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9Z"/><path d="M14 21v-5a2 2 0 0 1 2-2h5"/></svg>{deliveryText('ملاحظة مهمة','Note importante')}</h3><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6" dir="auto">{digitalOrder.fulfillment_note}</p></div>}
+              {status === 'fulfillment_sent' && !digitalOrder.customer_confirmed_at && <section className="rounded-[20px] border border-slate-200 p-4 text-center">
+                <h3 className="text-base font-bold text-slate-950">{deliveryText('رأيك يهمنا','Votre avis compte pour nous')}</h3><p className="mt-1 text-xs text-slate-500">{deliveryText('اختر تقييمك من 1 إلى 5 قبل تأكيد الاستلام.','Choisissez une note de 1 à 5 avant de confirmer la réception.')}</p>
+                <div dir="ltr" role="group" aria-label={deliveryText('التقييم','Note')} className="mt-2 flex justify-center gap-1">{[1,2,3,4,5].map(rating=><button key={rating} type="button" aria-label={`${rating}/5`} aria-pressed={selectedRating === rating} disabled={isConfirmingReceipt} onClick={()=>setSelectedRating(rating)} className={`h-11 w-11 rounded-lg text-3xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 ${rating <= selectedRating ? 'text-amber-500' : 'text-slate-300'}`}>★</button>)}</div>
+                <textarea rows={3} maxLength={2000} value={reviewComment} disabled={isConfirmingReceipt} onChange={event=>setReviewComment(event.target.value)} aria-label={deliveryText('تعليق اختياري','Commentaire facultatif')} placeholder={deliveryText('تعليقك (اختياري)','Votre commentaire (facultatif)')} className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3 text-start text-sm text-slate-950"/>
+                <button type="button" onClick={()=>void handleConfirmReceipt()} disabled={isConfirmingReceipt || selectedRating < 1 || selectedRating > 5} className="mt-3 min-h-[48px] w-full rounded-xl bg-emerald-600 px-3 text-sm font-bold text-white disabled:opacity-50">{isConfirmingReceipt ? deliveryText('جاري التأكيد...','Confirmation...') : deliveryText('تأكيد الاستلام','Confirmer la réception')}</button>
+                <button type="button" onClick={()=>setDisputeOpen(true)} className="mt-2 min-h-[44px] w-full rounded-xl px-3 text-sm font-bold text-rose-600">{deliveryText('الإبلاغ عن مشكلة','Signaler un problème')}</button>
+              </section>}
+              {digitalOrder.fulfillment_sent_at && <p className="text-center text-xs text-slate-500">{deliveryText('تاريخ التسليم','Livré le')} <bdi>{formatDate(digitalOrder.fulfillment_sent_at)}</bdi></p>}
+            </section>
+          )}
           <section
             className="relative overflow-hidden rounded-[26px] border border-slate-800/30 p-5 text-white shadow-[0_20px_60px_rgba(15,23,42,0.16)] sm:p-7"
             style={{
@@ -2804,7 +2871,7 @@ html[data-teo-theme="dark"] .teo-order-status :is(.text-blue-600,.text-blue-500)
                 </section>
               )}
 
-              {(status ===
+              {!showCustomerDelivery && (status ===
                 'fulfillment_sent' ||
                 status ===
                   'completed' ||
@@ -3019,7 +3086,7 @@ html[data-teo-theme="dark"] .teo-order-status :is(.text-blue-600,.text-blue-500)
                   </section>
                 )}
 
-              {status ===
+              {!showCustomerDelivery && status ===
                 'fulfillment_sent' &&
                 !digitalOrder.customer_confirmed_at && (
                   <section className="rounded-[20px] border border-blue-200 bg-blue-50 p-5">
