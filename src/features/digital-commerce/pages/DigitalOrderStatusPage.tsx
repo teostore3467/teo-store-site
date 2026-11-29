@@ -480,7 +480,7 @@ function CustomerServiceLogo({slug,name}:{slug:string;name:string}) {
     if(active)setLogos({light:url(light)||fallback.data?.image_url||'',dark:url(dark)||fallback.data?.image_url||''})
   };void load().catch(()=>{});return()=>{active=false}},[slug])
   const logo=(src:string,mode:string)=><img key={src+mode} src={src||undefined} alt={name} className={'teo-delivery-logo-'+mode+' h-full w-full object-contain p-2'} onError={e=>{e.currentTarget.style.display='none'}}/>
-  return <div className="teo-delivery-logo relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100"><bdi className="absolute text-sm font-bold text-slate-600">{name.trim().slice(0,2).toUpperCase()}</bdi>{logos.light&&logo(logos.light,'light')}{logos.dark&&logo(logos.dark,'dark')}</div>
+  return <div className="teo-delivery-logo relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:border-slate-200 dark:bg-slate-100"><bdi className="absolute text-sm font-bold text-white/80 dark:text-slate-600">{name.trim().slice(0,2).toUpperCase()}</bdi>{logos.light&&logo(logos.light,'light')}{logos.dark&&logo(logos.dark,'dark')}</div>
 }
 function CustomerRefundReceipt({orderId,ar}:{orderId:string;ar:boolean}) {
   const [receipt,setReceipt]=useState<{amount:number;currency:string;reason:string;proof_path:string;created_at:string}|null>(null)
