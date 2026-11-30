@@ -1,4 +1,4 @@
-import './theme-switch.css'
+import './Theme-switch.css'
 
 // TEO permanent dark theme V3.
 export function readTheme(): boolean { return true }
