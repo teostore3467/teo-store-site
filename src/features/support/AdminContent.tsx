@@ -9,7 +9,18 @@ const input='teo-content-input w-full rounded-xl border px-3 py-2.5 outline-none
 const settingFields: Record<string, [string,string,string,string][]> = {
  general: [['enabled','إظهار التذييل','Afficher le footer','bool'],['descriptionAr','الوصف بالعربية','Description arabe','text'],['descriptionFr','الوصف بالفرنسية','Description française','text'],['logoUrl','رابط الشعار','URL du logo','text'],['showPayments','وسائل الدفع','Paiements','bool'],['showSocials','شبكات التواصل','Réseaux sociaux','bool'],['showLanguage','اختيار اللغة','Langue','bool'],['showBackToTop','العودة للأعلى','Retour en haut','bool'],['country','الدولة','Pays','text'],['currency','العملة','Devise','text'],['background','لون الخلفية','Couleur de fond','text']],
  support: [['enabled','تفعيل الدعم','Activer assistance','bool'],['online','متصل','En ligne','bool'],['chatEnabled','تفعيل الدردشة','Activer chat','bool'],['emailEnabled','البريد الإلكتروني','Activer e-mail','bool'],['email','عنوان البريد','Adresse e-mail','email'],['timezone','المنطقة الزمنية','Fuseau horaire','text'],['openingTime','وقت الفتح','Ouverture','time'],['closingTime','وقت الإغلاق','Fermeture','time'],['workingDays','أيام العمل','Jours ouvrables','days'],['welcomeAr','الترحيب بالعربية','Accueil arabe','text'],['welcomeFr','الترحيب بالفرنسية','Accueil français','text']],
- socials: [['facebook','فيسبوك','Facebook','url'],['instagram','إنستغرام','Instagram','url'],['tiktok','تيك توك','TikTok','url'],['whatsapp','واتساب','WhatsApp','url'],['telegram','تيليغرام','Telegram','url'],['youtube','يوتيوب','YouTube','url']],
+ socials: [['facebook','فيسبوك','Facebook','url'],['instagram','إنستغرام','Instagram','url'],['tiktok','تيك توك','TikTok','url'],['whatsapp','واتساب','WhatsApp','url'],['telegram','تيليغرام','Telegram','url'],['youtube','يوتيوب','YouTube','url'],
+    ["snapchat","سناب شات","Snapchat","url"],
+    ["whatsappChannel","قناة واتساب","Chaîne WhatsApp","url"],
+    ["x","إكس / تويتر","X / Twitter","url"],
+    ["threads","ثريدز","Threads","url"],
+    ["messenger","ماسنجر","Messenger","url"],
+    ["linkedin","لينكد إن","LinkedIn","url"],
+    ["pinterest","بنترست","Pinterest","url"],
+    ["discord","ديسكورد","Discord","url"],
+    ["reddit","ريديت","Reddit","url"],
+    ["twitch","تويتش","Twitch","url"],
+  ],
  telegram: [['enabled','تفعيل إشعارات Telegram','Activer Telegram','bool'],['newConversation','محادثة جديدة','Nouvelle conversation','bool'],['newMessage','رسالة جديدة','Nouveau message','bool'],['newAttachment','مرفق جديد','Nouvelle pièce jointe','bool'],['conversationReopened','إعادة فتح المحادثة','Conversation rouverte','bool']]
 }
 function SettingsEditor({name,value,onChange,ar}:{name:string;value:unknown;onChange:(v:string)=>void;ar:boolean}) {
