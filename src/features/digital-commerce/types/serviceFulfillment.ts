@@ -57,6 +57,7 @@ export type DeliveryField = {
 
 export type ServiceFulfillmentConfig = {
   type: ServiceFulfillmentType
+  giftActivation?: 'snapchat'
   availability: ServiceAvailabilityStatus
   customerFields: CustomerField[]
   deliveryFields: DeliveryField[]

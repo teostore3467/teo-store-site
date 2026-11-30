@@ -156,6 +156,7 @@ function DigitalCheckoutPage() {
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([])
   const [paymentMethodsLoading, setPaymentMethodsLoading] = useState(true)
   const [selectedPaymentCode, setSelectedPaymentCode] = useState('')
+  const [snapProfileFile, setSnapProfileFile] = useState<File | null>(null)
   const [paymentProofFile, setPaymentProofFile] = useState<File | null>(null)
   const [paymentSenderNumber, setPaymentSenderNumber] = useState('')
   const [paymentNumberCopied, setPaymentNumberCopied] = useState(false)
@@ -234,6 +235,7 @@ function DigitalCheckoutPage() {
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
     setCustomerValues({})
+    setSnapProfileFile(null)
     setSelectedPaymentCode('')
     setPaymentProofFile(null)
     setPaymentSenderNumber('')
@@ -320,16 +322,18 @@ function DigitalCheckoutPage() {
   const planLabel = getLocalizedPlanLabel(selectedPlan, language)
   const category = getLocalizedCategory(service.category, language)
   const fulfillmentType = selectedGroup.fulfillment.type
-  const fulfillmentLabel = getLocalizedFulfillmentLabel(fulfillmentType, language)
+  const isSnapGift = service.slug === 'snapchat-plus' && selectedGroup.fulfillment.giftActivation === 'snapchat'
+  const fulfillmentLabel = isSnapGift ? t('تفعيل عن طريق هدية','Activation par cadeau') : getLocalizedFulfillmentLabel(fulfillmentType, language)
   const warning = getLocalizedFulfillmentWarning(service.slug, selectedGroup, language)
   const instructions = (language==='ar'?selectedPlan.instructions_ar:selectedPlan.instructions_fr)?.trim() || (selectedGroup.instructions_enabled===false?'':getLocalizedFulfillmentInstructions(service.slug, selectedGroup, language) || (language==='ar'?service.instructions_ar:service.instructions_fr))
-  const fields = selectedGroup.fulfillment.customerFields
+  const fields = isSnapGift ? [{id:'snapchat-username',label:t('اسم مستخدم Snapchat','Nom d’utilisateur Snapchat'),type:'text' as const,required:true,placeholder:'username'},{id:'snapchat-no-active',label:t('أؤكد عدم وجود اشتراك Snapchat+ نشط على حسابي','Je confirme que mon compte ne possède aucun abonnement Snapchat+ actif.'),type:'checkbox' as const,required:true}] : selectedGroup.fulfillment.customerFields
   const localizedFields = fields.map(field => getLocalizedCustomerField(service.slug, selectedGroup.id, field, language))
   const price = new Intl.NumberFormat(isArabic ? 'ar-MR-u-nu-latn' : 'fr-FR-u-nu-latn', {
     numberingSystem: 'latn', maximumFractionDigits: 2,
   }).format(quote?.total_mru ?? Number(selectedPlan.price))
   const totalLabel = quote && quote.plan_id === planDatabaseId && !quoteBusy ? formatCurrencyText(`${price} ${selectedPlan.currency}`) : t('قيد التحقق', 'À vérifier')
-  const fieldsComplete = fields.every(field => {
+  const snapUsername = String(customerValues['snapchat-username'] ?? '').trim().replace(/^@/,'')
+  const fieldsComplete = (!isSnapGift || (!!snapProfileFile && /^[A-Za-z0-9][A-Za-z0-9._-]{0,29}$/.test(snapUsername) && customerValues['snapchat-no-active']===true)) && fields.every(field => {
     const value = customerValues[field.id]
     if (field.type === 'email' && typeof value === 'string' && value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())) return false
     return !field.required || (field.type === 'checkbox' ? value === true : typeof value === 'string' && value.trim().length > 0)
@@ -353,6 +357,16 @@ function DigitalCheckoutPage() {
         navigate(`/connexion?redirect=${encodeURIComponent(location.pathname + location.search)}`, { replace: true })
         return
       }
+      const valuesForOrder = { ...customerValues }
+      if (isSnapGift) {
+        if (!snapProfileFile) throw new Error(t('صورة الحساب مطلوبة','Capture du profil obligatoire'))
+        const ext = snapProfileFile.type==='image/png'?'png':snapProfileFile.type==='image/webp'?'webp':'jpg'
+        const profilePath = `${auth.user.id}/${crypto.randomUUID()}.${ext}`
+        const uploaded = await supabase.storage.from('teo-snapchat-profiles').upload(profilePath,snapProfileFile,{contentType:snapProfileFile.type,upsert:false})
+        if (uploaded.error) throw new Error(uploaded.error.message)
+        valuesForOrder['snapchat-profile-path'] = profilePath
+        valuesForOrder['snapchat-username'] = snapUsername
+      }
       if (freeQuote) {
         if (!quote || !appliedCoupon || !isDatabaseId(planDatabaseId) || !isDatabaseId(groupDatabaseId)) throw new Error('INVALID_FREE_COUPON')
         const currentQuote = await fetchCheckoutQuote(planDatabaseId, appliedCoupon)
@@ -370,7 +384,7 @@ function DigitalCheckoutPage() {
           p_customer_name: customerName.trim(),
           p_customer_phone: customerPhone.trim(),
           p_customer_email: customerEmail,
-          p_customer_values: { ...customerValues },
+          p_customer_values: valuesForOrder,
           p_coupon_code: appliedCoupon,
           p_expected_original_price: currentQuote.original_price,
         })
@@ -424,7 +438,7 @@ function DigitalCheckoutPage() {
         p_customer_name: customerName.trim(),
         p_customer_phone: customerPhone.trim(),
         p_customer_email: customerEmail,
-        p_customer_values: { ...customerValues },
+        p_customer_values: valuesForOrder,
         p_payment_method: method.code,
         p_payment_sender_number: paymentSenderNumber.trim(),
         p_payment_proof_path: path,
@@ -537,6 +551,7 @@ function DigitalCheckoutPage() {
                 {field.helpText && <small className="mt-1.5 block font-normal text-slate-400">{field.helpText}</small>}
               </label>
             })}</div> : fulfillmentNotes[fulfillmentType] && <div className="mt-4 rounded-2xl border border-blue-100 bg-blue-50/60 p-4 text-xs leading-5 text-slate-600">{fulfillmentNotes[fulfillmentType]}</div>}
+            {isSnapGift && <div className="mt-3 space-y-2 rounded-xl border border-amber-300/50 p-3"><label className="block text-xs font-bold">{t('لقطة شاشة ملف Snapchat *','Capture du profil Snapchat *')}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={isSubmitting||uncertainSubmission} className="mt-2 block w-full text-xs" onChange={e=>{const f=e.currentTarget.files?.[0];setSnapProfileFile(null);if(f&&['image/png','image/jpeg','image/webp'].includes(f.type)&&f.size>0&&f.size<=5*1024*1024){setSnapProfileFile(f);setSubmissionError(null)}else if(f){setSubmissionError(t('صورة JPG أو PNG أو WEBP بحد أقصى 5 MB','Image JPG, PNG ou WEBP, 5 Mo maximum'));e.currentTarget.value=''}}}/></label>{snapProfileFile&&<p role="status" className="break-all text-xs font-bold text-emerald-600">✓ {snapProfileFile.name}</p>}<p className="text-xs">{t('ارفع صورة يظهر فيها اسم المستخدم فقط، دون محادثات أو بيانات حساسة. بعد الدفع اقبل طلب صداقتنا على Snapchat ثم فعّل الهدية. لا كلمة مرور أو رمز تحقق.','Importez une capture montrant votre nom d’utilisateur, sans messages privés ni données sensibles. Après paiement, acceptez notre demande d’ajout Snapchat puis activez le cadeau. Aucun mot de passe ni code de vérification.')}</p></div>}
             {warning && <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-700"><strong>{t('مهم', 'Important')}</strong><p>{warning}</p></div>}
             {instructions && <div className="mt-3 rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs leading-5 text-slate-600"><strong>{t('التعليمات', 'Instructions')}</strong><p className="whitespace-pre-wrap break-words">{instructions}</p></div>}
           </section>

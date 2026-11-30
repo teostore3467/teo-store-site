@@ -17,6 +17,7 @@ import {
 
 import { useLanguage } from '../../../i18n/LanguageContext'
 import OrderDetailsSummary from '../components/OrderDetailsSummary'
+import { TeoSnapchatGiftDetails } from '../components/TeoSnapchatGiftDetails'
 import { TeoDeliveryReceipt, TeoPlayerDetails } from '../components/TeoDeliveryReceipt'
 
 type OrderStatus =
@@ -3136,6 +3137,7 @@ function AdminOrdersPage() {
                       </div>
                     </div>
                     <TeoPlayerDetails order={order} ar={esimArabic} />
+                    <TeoSnapchatGiftDetails key={order.id} order={order} ar={esimArabic}/>
                     <details className="mt-2 rounded-xl border border-slate-200 px-2.5 py-2 dark:border-slate-700">
                       <summary className="cursor-pointer text-xs font-bold">{et('تفاصيل الطلب والباقة','Détails de la commande et de l’offre')}</summary>
                       <OrderDetailsSummary order={order} ar={esimArabic} />
@@ -3837,6 +3839,7 @@ function AdminOrdersPage() {
               <p className="mt-1 text-xs">{et('بعد الإرسال يمكنك حفظ بطاقة تسليم آمنة بدون أكواد أو كلمات مرور.','Après envoi, exportez un reçu PNG sans code ni mot de passe.')}</p>
             </div>
             <TeoPlayerDetails order={fulfillmentOrder} ar={esimArabic} />
+            <TeoSnapchatGiftDetails key={fulfillmentOrder.id} order={fulfillmentOrder} ar={esimArabic}/>
             {fulfillmentOrder.fulfillment_type === 'player_id_verification' && (
               <button type="button" className="mt-2 w-full rounded-lg border border-blue-200 p-2 text-xs font-bold text-blue-700 dark:text-blue-300" onClick={()=>setFulfillmentForm(current=>({...current,note:current.note.trim() || 'Recharge effectuée. Veuillez vérifier votre solde dans le jeu. / تم الشحن، يرجى التحقق من الرصيد داخل اللعبة.'}))}>
                 {et('تم الشحن فعليًا — إعداد رسالة التأكيد','Recharge effectuée — préparer la confirmation')}
