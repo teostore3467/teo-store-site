@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ChangeEvent,
 } from 'react'
@@ -946,12 +947,14 @@ function DigitalOrderStatusPage() {
       [],
     )
 
+  const orderRequest = useRef(0)
   const loadDigitalOrder =
     useCallback(
       async (
         showRefresh =
           false,
       ) => {
+        const request = ++orderRequest.current
         if (
           !resolvedOrderNumber
         ) {
@@ -971,6 +974,7 @@ function DigitalOrderStatusPage() {
           null,
         )
 
+        try {
         const {
           data:
             userData,
@@ -980,6 +984,7 @@ function DigitalOrderStatusPage() {
           await supabase.auth
             .getUser()
 
+        if (request !== orderRequest.current) return
         if (
           userError ||
           !userData.user
@@ -1072,6 +1077,7 @@ function DigitalOrderStatusPage() {
             )
             .maybeSingle()
 
+        if (request !== orderRequest.current) return
         if (
           error
         ) {
@@ -1113,6 +1119,7 @@ function DigitalOrderStatusPage() {
             }
           } catch { /* Keep the original order available if the optional snapshot is inaccessible. */ }
         }
+        if (request !== orderRequest.current) return
         setDigitalOrder(order)
 
         setIsLoading(
@@ -1122,6 +1129,17 @@ function DigitalOrderStatusPage() {
         setIsRefreshing(
           false,
         )
+        } catch {
+          if (request === orderRequest.current) {
+            setDigitalOrder(null)
+            setErrorMessage('NETWORK_ERROR')
+          }
+        } finally {
+          if (request === orderRequest.current) {
+            setIsLoading(false)
+            setIsRefreshing(false)
+          }
+        }
       },
       [
         navigate,
@@ -1350,6 +1368,7 @@ function DigitalOrderStatusPage() {
     return () => {
       mounted =
         false
+      ++orderRequest.current
 
       window.removeEventListener(
         'focus',
@@ -2365,7 +2384,7 @@ html[data-teo-theme="dark"] .teo-order-status :is(.text-blue-600,.text-blue-500)
             </h1>
 
             <p className="mt-2 text-sm leading-6 text-slate-500">
-              {errorMessage ||
+              {errorMessage ? (isArabic ? 'تعذر تحميل بيانات الطلب. أعد المحاولة.' : 'Impossible de charger la commande. Réessayez.') :
                 (
                   isArabic
                     ? 'هذا الطلب غير موجود أو لا يمكنك الوصول إليه.'
@@ -2373,6 +2392,7 @@ html[data-teo-theme="dark"] .teo-order-status :is(.text-blue-600,.text-blue-500)
                 )}
             </p>
 
+            <button type="button" disabled={isRefreshing} onClick={() => void loadDigitalOrder(true)} className="mt-5 block w-full rounded-xl border border-blue-500 px-4 py-3 text-sm font-bold text-blue-500 disabled:opacity-50">{isRefreshing ? (isArabic ? 'جاري التحديث…' : 'Actualisation…') : (isArabic ? 'إعادة المحاولة' : 'Réessayer')}</button>
             <Link
               to="/profil"
               className="mt-5 inline-flex h-11 items-center justify-center rounded-[13px] bg-blue-600 px-5 text-sm font-black text-white"

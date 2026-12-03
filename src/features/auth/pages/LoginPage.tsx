@@ -1,5 +1,5 @@
 import AuthBrandLogo from '../AuthBrandLogo'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Container from '../../../components/layout/Container'
 import { useLanguage } from '../../../i18n/LanguageContext'
@@ -25,6 +25,8 @@ function LoginPage() {
   const redirectPath = safeAuthRedirect(searchParams.get('redirect'))
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword,setShowPassword]=useState(false)
+  const authLock=useRef(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [socialLoading, setSocialLoading] = useState<SocialProvider | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -32,7 +34,8 @@ function LoginPage() {
   const registerLink = redirectPath === '/' ? '/inscription' : `/inscription?redirect=${encodeURIComponent(redirectPath)}`
 
   const handleSocialLogin = async (provider: SocialProvider) => {
-    if (busy) return
+    if (busy || authLock.current) return
+    authLock.current=true
     setSocialLoading(provider)
     setErrorMessage(null)
     try {
@@ -47,18 +50,20 @@ function LoginPage() {
     } catch (error) {
       console.error(`${provider} sign-in failed:`, error)
       setErrorMessage(isArabic ? `تعذر بدء تسجيل الدخول بواسطة ${provider === 'google' ? 'Google' : 'Facebook'}. حاول مجددًا.` : `Impossible de démarrer la connexion avec ${provider === 'google' ? 'Google' : 'Facebook'}. Réessayez.`)
+      authLock.current=false
       setSocialLoading(null)
     }
   }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (busy) return
+    if (busy || authLock.current) return
     const normalizedEmail = email.trim().toLowerCase()
     if (!normalizedEmail || !password) {
       setErrorMessage(isArabic ? 'أدخل البريد الإلكتروني وكلمة المرور.' : 'Entrez votre adresse e-mail et votre mot de passe.')
       return
     }
+    authLock.current=true
     setIsSubmitting(true)
     setErrorMessage(null)
     try {
@@ -72,7 +77,7 @@ function LoginPage() {
       if (message.includes('invalid login credentials')) setErrorMessage(isArabic ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' : 'Adresse e-mail ou mot de passe incorrect.')
       else if (message.includes('email not confirmed')) setErrorMessage(isArabic ? 'يجب تأكيد بريدك الإلكتروني قبل تسجيل الدخول.' : 'Vous devez confirmer votre adresse e-mail avant de vous connecter.')
       else setErrorMessage(isArabic ? 'تعذر تسجيل الدخول. تحقق من معلوماتك وحاول مجددًا.' : 'Connexion impossible. Vérifiez vos informations et réessayez.')
-    } finally { setIsSubmitting(false) }
+    } finally { authLock.current=false;setIsSubmitting(false) }
   }
 
   return (
@@ -111,10 +116,11 @@ function LoginPage() {
                 </div>
                 <form onSubmit={handleSubmit} className="mt-7 space-y-4">
                   <label className="block"><span className="text-[10px] font-black text-slate-700 sm:text-xs">{t.auth.email}</span>
-                    <input type="email" autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); setErrorMessage(null) }} placeholder="exemple@email.com" className="mt-2 h-12 w-full rounded-[14px] border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-950 outline-none transition placeholder:font-normal placeholder:text-slate-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-50" />
+                    <input type="email" required disabled={busy} autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); setErrorMessage(null) }} placeholder="exemple@email.com" className="mt-2 h-12 w-full rounded-[14px] border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-950 outline-none transition placeholder:font-normal placeholder:text-slate-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-50" />
                   </label>
                   <label className="block"><span className="text-[10px] font-black text-slate-700 sm:text-xs">{t.auth.password}</span>
-                    <input type="password" autoComplete="current-password" value={password} onChange={(event) => { setPassword(event.target.value); setErrorMessage(null) }} placeholder={t.auth.passwordPlaceholder} className="mt-2 h-12 w-full rounded-[14px] border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-950 outline-none transition placeholder:font-normal placeholder:text-slate-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-50" />
+                    <input type={showPassword?'text':'password'} required disabled={busy} autoComplete="current-password" value={password} onChange={(event) => { setPassword(event.target.value); setErrorMessage(null) }} placeholder={t.auth.passwordPlaceholder} className="mt-2 h-12 w-full rounded-[14px] border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-950 outline-none transition placeholder:font-normal placeholder:text-slate-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-50" />
+                    <button type="button" aria-pressed={showPassword} className="mt-2 text-xs font-bold text-blue-500" onClick={()=>setShowPassword(v=>!v)}>{showPassword?(isArabic?'إخفاء كلمة المرور':'Masquer le mot de passe'):(isArabic?'إظهار كلمة المرور':'Afficher le mot de passe')}</button>
                   </label>
                   <div className={isArabic ? 'flex justify-start' : 'flex justify-end'}><Link to="/mot-de-passe-oublie" className="text-[10px] font-black text-blue-600 transition hover:text-blue-500 sm:text-xs">{t.auth.forgotPassword}</Link></div>
                   {errorMessage && <div role="alert" className="rounded-[14px] border border-rose-100 bg-rose-50 p-3"><p className="text-[10px] font-bold leading-5 text-rose-600">{errorMessage}</p></div>}

@@ -1,8 +1,7 @@
+import { lazy } from 'react'
+import PageLoadBoundary from './components/layout/PageLoadBoundary'
 import ReferralCapture from './features/auth/ReferralCapture'
-import AdminProPage from './features/admin/pages/AdminProPage'
-import SupportCenter from './features/support/SupportCenter'
-import AdminContent from './features/support/AdminContent'
-import StoreContent from './features/support/StoreContent'
+
 import { Route, Routes } from 'react-router-dom'
 
 // Public layout
@@ -10,52 +9,52 @@ import PublicFooter from './components/layout/PublicFooter'
 import PublicHeader from './components/layout/PublicHeader'
 import ScrollToTop from './components/layout/ScrollToTop'
 
-// Authentication
-import ForgotPasswordPage from './features/auth/pages/ForgotPasswordPage'
-import LoginPage from './features/auth/pages/LoginPage'
-import ProfilePage from './features/auth/pages/ProfilePage'
-import RegisterPage from './features/auth/pages/RegisterPage'
-import ResetPasswordPage from './features/auth/pages/ResetPasswordPage'
-
 // Admin protection and layout
 import AdminProtectedRoute from './features/admin/components/AdminProtectedRoute'
-import AdminLayout from './features/admin/layout/AdminLayout'
-
-// Admin pages
-import AdminDashboardPage from './features/admin/pages/AdminDashboardPage'
-import AdminDigitalStockPage from './features/admin/pages/AdminDigitalStockPage'
-import AdminEsimPage from './features/admin/pages/AdminEsimPage'
-import AdminLoginPage from './features/admin/pages/AdminLoginPage'
-import AdminOrdersPage from './features/admin/pages/AdminOrdersPage'
-import AdminPaymentsPage from './features/admin/pages/AdminPaymentsPage'
-import AdminPlansPage from './features/admin/pages/AdminPlansPage'
-import AdminServiceEditPage from './features/admin/pages/AdminServiceEditPage'
-import AdminServicesPage from './features/admin/pages/AdminServicesPage'
-import AdminSettingsPage from './features/admin/pages/AdminSettingsPage'
-import AdminCreativeStudio from './features/admin/pages/AdminCreativeStudio'
-import AdminTeoRequests from './features/admin/pages/AdminTeoRequests'
-import TeoRequestPage from './features/digital-commerce/pages/TeoRequestPage'
-import AdminSuppliersPage from './features/admin/pages/AdminSuppliersPage'
-import AdminStoreReviewsPage from './features/admin/pages/AdminStoreReviewsPage'
-
-// Digital commerce
-import DigitalCheckoutPage from './features/digital-commerce/pages/DigitalCheckoutPage'
-import DigitalOrderStatusPage from './features/digital-commerce/pages/DigitalOrderStatusPage'
-import ServiceOffersPage from './features/digital-commerce/pages/ServiceOffersPage'
-import DigitalProductDetailsPage from './features/digital-commerce/pages/DigitalProductDetailsPage'
-import DigitalStorePage from './features/digital-commerce/pages/DigitalStorePage'
-import EsimCheckoutPage from './features/digital-commerce/pages/EsimCheckoutPage'
-import EsimCountryPage from './features/digital-commerce/pages/EsimCountryPage'
 
 // Home
-import HomePage from './features/home/pages/HomePage'
+const HomePage = lazy(() => import('./features/home/pages/HomePage'))
+
+const AdminProPage = lazy(() => import('./features/admin/pages/AdminProPage'))
+const SupportCenter = lazy(() => import('./features/support/SupportCenter'))
+const AdminContent = lazy(() => import('./features/support/AdminContent'))
+const StoreContent = lazy(() => import('./features/support/StoreContent'))
+const ForgotPasswordPage = lazy(() => import('./features/auth/pages/ForgotPasswordPage'))
+const LoginPage = lazy(() => import('./features/auth/pages/LoginPage'))
+const ProfilePage = lazy(() => import('./features/auth/pages/ProfilePage'))
+const RegisterPage = lazy(() => import('./features/auth/pages/RegisterPage'))
+const ResetPasswordPage = lazy(() => import('./features/auth/pages/ResetPasswordPage'))
+const AdminLayout = lazy(() => import('./features/admin/layout/AdminLayout'))
+const AdminDashboardPage = lazy(() => import('./features/admin/pages/AdminDashboardPage'))
+const AdminDigitalStockPage = lazy(() => import('./features/admin/pages/AdminDigitalStockPage'))
+const AdminEsimPage = lazy(() => import('./features/admin/pages/AdminEsimPage'))
+const AdminLoginPage = lazy(() => import('./features/admin/pages/AdminLoginPage'))
+const AdminOrdersPage = lazy(() => import('./features/admin/pages/AdminOrdersPage'))
+const AdminPaymentsPage = lazy(() => import('./features/admin/pages/AdminPaymentsPage'))
+const AdminPlansPage = lazy(() => import('./features/admin/pages/AdminPlansPage'))
+const AdminServiceEditPage = lazy(() => import('./features/admin/pages/AdminServiceEditPage'))
+const AdminServicesPage = lazy(() => import('./features/admin/pages/AdminServicesPage'))
+const AdminSettingsPage = lazy(() => import('./features/admin/pages/AdminSettingsPage'))
+const AdminCreativeStudio = lazy(() => import('./features/admin/pages/AdminCreativeStudio'))
+const AdminTeoRequests = lazy(() => import('./features/admin/pages/AdminTeoRequests'))
+const TeoRequestPage = lazy(() => import('./features/digital-commerce/pages/TeoRequestPage'))
+const AdminSuppliersPage = lazy(() => import('./features/admin/pages/AdminSuppliersPage'))
+const AdminStoreReviewsPage = lazy(() => import('./features/admin/pages/AdminStoreReviewsPage'))
+const DigitalCheckoutPage = lazy(() => import('./features/digital-commerce/pages/DigitalCheckoutPage'))
+const DigitalOrderStatusPage = lazy(() => import('./features/digital-commerce/pages/DigitalOrderStatusPage'))
+const ServiceOffersPage = lazy(() => import('./features/digital-commerce/pages/ServiceOffersPage'))
+const DigitalProductDetailsPage = lazy(() => import('./features/digital-commerce/pages/DigitalProductDetailsPage'))
+const DigitalStorePage = lazy(() => import('./features/digital-commerce/pages/DigitalStorePage'))
+const EsimCheckoutPage = lazy(() => import('./features/digital-commerce/pages/EsimCheckoutPage'))
+const EsimCountryPage = lazy(() => import('./features/digital-commerce/pages/EsimCountryPage'))
 
 function App() {
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen" style={{ background: 'var(--color-bg)', color: 'var(--color-text)' }}>
       <ScrollToTop />
       <ReferralCapture />
 
+      <PageLoadBoundary>
       <Routes>
         {/* ADMIN LOGIN */}
         <Route
@@ -134,6 +133,7 @@ function App() {
               <PublicHeader />
 
               <div className="flex-1 min-w-0">
+              <PageLoadBoundary>
               <Routes>
                 <Route path="/assistance" element={<SupportCenter />} />
                 <Route path="/demande-service" element={<TeoRequestPage />} />
@@ -201,6 +201,7 @@ function App() {
                 />
                 <Route path="*" element={<HomePage />} />
               </Routes>
+              </PageLoadBoundary>
 
               </div>
               <PublicFooter />
@@ -209,6 +210,7 @@ function App() {
           }
         />
       </Routes>
+      </PageLoadBoundary>
     </div>
   )
 }

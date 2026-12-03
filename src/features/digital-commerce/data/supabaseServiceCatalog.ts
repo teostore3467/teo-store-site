@@ -207,9 +207,16 @@ function mapCatalog(
   }))
 }
 
-export async function fetchPublicServiceCatalog(): Promise<
-  PublicServiceCatalogItem[]
-> {
+let catalogInFlight: Promise<PublicServiceCatalogItem[]> | null = null
+
+export function fetchPublicServiceCatalog(): Promise<PublicServiceCatalogItem[]> {
+  if (!catalogInFlight) {
+    catalogInFlight = loadPublicServiceCatalog().finally(() => { catalogInFlight = null })
+  }
+  return catalogInFlight
+}
+
+async function loadPublicServiceCatalog(): Promise<PublicServiceCatalogItem[]> {
   try {
     const servicesResult = await supabase
       .from('digital_services')

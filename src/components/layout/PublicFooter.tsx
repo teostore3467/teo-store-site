@@ -38,7 +38,31 @@ export default function PublicFooter() {
   const t = (a: string, f: string) => ar ? a : f
   const [content,setContent]=useState<{pages:Record<string,unknown>[];faq:Record<string,unknown>[];sections:Record<string,unknown>[];links:Record<string,unknown>[];settings:Record<string,unknown>}>({pages:[],faq:[],sections:[],links:[],settings:{}})
   const [unread,setUnread]=useState(0)
-  useEffect(()=>{let live=true;async function load(){const [p,f,s,l,c,n]=await Promise.all([supabase.from('teo_store_pages').select('slug,title_ar,title_fr').eq('active',true),supabase.from('teo_store_faq').select('*').eq('active',true).order('sort_order'),supabase.from('teo_footer_sections').select('*').eq('active',true).order('sort_order'),supabase.from('teo_footer_links').select('*').eq('active',true).order('sort_order'),supabase.from('teo_footer_settings').select('*'),supabase.from('teo_support_notifications').select('id',{count:'exact',head:true}).eq('is_read',false)]);if(live){setContent({pages:p.data||[],faq:f.data||[],sections:s.data||[],links:l.data||[],settings:Object.fromEntries((c.data||[]).map(x=>[x.key,x.value]))});setUnread(n.count||0)}}void load();const timer=window.setInterval(load,10000);return()=>{live=false;clearInterval(timer)}},[])
+  useEffect(() => {
+    let live = true, busy = false
+    async function load() {
+      if (!live || busy || document.visibilityState === 'hidden') return
+      busy = true
+      try {
+        const [p,f,s,l,c,n] = await Promise.all([supabase.from('teo_store_pages').select('slug,title_ar,title_fr').eq('active',true),supabase.from('teo_store_faq').select('*').eq('active',true).order('sort_order'),supabase.from('teo_footer_sections').select('*').eq('active',true).order('sort_order'),supabase.from('teo_footer_links').select('*').eq('active',true).order('sort_order'),supabase.from('teo_footer_settings').select('*'),supabase.from('teo_support_notifications').select('id',{count:'exact',head:true}).eq('is_read',false)])
+        if (!live) return
+        setContent(previous => ({
+          pages: p.error ? previous.pages : p.data || [],
+          faq: f.error ? previous.faq : f.data || [],
+          sections: s.error ? previous.sections : s.data || [],
+          links: l.error ? previous.links : l.data || [],
+          settings: c.error ? previous.settings : Object.fromEntries((c.data || []).map(x => [x.key,x.value])),
+        }))
+        if (!n.error) setUnread(n.count || 0)
+      } catch { /* Preserve last successful data during transient failures. */ }
+      finally { busy = false }
+    }
+    const refresh = () => { void load() }
+    refresh()
+    const timer = window.setInterval(refresh, 30000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => { live = false; clearInterval(timer); document.removeEventListener('visibilitychange', refresh) }
+  }, [])
   const [settings, setSettings] = useState<Record<string, unknown>>({})
   const [payments, setPayments] = useState<{code: string; name: string; nameAr: string; nameFr: string; logo: string}[]>([])
   const [supportOpen, setSupportOpen] = useState(false)
@@ -50,8 +74,11 @@ export default function PublicFooter() {
   }, [supportOpen])
   const [logoFailed, setLogoFailed] = useState(false)
   useEffect(() => {
-    let alive = true
+    let alive = true, busy = false
     async function load() {
+      if (!alive || busy || document.visibilityState === 'hidden') return
+      busy = true
+      try {
       const [s, p] = await Promise.all([
         supabase.from('app_settings').select('setting_key,setting_value').in('setting_key', ['store', 'support', 'footer_public']),
         supabase.from('payment_methods').select('code,name,name_ar,name_fr,image_path').eq('is_active', true).order('sort_order', { ascending: true }),
@@ -59,6 +86,8 @@ export default function PublicFooter() {
       if (!alive) return
       if (!s.error) setSettings(Object.fromEntries((s.data ?? []).map(row => [row.setting_key, row.setting_value])))
       if (!p.error) setPayments((p.data ?? []).map(row => ({code: str(row.code), name: str(row.name), nameAr: str(row.name_ar), nameFr: str(row.name_fr), logo: /^https:\/\//i.test(str(row.image_path)) ? str(row.image_path) : str(row.image_path) ? supabase.storage.from('payment-methods').getPublicUrl(str(row.image_path)).data.publicUrl : ''})).filter(row => row.name))
+      } catch { /* Retain previous settings and payment methods on failure. */ }
+      finally { busy = false }
     }
     void load()
     const channel = supabase.channel('public-footer-settings')
@@ -66,8 +95,9 @@ export default function PublicFooter() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'payment_methods' }, () => { void load() }).subscribe()
     const refresh = () => { void load() }
     window.addEventListener('focus', refresh)
-    const paymentTimer = window.setInterval(refresh, 5000)
-    return () => { clearInterval(paymentTimer); alive = false; window.removeEventListener('focus', refresh); void supabase.removeChannel(channel) }
+    document.addEventListener('visibilitychange', refresh)
+    const paymentTimer = window.setInterval(refresh, 15000)
+    return () => { clearInterval(paymentTimer); alive = false; window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); void supabase.removeChannel(channel) }
   }, [])
   const store = obj(settings.store), support = obj(settings.support)
   const footer = obj(settings.footer_public)
@@ -134,7 +164,7 @@ export default function PublicFooter() {
   })()
   const online=enabled&&supportConfig.online===true&&withinHours
   const purchasePage=/^\/services-numeriques\/[^/]+/.test(pathname)||pathname.startsWith('/commande')
-  const hideFloating=purchasePage||pathname.startsWith('/assistance')
+  const hideFloating=purchasePage||pathname.startsWith('/assistance')||pathname.replace(/\/+$/, '')==='/profil'
   const [dark,setDark]=useState(()=>document.documentElement.dataset.teoTheme==='dark')
   useEffect(()=>{const sync=()=>setDark(document.documentElement.dataset.teoTheme==='dark');const observer=new MutationObserver(sync);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-teo-theme']});return()=>observer.disconnect()},[])
   return <footer dir={ar ? 'rtl' : 'ltr'} style={{background:'#0b1120',color:'#f8fafc'}}>

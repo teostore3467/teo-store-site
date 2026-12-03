@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import Container from '../../../components/layout/Container'
 import { useLanguage } from '../../../i18n/LanguageContext'
@@ -105,6 +105,9 @@ function AdminStoreReviewsPage() {
     useState<string | null>(null)
 
   const [searchQuery, setSearchQuery] = useState('')
+  const [limit, setLimit] = useState(20)
+  const loadVersion = useRef(0)
+  const mutationLock = useRef(false)
   const [expandedReviews, setExpandedReviews] = useState<string[]>([])
 
   const toggleExpanded = (key: string) => {
@@ -133,10 +136,12 @@ function AdminStoreReviewsPage() {
 
       const reviewedAt = new Date().toISOString()
 
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('store_reviews')
         .update({ reviewed_at: reviewedAt })
         .in('id', ids)
+        .is('reviewed_at', null)
+        .select('id, reviewed_at')
 
       if (error) {
         console.error(
@@ -146,10 +151,11 @@ function AdminStoreReviewsPage() {
         return
       }
 
+      const updated = new Map((data ?? []).map(row => [row.id, row.reviewed_at]))
       setStoreReviews((current) =>
         current.map((review) =>
-          ids.includes(review.id)
-            ? { ...review, reviewed_at: reviewedAt }
+          updated.has(review.id) && !review.reviewed_at
+            ? { ...review, reviewed_at: String(updated.get(review.id)) }
             : review,
         ),
       )
@@ -167,10 +173,12 @@ function AdminStoreReviewsPage() {
 
       const reviewedAt = new Date().toISOString()
 
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('digital_order_reviews')
         .update({ reviewed_at: reviewedAt })
         .in('id', ids)
+        .is('reviewed_at', null)
+        .select('id, reviewed_at')
 
       if (error) {
         console.error(
@@ -180,10 +188,11 @@ function AdminStoreReviewsPage() {
         return
       }
 
+      const updated = new Map((data ?? []).map(row => [row.id, row.reviewed_at]))
       setProductReviews((current) =>
         current.map((review) =>
-          ids.includes(review.id)
-            ? { ...review, reviewed_at: reviewedAt }
+          updated.has(review.id) && !review.reviewed_at
+            ? { ...review, reviewed_at: String(updated.get(review.id)) }
             : review,
         ),
       )
@@ -196,6 +205,7 @@ function AdminStoreReviewsPage() {
       initial?: boolean
       refresh?: boolean
     }) => {
+      const version = ++loadVersion.current
       const initial = options?.initial === true
       const refresh = options?.refresh === true
 
@@ -243,6 +253,7 @@ function AdminStoreReviewsPage() {
             .order('created_at', { ascending: false }),
         ])
 
+        if (version !== loadVersion.current) return
         if (storeResult.error) throw storeResult.error
         if (productResult.error) throw productResult.error
 
@@ -283,6 +294,7 @@ function AdminStoreReviewsPage() {
         void markStoreReviewsAsReviewed(nextStoreReviews)
         void markProductReviewsAsReviewed(nextProductReviews)
       } catch (error) {
+        if (version !== loadVersion.current) return
         console.error('Unable to load admin reviews:', error)
 
         setErrorMessage(
@@ -291,8 +303,10 @@ function AdminStoreReviewsPage() {
             : 'Impossible de charger les avis.',
         )
       } finally {
-        if (initial) setIsLoading(false)
-        if (refresh) setIsRefreshing(false)
+        if (version === loadVersion.current) {
+          setIsLoading(false)
+          setIsRefreshing(false)
+        }
       }
     },
     [
@@ -356,6 +370,7 @@ function AdminStoreReviewsPage() {
 
     return () => {
       active = false
+      ++loadVersion.current
 
       window.removeEventListener('focus', handleFocus)
 
@@ -511,6 +526,8 @@ function AdminStoreReviewsPage() {
     visibilityFilter,
   ])
 
+  useEffect(() => { setLimit(20) }, [searchQuery, reviewTypeFilter, visibilityFilter, ratingFilter])
+
   const exportFilteredReviews = () => {
     if (filteredReviews.length === 0) return
 
@@ -603,10 +620,12 @@ function AdminStoreReviewsPage() {
   const handleToggleVisibility = async (
     review: UnifiedReview,
   ) => {
-    if (processingKey) return
+    if (mutationLock.current || isRefreshing || errorMessage) return
 
     const key = `${review.type}:${review.id}`
 
+    mutationLock.current = true
+    ++loadVersion.current
     setProcessingKey(key)
     setErrorMessage(null)
     setSuccessMessage(null)
@@ -621,15 +640,25 @@ function AdminStoreReviewsPage() {
     try {
       const now = new Date().toISOString()
 
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from(table)
         .update({
           is_visible: nextVisibility,
           updated_at: now,
         })
         .eq('id', review.id)
+        .eq('is_visible', review.is_visible)
+        .eq('updated_at', review.updated_at)
+        .select('id, is_visible, updated_at')
+        .maybeSingle()
 
       if (error) throw error
+      if (!data || data.is_visible !== nextVisibility) {
+        await loadReviews()
+        throw new Error('Review changed or update not confirmed')
+      }
+      ++loadVersion.current
+      const confirmedAt = String(data.updated_at ?? now)
 
       if (review.type === 'store') {
         setStoreReviews((current) =>
@@ -638,7 +667,7 @@ function AdminStoreReviewsPage() {
               ? {
                   ...item,
                   is_visible: nextVisibility,
-                  updated_at: now,
+                  updated_at: confirmedAt,
                 }
               : item,
           ),
@@ -650,7 +679,7 @@ function AdminStoreReviewsPage() {
               ? {
                   ...item,
                   is_visible: nextVisibility,
-                  updated_at: now,
+                  updated_at: confirmedAt,
                 }
               : item,
           ),
@@ -678,6 +707,8 @@ function AdminStoreReviewsPage() {
           : 'Impossible de modifier la visibilité de cet avis.',
       )
     } finally {
+      mutationLock.current = false
+      setIsRefreshing(false)
       setProcessingKey(null)
     }
   }
@@ -1028,7 +1059,7 @@ function AdminStoreReviewsPage() {
           <section className="mt-4">
             {filteredReviews.length > 0 ? (
               <div className="grid gap-3 lg:grid-cols-2">
-                {filteredReviews.map((review) => {
+                {filteredReviews.slice(0, limit).map((review) => {
                   const key = `${review.type}:${review.id}`
                   const busy = processingKey === key
                   const isStore = review.type === 'store'
@@ -1195,7 +1226,7 @@ function AdminStoreReviewsPage() {
                             onClick={() =>
                               void handleToggleVisibility(review)
                             }
-                            disabled={Boolean(processingKey)}
+                            disabled={Boolean(processingKey) || isRefreshing || Boolean(errorMessage)}
                             className={[
                               'flex min-h-[44px] w-full items-center justify-center rounded-[13px] px-4 text-sm font-black transition disabled:cursor-not-allowed disabled:opacity-50',
                               review.is_visible
@@ -1248,6 +1279,7 @@ function AdminStoreReviewsPage() {
                 </p>
               </div>
             )}
+            {filteredReviews.length > limit && <div className="mt-4 text-center"><button type="button" onClick={() => setLimit(n => n + 20)} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold">{isArabic ? 'عرض المزيد' : 'Afficher plus'} ({Math.min(limit, filteredReviews.length)}/{filteredReviews.length})</button></div>}
           </section>
         </div>
       </Container>

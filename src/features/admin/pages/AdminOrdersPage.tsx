@@ -344,6 +344,11 @@ function AdminOrdersPage() {
       DigitalOrderRow[]
     >([])
 
+  const [methodFilter, setMethodFilter] = useState('')
+  const [proofFilter, setProofFilter] = useState<'all' | 'with' | 'without'>('all')
+  const [visibleCount, setVisibleCount] = useState(20)
+  const loadSequence = useRef(0)
+
   const [
     searchQuery,
     setSearchQuery,
@@ -565,6 +570,7 @@ function AdminOrdersPage() {
         showLoading = true,
         showRefresh = false,
       ) => {
+        const sequence = ++loadSequence.current
         if (showLoading) {
           setIsLoading(
             true,
@@ -648,6 +654,8 @@ function AdminOrdersPage() {
                   false,
               },
             )
+
+        if (sequence !== loadSequence.current) return
 
         if (error) {
           console.error(
@@ -830,6 +838,8 @@ function AdminOrdersPage() {
       'all',
     )
 
+    setMethodFilter('')
+    setProofFilter('all')
     setHighlightedOrderNumber(
       requestedOrderNumber,
     )
@@ -874,6 +884,9 @@ function AdminOrdersPage() {
     orders,
     requestedOrderNumber,
   ])
+
+  const methodOptions = useMemo(() => [...new Set(orders.map(o => o.payment_method).filter(Boolean))].sort(), [orders])
+  useEffect(() => { setVisibleCount(20) }, [searchQuery, statusFilter, methodFilter, proofFilter])
 
   const filteredOrders =
     useMemo(() => {
@@ -927,14 +940,16 @@ function AdminOrdersPage() {
 
           return (
             matchesStatus &&
-            matchesSearch
+            matchesSearch &&
+            (!methodFilter || order.payment_method === methodFilter) &&
+            (proofFilter === 'all' || Boolean(order.payment_proof_path) === (proofFilter === 'with'))
           )
         },
       )
     }, [
       orders,
       searchQuery,
-      statusFilter,
+      statusFilter, methodFilter, proofFilter,
     ])
 
   const paymentReviewCount =
@@ -1063,7 +1078,7 @@ function AdminOrdersPage() {
       .length >
       0 ||
     statusFilter !==
-      'all'
+      'all' || Boolean(methodFilter) || proofFilter !== 'all'
 
   const clearFilters =
     () => {
@@ -1075,6 +1090,8 @@ function AdminOrdersPage() {
         'all',
       )
 
+      setMethodFilter('')
+      setProofFilter('all')
       setHighlightedOrderNumber(
         null,
       )
@@ -1310,14 +1327,8 @@ function AdminOrdersPage() {
       const updatedAt =
         new Date().toISOString()
 
-      const {
-        error,
-      } =
-        await supabase
-          .from(
-            'digital_orders',
-          )
-          .update({
+      const { data: updated, error } =
+        await supabase.from('digital_orders').update({
             status:
               nextStatus,
 
@@ -1326,12 +1337,12 @@ function AdminOrdersPage() {
 
             ...extraValues,
           })
-          .eq(
-            'id',
-            order.id,
-          )
+          .eq('id', order.id)
+          .eq('status', order.status)
+          .eq('updated_at', order.updated_at)
+          .select('id, updated_at').maybeSingle()
 
-      if (error) {
+      if (error || !updated) {
         console.error(
           'Unable to update order:',
           error,
@@ -1345,7 +1356,7 @@ function AdminOrdersPage() {
             'Modification impossible',
 
           message:
-            error.message,
+            error?.message ?? et('تغير الطلب منذ فتحه. حدّث القائمة وأعد فتح الطلب.','La commande a changé. Actualisez puis rouvrez-la.'),
         })
 
         setUpdatingOrderId(
@@ -1550,14 +1561,8 @@ function AdminOrdersPage() {
       const now =
         new Date().toISOString()
 
-      const {
-        error,
-      } =
-        await supabase
-          .from(
-            'digital_orders',
-          )
-          .update({
+      const { data: updated, error } =
+        await supabase.from('digital_orders').update({
             admin_note:
               adminNote.trim() ||
               null,
@@ -1565,12 +1570,12 @@ function AdminOrdersPage() {
             updated_at:
               now,
           })
-          .eq(
-            'id',
-            noteOrder.id,
-          )
+          .eq('id', noteOrder.id)
+          .eq('status', noteOrder.status)
+          .eq('updated_at', noteOrder.updated_at)
+          .select('id, updated_at').maybeSingle()
 
-      if (error) {
+      if (error || !updated) {
         showToast({
           type:
             'error',
@@ -1579,7 +1584,7 @@ function AdminOrdersPage() {
             'Note non enregistrée',
 
           message:
-            error.message,
+            error?.message ?? et('تغير الطلب منذ فتحه. حدّث القائمة وأعد فتح الطلب.','La commande a changé. Actualisez puis rouvrez-la.'),
         })
 
         setIsSavingNote(
@@ -1700,14 +1705,8 @@ function AdminOrdersPage() {
       const orderNumber =
         rejectionOrder.order_number
 
-      const {
-        error,
-      } =
-        await supabase
-          .from(
-            'digital_orders',
-          )
-          .update({
+      const { data: updated, error } =
+        await supabase.from('digital_orders').update({
             status:
               'cancelled',
 
@@ -1723,12 +1722,12 @@ function AdminOrdersPage() {
             updated_at:
               now,
           })
-          .eq(
-            'id',
-            rejectionOrder.id,
-          )
+          .eq('id', rejectionOrder.id)
+          .eq('status', rejectionOrder.status)
+          .eq('updated_at', rejectionOrder.updated_at)
+          .select('id, updated_at').maybeSingle()
 
-      if (error) {
+      if (error || !updated) {
         showToast({
           type:
             'error',
@@ -1737,7 +1736,7 @@ function AdminOrdersPage() {
             'Refus impossible',
 
           message:
-            error.message,
+            error?.message ?? et('تغير الطلب منذ فتحه. حدّث القائمة وأعد فتح الطلب.','La commande a changé. Actualisez puis rouvrez-la.'),
         })
 
         setIsRejecting(
@@ -2091,6 +2090,7 @@ function AdminOrdersPage() {
           })
           .eq('id',order.id)
           .eq('status','processing')
+          .eq('updated_at',order.updated_at)
           .select('id')
           .maybeSingle()
 
@@ -2189,26 +2189,20 @@ function AdminOrdersPage() {
       const now =
         new Date().toISOString()
 
-      const {
-        error,
-      } =
-        await supabase
-          .from(
-            'digital_orders',
-          )
-          .update({
+      const { data: updated, error } =
+        await supabase.from('digital_orders').update({
             dispute_status:
               'reviewing',
 
             updated_at:
               now,
           })
-          .eq(
-            'id',
-            disputeOrder.id,
-          )
+          .eq('id', disputeOrder.id)
+          .eq('status', disputeOrder.status)
+          .eq('updated_at', disputeOrder.updated_at)
+          .select('id, updated_at').maybeSingle()
 
-      if (error) {
+      if (error || !updated) {
         showToast({
           type:
             'error',
@@ -2217,7 +2211,7 @@ function AdminOrdersPage() {
             'Litige non modifié',
 
           message:
-            error.message,
+            error?.message ?? et('تغير الطلب منذ فتحه. حدّث القائمة وأعد فتح الطلب.','La commande a changé. Actualisez puis rouvrez-la.'),
         })
 
         setIsResolvingDispute(
@@ -2237,6 +2231,7 @@ function AdminOrdersPage() {
 
                 dispute_status:
                   'reviewing',
+                updated_at: updated.updated_at,
               }
             : current,
       )
@@ -2281,14 +2276,8 @@ function AdminOrdersPage() {
       const orderNumber =
         disputeOrder.order_number
 
-      const {
-        error,
-      } =
-        await supabase
-          .from(
-            'digital_orders',
-          )
-          .update({
+      const { data: updated, error } =
+        await supabase.from('digital_orders').update({
             status:
               'fulfillment_sent',
 
@@ -2310,12 +2299,12 @@ function AdminOrdersPage() {
             updated_at:
               now,
           })
-          .eq(
-            'id',
-            disputeOrder.id,
-          )
+          .eq('id', disputeOrder.id)
+          .eq('status', disputeOrder.status)
+          .eq('updated_at', disputeOrder.updated_at)
+          .select('id, updated_at').maybeSingle()
 
-      if (error) {
+      if (error || !updated) {
         showToast({
           type:
             'error',
@@ -2324,7 +2313,7 @@ function AdminOrdersPage() {
             'Résolution impossible',
 
           message:
-            error.message,
+            error?.message ?? et('تغير الطلب منذ فتحه. حدّث القائمة وأعد فتح الطلب.','La commande a changé. Actualisez puis rouvrez-la.'),
         })
 
         setIsResolvingDispute(
@@ -2410,14 +2399,8 @@ function AdminOrdersPage() {
       const orderNumber =
         disputeOrder.order_number
 
-      const {
-        error,
-      } =
-        await supabase
-          .from(
-            'digital_orders',
-          )
-          .update({
+      const { data: updated, error } =
+        await supabase.from('digital_orders').update({
             status:
               'refunded',
 
@@ -2433,12 +2416,12 @@ function AdminOrdersPage() {
             updated_at:
               now,
           })
-          .eq(
-            'id',
-            disputeOrder.id,
-          )
+          .eq('id', disputeOrder.id)
+          .eq('status', disputeOrder.status)
+          .eq('updated_at', disputeOrder.updated_at)
+          .select('id, updated_at').maybeSingle()
 
-      if (error) {
+      if (error || !updated) {
         showToast({
           type:
             'error',
@@ -2447,7 +2430,7 @@ function AdminOrdersPage() {
             'Remboursement non enregistré',
 
           message:
-            error.message,
+            error?.message ?? et('تغير الطلب منذ فتحه. حدّث القائمة وأعد فتح الطلب.','La commande a changé. Actualisez puis rouvrez-la.'),
         })
 
         setIsResolvingDispute(
@@ -2950,11 +2933,19 @@ function AdminOrdersPage() {
             Réinitialiser
           </button>
         </div>
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <label className="min-w-0 text-xs font-bold text-slate-500">{et('طريقة الدفع','Moyen de paiement')}
+            <select className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm" value={methodFilter} onChange={e=>setMethodFilter(e.target.value)}><option value="">{et('الكل','Tous')}</option>{methodOptions.map(m=><option key={m} value={m}>{orders.find(o=>o.payment_method===m)?.payment_method_name || m}</option>)}</select>
+          </label>
+          <label className="min-w-0 text-xs font-bold text-slate-500">{et('إثبات الدفع','Justificatif')}
+            <select className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm" value={proofFilter} onChange={e=>setProofFilter(e.target.value as 'all'|'with'|'without')}><option value="all">{et('الكل','Tous')}</option><option value="with">{et('مع إثبات','Avec justificatif')}</option><option value="without">{et('دون إثبات','Sans justificatif')}</option></select>
+          </label>
+        </div>
       </section>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs font-bold text-slate-500">
-          {filteredOrders.length} commande(s) affichée(s)
+          {Math.min(visibleCount, filteredOrders.length)} / {filteredOrders.length} · {et('من الطلبات المحملة','commandes chargées filtrées')}
         </p>
         <button
           type="button"
@@ -2962,7 +2953,7 @@ function AdminOrdersPage() {
           disabled={isLoading || filteredOrders.length === 0}
           className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-black text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
         >
-          Exporter CSV
+          {et('تصدير النتائج المحملة CSV','Exporter les résultats chargés CSV')}
         </button>
       </div>
 
@@ -2985,7 +2976,7 @@ function AdminOrdersPage() {
       ) : filteredOrders.length >
         0 ? (
         <div className="mt-6 space-y-4">
-          {filteredOrders.map(
+          {filteredOrders.slice(0, visibleCount).map(
             (
               order,
             ) => {
@@ -3311,6 +3302,7 @@ function AdminOrdersPage() {
               )
             },
           )}
+          {filteredOrders.length > visibleCount && <button type="button" className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold" onClick={()=>setVisibleCount(n=>n+20)}>{et('عرض 20 طلبًا إضافيًا','Afficher 20 commandes de plus')}</button>}
         </div>
       ) : (
         <div className="mt-6 rounded-[24px] border border-dashed border-slate-300 bg-white p-10 text-center">

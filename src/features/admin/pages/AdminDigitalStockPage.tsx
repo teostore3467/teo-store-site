@@ -238,6 +238,7 @@ export default function AdminDigitalStockPage() {
   const [items, setItems] = useState<StockItem[]>([])
   const [itemsLoading, setItemsLoading] = useState(false)
   const [itemsError, setItemsError] = useState('')
+  const [stockView, setStockView] = useState<'all' | 'empty' | 'available'>('all')
   const [filter, setFilter] = useState<'all' | StockStatus>('all')
   const [pending, setPending] = useState<{ item: StockItem; action: Action } | null>(null)
   const [acting, setActing] = useState(false)
@@ -328,19 +329,20 @@ export default function AdminDigitalStockPage() {
 
   const searchValue = search.trim().toLowerCase()
 
+  const matchesStock = (p: Plan) => stockView === 'all' || (stockView === 'empty' ? Number(byPlan.get(p.id)?.available_count ?? 0) === 0 : Number(byPlan.get(p.id)?.available_count ?? 0) > 0)
   const shownGroups = groups.filter(g =>
-    [g.name, ...g.plans.map(p => p.label)]
+    g.plans.some(matchesStock) && [g.name, ...g.plans.map(p => p.label)]
       .join(' ')
       .toLowerCase()
       .includes(searchValue)
   )
 
   const shownPlans = selectedGroup?.plans.filter(p =>
-    !searchValue ||
+    matchesStock(p) && (!searchValue ||
     [p.label, p.plan_key, selectedGroup.name]
       .join(' ')
       .toLowerCase()
-      .includes(searchValue)
+      .includes(searchValue))
   ) ?? []
 
   const loadItems = useCallback(async (planId: string) => {
@@ -578,11 +580,15 @@ export default function AdminDigitalStockPage() {
           aria-label={t.search}
           className="mt-4 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-blue-500"
         />
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {(['all', 'empty', 'available'] as const).map(v => <button key={v} type="button" aria-pressed={stockView === v} onClick={() => setStockView(v)} className={`rounded-lg border px-2 py-2 text-xs font-bold ${stockView === v ? 'bg-blue-600 text-white' : 'border-slate-200 text-slate-600'}`}>{v === 'all' ? (rtl ? 'الكل' : 'Tous') : v === 'empty' ? (rtl ? 'بلا مخزون' : 'Sans stock') : t.available}</button>)}
+        </div>
+        {!loading && !error && <p className="mt-2 text-xs text-slate-500">{plans.filter(p => Number(byPlan.get(p.id)?.available_count ?? 0) === 0).length} / {plans.length} {rtl ? 'باقة دون عناصر متاحة في المخزون الرقمي (لا يعني عدم توفر الخدمة اليدوية).' : 'plans sans stock numérique disponible (la vente manuelle peut rester possible).'}</p>}
       </section>
 
       {loading ? (
         <p className="text-sm text-slate-500">{t.loading}</p>
-      ) : !service ? (
+      ) : error ? null : !service ? (
         <section className="space-y-3">
           <h2 className="text-lg font-black text-slate-900">{t.services}</h2>
           {shownGroups.length === 0 ? (

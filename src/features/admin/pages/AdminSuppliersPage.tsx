@@ -28,6 +28,9 @@ export default function AdminSuppliersPage() {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [editId, setEditId] = useState<string | null>(null)
   const [search, setSearch] = useState('')
+  const [kind, setKind] = useState<'all' | Supplier['supplier_type']>('all')
+  const [visibility, setVisibility] = useState<'all' | 'active' | 'inactive'>('all')
+  const [revealed, setRevealed] = useState<string[]>([])
   const lock = useRef(false)
   const seq = useRef(0)
   const load = useCallback(async () => {
@@ -88,7 +91,7 @@ export default function AdminSuppliersPage() {
   }
   const field = 'w-full rounded-xl border px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500'
   const panel = { background: 'var(--color-surface, white)', borderColor: 'var(--color-border, #dbe3ee)', color: 'var(--color-text, #0f172a)' }
-  const filtered = rows.filter(row => `${row.supplier_name} ${row.supplier_url}`.toLowerCase().includes(search.toLowerCase().trim()))
+  const filtered = rows.filter(row => (kind === 'all' || row.supplier_type === kind) && (visibility === 'all' || row.active === (visibility === 'active')) && `${row.supplier_name} ${row.supplier_url}`.toLowerCase().includes(search.toLowerCase().trim()))
   return <section dir={ar ? 'rtl' : 'ltr'} className="space-y-4 p-2 sm:p-4" style={{ color: 'var(--color-text)' }}>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><p className="text-xs font-bold text-blue-500">TEO SUPPLIERS CENTER</p><h1 className="text-2xl font-black">{t('دليل الموردين', 'Fournisseurs')}</h1><p className="text-sm opacity-70">{t('روابط مستقلة خاصة بالإدارة فقط.', 'Liens indépendants, réservés à l’administration.')}</p></div>
@@ -112,9 +115,12 @@ export default function AdminSuppliersPage() {
       <div className="flex flex-wrap gap-2"><button type="submit" disabled={busy || loading || failed} className="rounded-xl bg-blue-600 px-4 py-2 font-bold text-white active:scale-95 disabled:opacity-50">{busy ? t('جارٍ الحفظ…', 'Enregistrement…') : t('حفظ', 'Enregistrer')}</button><button type="button" disabled={busy} className="rounded-xl border px-4 py-2" onClick={() => { setDraft(null); setEditId(null) }}>{t('إلغاء', 'Annuler')}</button></div>
     </form>}
     <div className="flex items-center gap-2"><input aria-label={t('بحث عن مورد', 'Rechercher un fournisseur')} className={field} style={panel} value={search} onChange={e => setSearch(e.target.value)} placeholder={t('بحث عن مورد…', 'Rechercher un fournisseur…')}/><button type="button" title={t('تحديث', 'Actualiser')} aria-label={t('تحديث', 'Actualiser')} disabled={busy || loading} onClick={() => void load()} className="rounded-xl border p-3 disabled:opacity-50"><RefreshCw size={18}/></button></div>
+    <div className="grid grid-cols-2 gap-2"><select aria-label={t('نوع المورد','Type de fournisseur')} className={field} style={panel} value={kind} onChange={e => setKind(e.target.value as typeof kind)}><option value="all">{t('كل الأنواع','Tous les types')}</option><option value="website">Web</option><option value="telegram">Telegram</option></select><select aria-label={t('حالة المورد','État du fournisseur')} className={field} style={panel} value={visibility} onChange={e => setVisibility(e.target.value as typeof visibility)}><option value="all">{t('كل الحالات','Tous les états')}</option><option value="active">{t('نشط','Actif')}</option><option value="inactive">{t('مخفي','Masqué')}</option></select></div>
+    {!loading && !failed && <p className="text-xs opacity-70">{filtered.length} / {rows.length} {t('مورد','fournisseurs')}</p>}
     {loading ? <p>{t('جارٍ التحميل…', 'Chargement…')}</p> : failed ? <p role="alert" className="text-red-500">{t('تعذر تحميل القائمة.', 'Impossible de charger la liste.')}</p> : !filtered.length ? <p className="rounded-xl border p-5 text-center opacity-70" style={panel}>{t('لا يوجد موردون لعرضهم.', 'Aucun fournisseur à afficher.')}</p> : <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">{filtered.map(row => <article key={row.id} className="min-w-0 space-y-3 rounded-2xl border p-4" style={panel}>
       <div className="flex items-start gap-3"><div className="rounded-xl bg-blue-500/10 p-3 text-blue-500">{row.supplier_icon ? <span className="text-lg">{row.supplier_icon}</span> : row.supplier_type === 'telegram' ? <Send size={20}/> : <Globe size={20}/>}</div><div className="min-w-0 flex-1"><h3 className="break-words font-black">{row.supplier_name}</h3><p className="text-xs opacity-70">{row.supplier_type === 'telegram' ? 'Telegram' : 'Web'} · #{row.sort_order}</p><p className={`text-xs font-bold ${row.active ? 'text-emerald-500' : 'opacity-60'}`}>{row.active ? t('نشط', 'Actif') : t('مخفي', 'Masqué')}</p></div></div>
-      <p dir="ltr" className="break-all text-xs opacity-70">{row.supplier_url}</p>{row.note && <p className="whitespace-pre-wrap break-words text-sm">{row.note}</p>}
+      <button type="button" aria-expanded={revealed.includes(row.id)} onClick={() => setRevealed(prev => prev.includes(row.id) ? prev.filter(id => id !== row.id) : [...prev, row.id])} className="text-xs font-semibold text-blue-400">{revealed.includes(row.id) ? t('إخفاء التفاصيل','Masquer les détails') : t('إظهار التفاصيل الخاصة','Afficher les détails privés')}</button>
+      {revealed.includes(row.id) && <div className="space-y-2"><p dir="ltr" className="break-all text-xs opacity-70">{row.supplier_url}</p>{row.note && <p className="whitespace-pre-wrap break-words text-sm">{row.note}</p>}</div>}
       <div className="flex flex-wrap gap-2">{validUrl(row.supplier_url, row.supplier_type) && <a href={row.supplier_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-2 text-sm text-white"><ExternalLink size={15}/>{t('فتح الرابط', 'Ouvrir')}</a>}<button type="button" disabled={busy} onClick={() => openEdit(row)} className="flex items-center gap-1 rounded-lg border px-3 py-2 text-sm disabled:opacity-50"><Pencil size={15}/>{t('تعديل', 'Modifier')}</button><button type="button" disabled={busy} onClick={() => void remove(row)} className="flex items-center gap-1 rounded-lg border px-3 py-2 text-sm text-red-500 disabled:opacity-50"><Trash2 size={15}/>{t('حذف', 'Supprimer')}</button></div>
     </article>)}</div>}
   </section>

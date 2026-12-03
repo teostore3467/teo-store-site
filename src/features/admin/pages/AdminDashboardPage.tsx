@@ -19,7 +19,6 @@ import {
   Settings,
   Smartphone,
   Layers,
-  ArrowUpRight,
   BarChart3,
   CalendarDays,
   Activity,
@@ -313,6 +312,9 @@ function AdminDashboardPage() {
   const t = (a: string, f: string) => ar ? a : f
 
   const [period, setPeriod] = useState<Period>(30)
+  const [recentFilter, setRecentFilter] = useState('all')
+  const [recentQuery, setRecentQuery] = useState('')
+  const [recentLimit, setRecentLimit] = useState(8)
   const [data, setData] = useState<Dataset>(EMPTY)
 
   const [customerStats, setCustomerStats] =
@@ -583,6 +585,14 @@ function AdminDashboardPage() {
   )
 
   const ready = Boolean(lastUpdated)
+  const recentOrders = useMemo(() => {
+    const query = recentQuery.trim().toLocaleLowerCase()
+    return data.orders.filter(order =>
+      (recentFilter === 'all' || order.status === recentFilter) &&
+      [order.order_number, order.customer_name, order.service_name].some(value => String(value ?? '').toLocaleLowerCase().includes(query)),
+    )
+  }, [data.orders, recentFilter, recentQuery])
+  useEffect(() => { setRecentLimit(8) }, [recentFilter, recentQuery])
 
   const currentValue = confirmedValue(current)
   const previousValue = confirmedValue(previous)
@@ -771,7 +781,7 @@ function AdminDashboardPage() {
     ready ? amount(value) : '—'
 
   const exportCSV = () => {
-    if (!ready) return
+    if (!ready || error || loading || refreshing) return
 
     const escape = (value: unknown) => {
       let text = String(value ?? '')
@@ -1028,12 +1038,13 @@ function AdminDashboardPage() {
 
             <button
               type="button"
-              disabled={!ready || loading}
+              disabled={!ready || loading || refreshing || Boolean(error)}
+              title={t('تصدير جميع طلبات الفترة المحددة', 'Exporter toutes les commandes de la période sélectionnée')}
               onClick={exportCSV}
               className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-4 text-xs font-black text-blue-700 disabled:opacity-50"
             >
               <Download size={17} />
-              {t('تصدير CSV', 'Exporter CSV')}
+              {t('تصدير الفترة CSV', 'CSV de la période')}
             </button>
           </div>
         </div>
@@ -1088,6 +1099,13 @@ function AdminDashboardPage() {
         </details>
       )}
 
+      <section className="grid grid-cols-2 gap-2 lg:grid-cols-4" aria-label={t('العمليات العاجلة — جميع الفترات', 'Actions urgentes — toutes périodes')}>
+        {urgentItems.map(item => <Link key={item.title} to={item.to} className="teo-dash-card min-w-0 rounded-xl border p-3">
+          <div className="flex items-center gap-2"><item.icon size={17} style={{color:item.color}}/><span className="min-w-0 text-xs font-bold">{item.title}</span></div>
+          <p className="mt-2 text-xl font-black" style={{color:item.color}}>{showCount(item.count)}</p>
+          <p className="teo-dash-muted text-[10px]">{error ? t('آخر بيانات متاحة','Dernières données') : t('جميع الفترات','Toutes périodes')}</p>
+        </Link>)}
+      </section>
       {/* PERIOD FILTER */}
 
       <details className={panel+' group'}><summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold [&::-webkit-details-marker]:hidden"><span>{t('الفترة الإحصائية', 'Période statistique')}</span><span aria-hidden="true" className="text-xl group-open:rotate-180 transition-transform">⌄</span></summary><div className="mt-4">
@@ -1189,7 +1207,7 @@ function AdminDashboardPage() {
 
       {/* CHART AND URGENT ACTIONS */}
 
-      <div className="grid min-w-0 gap-5 xl:grid-cols-[1.65fr_1fr]">
+      <div className="grid min-w-0 gap-5 grid-cols-1">
         <details className={panel+' group'}><summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold [&::-webkit-details-marker]:hidden"><span>{t('الأداء التجاري', 'Performance commerciale')}</span><span aria-hidden="true" className="text-xl group-open:rotate-180 transition-transform">⌄</span></summary><div className="mt-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -1343,80 +1361,7 @@ function AdminDashboardPage() {
           </p>
         </div></details>
 
-        <details className={panel+' group'}><summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold [&::-webkit-details-marker]:hidden"><span>{t('العمليات العاجلة', 'Centre des actions')}</span><span aria-hidden="true" className="text-xl group-open:rotate-180 transition-transform">⌄</span></summary><div className="mt-4">
-          <div className="flex items-center gap-2">
-            <AlertTriangle size={20} className="text-amber-500" />
 
-            <h2 className="text-lg font-black">
-              {t('مركز العمليات العاجلة', 'Centre des actions')}
-            </h2>
-          </div>
-
-          <p className="teo-dash-muted mt-2 text-xs">
-            {t(
-              'العمليات التي تحتاج إلى تدخل الإدارة — جميع الفترات',
-              'Actions nécessitant votre intervention — toutes périodes',
-            )}
-          </p>
-
-          <div className="mt-5 space-y-3">
-            {urgentItems.map(item => {
-              const Icon = item.icon
-
-              return (
-                <Link
-                  key={item.title}
-                  to={item.to}
-                  className="teo-dash-soft flex items-center gap-3 rounded-xl border p-3"
-                >
-                  <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-                    style={{
-                      color: item.color,
-                      background: `${item.color}18`,
-                    }}
-                  >
-                    <Icon size={19} />
-                  </span>
-
-                  <span className="min-w-0 flex-1 text-xs font-bold">
-                    {item.title}
-                  </span>
-
-                  <span
-                    className="text-xl font-black"
-                    style={{ color: item.color }}
-                  >
-                    {showCount(item.count)}
-                  </span>
-
-                  <ArrowUpRight
-                    size={15}
-                    className="teo-dash-muted shrink-0"
-                  />
-                </Link>
-              )
-            })}
-          </div>
-
-          {ready &&
-            reviewsReady &&
-            urgentItems.every(item => item.count === 0) && (
-              <div className="mt-4 flex items-center gap-2 rounded-xl bg-emerald-500/10 p-3 text-xs font-bold text-emerald-600">
-                <CheckCircle2 size={18} />
-                {t('لا توجد عمليات عاجلة', 'Aucune action urgente')}
-              </div>
-            )}
-
-          <Link
-            to="/admin/support"
-            className="teo-dash-link mt-4 flex items-center justify-center gap-2 rounded-xl border p-3 text-xs font-bold"
-            style={{ borderColor: 'var(--dash-border)' }}
-          >
-            <Headphones size={18} />
-            {t('فتح مركز الدعم', 'Ouvrir le support')}
-          </Link>
-        </div></details>
       </div>
 
       {/* ORDER STATUS */}
@@ -1751,6 +1696,11 @@ function AdminDashboardPage() {
             </Link>
           </div>
 
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <input value={recentQuery} onChange={e => setRecentQuery(e.target.value)} aria-label={t('بحث الطلبات','Rechercher les commandes')} placeholder={t('رقم الطلب، العميل، الخدمة','Commande, client, service')} className="teo-dash-soft min-w-0 w-full rounded-lg border p-2 text-sm" />
+            <select value={recentFilter} onChange={e => setRecentFilter(e.target.value)} aria-label={t('حالة الطلب','Statut de commande')} className="teo-dash-soft min-w-0 w-full rounded-lg border p-2 text-sm"><option value="all">{t('جميع الحالات','Tous les statuts')}</option>{Object.entries(STATUS_LABELS).map(([key, labels]) => <option key={key} value={key}>{labels[ar ? 0 : 1]}</option>)}</select>
+          </div>
+          <p className="teo-dash-muted mt-2 text-xs">{t('البحث في جميع الفترات','Recherche toutes périodes')} · {Math.min(recentLimit,recentOrders.length)} / {recentOrders.length}</p>
           <div className="mt-5 space-y-2">
             {!ready ? (
               <p className="teo-dash-muted py-10 text-center text-sm">
@@ -1758,8 +1708,8 @@ function AdminDashboardPage() {
                   ? t('جارٍ التحميل...', 'Chargement...')
                   : t('البيانات غير متاحة', 'Données indisponibles')}
               </p>
-            ) : data.orders.length ? (
-              data.orders.slice(0, 8).map(order => {
+            ) : recentOrders.length ? (
+              recentOrders.slice(0, recentLimit).map(order => {
                 const color = TONES[statusTone(order.status)]
 
                 return (
@@ -1810,10 +1760,11 @@ function AdminDashboardPage() {
               })
             ) : (
               <p className="teo-dash-muted py-10 text-center text-sm">
-                {t('لا توجد طلبات', 'Aucune commande')}
+                {t('لا توجد طلبات مطابقة', 'Aucune commande correspondante')}
               </p>
             )}
           </div>
+        {ready && recentOrders.length > recentLimit && <button type="button" onClick={() => setRecentLimit(n => n + 8)} className="teo-dash-soft mt-3 w-full rounded-lg border p-3 text-xs font-bold">{t('عرض المزيد','Afficher plus')}</button>}
         </div></details>
 
         <details className={panel+' group'}><summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold [&::-webkit-details-marker]:hidden"><span>{t('أفضل الخدمات', 'Meilleurs services')}</span><span aria-hidden="true" className="text-xl group-open:rotate-180 transition-transform">⌄</span></summary><div className="mt-4">

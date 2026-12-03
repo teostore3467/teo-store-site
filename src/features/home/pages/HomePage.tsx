@@ -2,8 +2,8 @@ import TeoFutureSection from '../components/TeoFutureSection'
 import FlashDealsSection from '../components/FlashDealsSection'
 import { StoreCampaigns } from '../components/StoreCampaigns'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Clock3, ShoppingBag, Sparkles, MessageCircle } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, Clock3, ShoppingBag, Sparkles, MessageCircle, Search, Globe, Headphones, Package } from 'lucide-react'
 import Container from '../../../components/layout/Container'
 import { useLanguage } from '../../../i18n/LanguageContext'
 import { supabase } from '../../../lib/supabase'
@@ -114,16 +114,23 @@ function HomePage() {
   const { language, t } = useLanguage()
   const ar = language === 'ar'
   const Arrow = ar ? ArrowLeft : ArrowRight
+  const navigate = useNavigate()
+  const [query, setQuery] = useState('')
   return (
     <main dir={ar ? 'rtl' : 'ltr'} className="min-h-[65vh] bg-[#f8fafd] text-slate-900 dark:bg-slate-950 dark:text-white">
       <section className="border-b border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-950">
         <Container className="py-4 sm:py-5">
-          <div className="relative overflow-hidden rounded-2xl bg-[#071b4d] px-5 py-5 text-white sm:px-8 sm:py-7">
+          <div className="teo-v10-store-hero relative overflow-hidden rounded-3xl px-4 py-6 text-white sm:px-9 sm:py-12">
             <div aria-hidden="true" className="pointer-events-none absolute -end-12 -top-28 h-64 w-64 rounded-full bg-blue-500/20 blur-3xl" />
-            <div className="relative max-w-2xl">
+            <div className="relative z-10 max-w-2xl">
               <span className="inline-flex items-center gap-2 text-[11px] font-bold tracking-wide text-blue-200"><Sparkles size={14}/> TEO STORE · {ar ? 'موريتانيا' : 'Mauritanie'}</span>
-              <h1 className="mt-2 text-xl font-extrabold leading-tight sm:text-2xl lg:text-3xl">{ar ? 'تسوّق بذكاء، وبكل سهولة.' : 'Achetez plus simplement.'}</h1>
+              <h1 className="mt-3 text-2xl font-extrabold leading-tight sm:text-4xl lg:text-5xl">{ar ? 'عالمك الرقمي في مكان واحد.' : 'Votre univers numérique.'}</h1>
               <p className="mt-2 max-w-xl text-sm leading-6 text-blue-100/85">{ar ? 'خدمات رقمية ومنتجات مختارة، بأسعار واضحة وطلبات سهلة المتابعة.' : 'Services numériques et produits sélectionnés, prix clairs et commandes faciles à suivre.'}</p>
+              <form className="mt-5 flex max-w-xl items-center gap-2 rounded-2xl border border-white/20 bg-[#0b152b] p-1.5" onSubmit={event=>{event.preventDefault();const q=query.trim();navigate(q?`/services-numeriques?q=${encodeURIComponent(q)}`:'/services-numeriques')}}>
+                <Search size={19} className="ms-2 shrink-0 text-blue-200" aria-hidden="true"/>
+                <input type="search" aria-label={ar?'البحث عن اشتراك':'Rechercher un abonnement'} value={query} onChange={event=>setQuery(event.target.value)} placeholder={ar?'ابحث عن اشتراك…':'Rechercher un abonnement…'} className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm text-white placeholder:text-blue-200/70"/>
+                <button type="submit" className="shrink-0 rounded-xl bg-blue-600 px-3 py-2.5 text-sm font-bold text-white">{ar?'بحث':'Chercher'}</button>
+              </form>
               <div className="mt-3 flex flex-wrap gap-2.5">
                 <Link to="/services-numeriques" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-500"><ShoppingBag size={16}/>{t.home.exploreServices}<Arrow size={14}/></Link>
               </div>
@@ -131,6 +138,11 @@ function HomePage() {
           </div>
         </Container>
       </section>
+      <Container className="py-3">
+        <nav aria-label={ar?'وصول سريع':'Accès rapides'} className="grid grid-cols-3 gap-2">
+          {([{to:'/services-numeriques#esim',Icon:Globe,label:ar?'eSIM':'eSIM'},{to:'/profil',Icon:Package,label:ar?'طلباتي':'Mes commandes'},{to:'/assistance',Icon:Headphones,label:ar?'المساعدة':'Assistance'}]).map(({to,Icon,label})=><Link key={to} to={to} className="flex min-w-0 flex-col items-center gap-2 rounded-2xl border border-[#273957] bg-[#101c30] px-2 py-3 text-center text-xs font-semibold text-blue-100 hover:border-blue-400"><Icon size={20} className="text-blue-300"/>{label}</Link>)}
+        </nav>
+      </Container>
       <StoreCampaigns />
       <FlashDealsSection />
       <DigitalCategoriesSection />

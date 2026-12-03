@@ -1,3 +1,4 @@
+import CustomerWallet from './CustomerWallet'
 import TeoClubProfile from './TeoClubProfile'
 import CustomerServices from "./CustomerServices"
 import CustomerReferral from './CustomerReferral'
@@ -108,6 +109,7 @@ type LoyaltySummary = {
 }
 
 type ProfileSection =
+  | 'wallet'
   | 'referral'
   | 'subscriptions'
   | 'loyalty'
@@ -353,6 +355,8 @@ function ProfilePage() {
       'home',
     )
 
+  const [notificationFilter,setNotificationFilter]=useState<'all'|'unread'>('all')
+  const [notificationLimit,setNotificationLimit]=useState(15)
   const [
     isLoading,
     setIsLoading,
@@ -2434,7 +2438,7 @@ function ProfilePage() {
     isLoading
   ) {
     return (
-      <main className="min-h-[60vh] bg-[#f6f7fb]">
+      <main className="min-h-[60vh] bg-[#0b1220]">
         <Container>
           <div className="flex min-h-[60vh] items-center justify-center">
             <div className="text-center">
@@ -2542,6 +2546,7 @@ function ProfilePage() {
     {id:'home',icon:'home',ar:'لوحة الحساب',fr:'Tableau de bord'},
     {id:'orders',icon:'orders',ar:'طلباتي',fr:'Mes commandes'},
     {id:'referral',icon:'globe',ar:'الإحالات',fr:'Parrainage'},
+    {id:'wallet',icon:'orders',ar:'المحفظة',fr:'Portefeuille'},
     {id:'subscriptions',icon:'store',ar:'اشتراكاتي',fr:'Abonnements'},
     {id:'loyalty',icon:'star',ar:'برنامج الولاء',fr:'Fidélité'},
     {id:'notifications',icon:'bell',ar:'الإشعارات',fr:'Notifications'},
@@ -2549,6 +2554,7 @@ function ProfilePage() {
     {id:'account',icon:'user',ar:'معلوماتي الشخصية',fr:'Mon profil'},
   ]
   const sectionTitle = menu.find(item => item.id === activeSection)?.[isArabic ? 'ar' : 'fr']
+  const visibleNotifications = notificationFilter==='unread' ? unreadNotifications : notifications
   const visibleOrders = orders.filter(order => (!orderFilter || order.status === orderFilter) && `${order.order_number} ${order.service_name} ${order.plan_label}`.toLowerCase().includes(orderSearch.trim().toLowerCase()))
   const loyaltyCard = loyaltySummary ? (<section className="overflow-hidden rounded-[24px] border border-blue-100 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.05)]">
                 <div className="bg-gradient-to-br from-blue-600 via-blue-600 to-indigo-700 p-5 text-white sm:p-6">
@@ -2697,12 +2703,12 @@ function ProfilePage() {
           ? 'rtl'
           : 'ltr'
       }
-      className="teo-profile min-h-screen bg-[#f6f7fb] pb-28"
+      className="teo-profile bg-[#0b1220] pb-4 sm:pb-8"
     >
       <style>{`html[data-teo-theme="dark"] .teo-profile {background:#0b1220;color:#e2e8f0} html[data-teo-theme="dark"] .teo-profile .bg-white {background:#111c2e} html[data-teo-theme="dark"] .teo-profile .bg-slate-50,html[data-teo-theme="dark"] .teo-profile .bg-slate-100 {background:#1e293b} html[data-teo-theme="dark"] .teo-profile :is(.text-slate-950,.text-slate-900,.text-slate-800,.text-slate-700,.text-slate-600){color:#e2e8f0} html[data-teo-theme="dark"] .teo-profile :is(.text-slate-500,.text-slate-500){color:#aab8ca} html[data-teo-theme="dark"] .teo-profile :is(.border-slate-100,.border-slate-200,.border-slate-300){border-color:#334155} html[data-teo-theme="dark"] .teo-profile :is(.bg-blue-50,.bg-amber-50,.bg-rose-50,.bg-orange-50,.bg-emerald-50,.bg-violet-50,.bg-indigo-50,.bg-cyan-50,.bg-sky-50){background:#243247} html[data-teo-theme="dark"] .teo-profile :is(.text-blue-950,.text-blue-900,.text-blue-700,.text-amber-950,.text-amber-900,.text-amber-700,.text-rose-700,.text-orange-700,.text-emerald-700,.text-indigo-700,.text-violet-700){color:#dbeafe}`}</style>
       <div className="border-b border-slate-200 bg-white">
         <Container>
-          <div className="mx-auto flex min-h-[72px] max-w-5xl items-center justify-between gap-3">
+          <div className="teo-account-heading mx-auto flex min-h-[56px] max-w-7xl items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[10px] font-black uppercase tracking-[0.18em] text-blue-600">
                 TEO STORE
@@ -2769,11 +2775,12 @@ function ProfilePage() {
       </div>
 
       <Container className="py-4 sm:py-6">
-        <div className="mx-auto grid max-w-7xl gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
-          <nav aria-label={isArabic ? 'أقسام الحساب' : 'Navigation du compte'} className={`hidden lg:flex gap-1 rounded-2xl border border-slate-200 bg-white p-2 lg:flex-col lg:self-start`}>
-            {menu.map(item => <button key={item.id} type="button" aria-current={activeSection === item.id ? 'page' : undefined} onClick={() => openSection(item.id)} className={`relative flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-center text-[11px] font-bold lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:py-3 lg:text-start lg:text-sm ${activeSection === item.id ? 'bg-blue-600 text-white' : 'text-slate-700 hover:bg-slate-50'}`}><Icon name={item.icon}/><span>{isArabic ? item.ar : item.fr}</span>{item.id === 'notifications' && unreadNotifications.length > 0 && <span className="rounded-full bg-rose-500 px-2 text-white">{unreadNotifications.length}</span>}</button>)}
-            <button type="button" onClick={() => void handleSignOut()} className="flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-[11px] font-bold text-rose-600 lg:flex-row lg:gap-3 lg:px-3 lg:py-3 lg:text-sm"><Icon name="logout"/>{isArabic ? 'تسجيل الخروج' : 'Déconnexion'}</button>
-          </nav><div className="min-w-0">
+        <div className="teo-account-layout mx-auto grid max-w-7xl gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
+          <nav aria-label={isArabic ? 'أقسام الحساب' : 'Navigation du compte'} className={`teo-account-nav ${activeSection === 'home' ? 'teo-account-nav-home' : 'teo-account-nav-inner'}`}>
+            <h2 className="teo-account-nav-title">{isArabic ? 'أقسام حسابي' : 'Mon espace'}</h2>
+            {menu.map(item => <button key={item.id} type="button" aria-current={activeSection === item.id ? 'page' : undefined} onClick={() => openSection(item.id)} className={`teo-account-nav-item ${item.id === 'home' ? 'teo-account-home-link' : ''}`}><span className="teo-account-nav-icon"><Icon name={item.icon} className="h-5 w-5"/></span><span className="teo-account-nav-label">{isArabic ? item.ar : item.fr}</span>{item.id === 'notifications' && unreadNotifications.length > 0 && <span className="teo-account-unread">{unreadNotifications.length}</span>}</button>)}
+            <button type="button" onClick={() => void handleSignOut()} className="teo-account-nav-item teo-account-logout"><span className="teo-account-nav-icon"><Icon name="logout" className="h-5 w-5"/></span><span className="teo-account-nav-label">{isArabic ? 'تسجيل الخروج' : 'Déconnexion'}</span></button>
+          </nav><div className="teo-account-content min-w-0">
           {errorMessage && (
             <div className="mb-4 rounded-[18px] border border-rose-100 bg-rose-50 p-4">
               <p className="text-sm font-bold text-rose-700">
@@ -2787,7 +2794,8 @@ function ProfilePage() {
           {activeSection ===
             'home' && (
             <div className="space-y-4">
-              <section className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_10px_30px_rgba(15,23,42,0.05)] sm:p-5">
+              <section className="teo-v10-profile-hero rounded-[24px] border border-blue-500/30 p-4 sm:p-6">
+                <p className="mb-3 text-xs font-bold tracking-wide text-blue-300">{isArabic ? 'مساحتي الرقمية · TEO' : 'MON ESPACE DIGITAL · TEO'}</p>
                 <div className="flex items-center gap-4">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slate-950 text-xl font-black uppercase text-white">
                     {
@@ -2870,8 +2878,8 @@ function ProfilePage() {
 
                     <p className="mt-1 text-[10px] font-bold text-slate-500 sm:text-xs">
                       {isArabic
-                        ? 'جديدة'
-                        : 'Nouvelles'}
+                        ? 'إشعارات'
+                        : 'Notifications'}
                     </p>
                   </button>
 
@@ -2905,17 +2913,10 @@ function ProfilePage() {
               {loyaltySummary && <section className="rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 p-4 text-white">
                 <div className="flex items-center justify-between gap-3"><span className="flex items-center gap-2 text-sm font-bold"><Icon name="star"/>{isArabic ? 'نقاط الولاء' : 'Mes points fidélité'}</span><span className="text-2xl font-black" dir="ltr">{loyaltyPoints}</span></div>
                 <div className="mt-2 flex items-center justify-between gap-2 text-xs"><span>{isArabic ? 'القيمة المتاحة' : 'Valeur disponible'}</span><strong>{formatLoyaltyValue(loyaltyUsableValue)}</strong></div>
-                <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/20" role="progressbar" aria-label={isArabic ? 'تقدم الولاء' : 'Progression fidélité'} aria-valuenow={loyaltyProgressPoints} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full bg-white" style={{width: `${loyaltyProgressPercent}%`}}/></div>
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/20" role="progressbar" aria-label={isArabic ? 'تقدم الولاء' : 'Progression fidélité'} aria-valuenow={loyaltyProgressPoints} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full" style={{width: `${loyaltyProgressPercent}%`,backgroundColor: "#ffffff"}}/></div>
                 <div className="mt-2 flex items-center justify-between gap-2 text-xs"><span>{loyaltyProgressPoints}/100</span><button type="button" onClick={() => openSection('loyalty')} className="rounded-lg bg-white/15 px-3 py-2 font-bold">{isArabic ? 'التفاصيل' : 'Voir les détails'}</button></div>
               </section>}
 
-              <section className="xl:col-span-2">
-                <h2 className="mb-3 text-sm font-black text-slate-950">{isArabic ? 'أقسام حسابي' : 'Mon espace'}</h2>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {menu.filter(item => item.id !== 'home').map(item => <button key={item.id} type="button" onClick={() => openSection(item.id)} className="relative flex min-h-[72px] min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-center text-sm font-bold text-slate-700"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><Icon name={item.icon}/></span>{isArabic ? item.ar : item.fr}{item.id === 'notifications' && unreadNotifications.length > 0 && <span className="absolute end-1 top-1 rounded-full bg-rose-500 px-1.5 text-[10px] text-white">{unreadNotifications.length}</span>}</button>)}
-                  <button type="button" onClick={() => void handleSignOut()} className="flex min-h-[72px] flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white p-2 text-xs font-bold text-rose-600"><Icon name="logout"/>{isArabic ? 'تسجيل الخروج' : 'Déconnexion'}</button>
-                </div>
-              </section>
             </div>
           )}
 
@@ -3166,11 +3167,12 @@ function ProfilePage() {
                 )}
               </div>
 
+              <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label={isArabic?'فلترة الإشعارات':'Filtrer les notifications'}>{(['all','unread'] as const).map(filter=><button type="button" key={filter} aria-pressed={notificationFilter===filter} onClick={()=>{setNotificationFilter(filter);setNotificationLimit(15)}} className={`rounded-xl border px-3 py-2 text-xs font-bold ${notificationFilter===filter?'border-blue-500 bg-blue-600 text-white':'border-slate-200'}`}>{filter==='all'?(isArabic?'الكل':'Toutes'):(isArabic?'غير مقروءة':'Non lues')}</button>)}</div>
               <div className="overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-sm">
-                {notifications.length >
+                {visibleNotifications.length >
                 0 ? (
                   <div className="divide-y divide-slate-100">
-                    {notifications.map(
+                    {visibleNotifications.slice(0,notificationLimit).map(
                       (
                         notification,
                       ) => (
@@ -3246,12 +3248,13 @@ function ProfilePage() {
 
                     <p className="mt-4 font-black text-slate-600">
                       {isArabic
-                        ? 'لا توجد إشعارات'
-                        : 'Aucune notification'}
+                        ? (notificationFilter==='unread'?'لا توجد إشعارات غير مقروءة':'لا توجد إشعارات')
+                        : (notificationFilter==='unread'?'Aucune notification non lue':'Aucune notification')}
                     </p>
                   </div>
                 )}
               </div>
+              {visibleNotifications.length>notificationLimit&&<button type="button" className="mt-3 w-full rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold" onClick={()=>setNotificationLimit(v=>v+15)}>{isArabic?'عرض المزيد':'Afficher plus'}</button>}
             </section>
           )}
 
@@ -3342,10 +3345,11 @@ function ProfilePage() {
             </section>
           )}
 
-          {activeSection === 'referral' && <CustomerReferral key={user.id} userId={user.id}/>}
+          {activeSection === 'referral' && <CustomerReferral key={user.id} userId={user.id} onOpenWallet={()=>openSection('wallet')}/>}
+          {activeSection === 'wallet' && <CustomerWallet key={user.id}/>}
           {activeSection === 'subscriptions' && <CustomerServices key={user.id} userId={user.id}/>}
           {activeSection === 'support' && <section className="rounded-2xl border border-slate-200 bg-white p-5"><h2 className="text-lg font-black">{isArabic ? 'مركز المساعدة والمحادثات' : 'Centre d’assistance et conversations'}</h2><p className="my-3 text-sm text-slate-500">{isArabic ? 'تواصل مع فريق الدعم داخل الموقع وتابع محادثاتك.' : 'Contactez notre équipe et suivez vos conversations sur le site.'}</p><Link className="inline-flex rounded-xl bg-blue-600 px-5 py-3 font-bold text-white" to="/assistance">{isArabic ? 'فتح مركز الدعم' : 'Ouvrir l’assistance'}</Link></section>}
-          {activeSection === 'loyalty' && loyaltyCard}
+          {activeSection === 'loyalty' && (loyaltyCard || <section className="rounded-2xl border border-slate-200 p-4 text-sm" role="status">{isArabic?'بيانات الولاء غير متاحة حاليًا.':'Les informations de fidélité sont actuellement indisponibles.'}</section>)}
           {activeSection === 'account' && <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
             <button type="button" aria-expanded={passwordOpen} aria-controls="teo-password-form" onClick={() => {setPasswordOpen(value => !value); setPassword(''); setPasswordConfirm(''); setAccountNotice('')}} disabled={saving} className="flex w-full items-center gap-3 text-start text-sm font-bold text-slate-900"><Icon name="user" className="h-5 w-5 text-slate-500"/><span className="flex-1">{isArabic ? 'تغيير كلمة المرور' : 'Modifier le mot de passe'}</span><span aria-hidden="true" className="text-slate-500">{passwordOpen ? '−' : '+'}</span></button>
             {passwordOpen && <form id="teo-password-form" className="mt-4 space-y-3 border-t border-slate-100 pt-4" onSubmit={event => {event.preventDefault(); void changePassword()}}><label className="block text-sm">{isArabic ? 'كلمة المرور الجديدة' : 'Nouveau mot de passe'}<input className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 p-3" type="password" autoComplete="new-password" minLength={12} required value={password} onChange={e => setPassword(e.target.value)}/></label><label className="block text-sm">{isArabic ? 'تأكيد كلمة المرور' : 'Confirmer le mot de passe'}<input className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 p-3" type="password" autoComplete="new-password" required value={passwordConfirm} onChange={e => setPasswordConfirm(e.target.value)}/></label><div className="flex flex-wrap gap-2"><button type="submit" disabled={saving || profileSaving} className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{isArabic ? 'حفظ كلمة المرور' : 'Enregistrer'}</button><button type="button" disabled={saving} onClick={() => {setPasswordOpen(false);setPassword('');setPasswordConfirm('');setAccountNotice('')}} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold">{isArabic ? 'إلغاء' : 'Annuler'}</button></div></form>}

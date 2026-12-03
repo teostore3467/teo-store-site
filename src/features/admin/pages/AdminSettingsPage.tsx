@@ -80,20 +80,22 @@ function AdminSettingsPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [toast, setToast] = useState<ToastState | null>(null)
   const dirtyRef = useRef(false)
+  const dirtyKeys = useRef(new Set<string>())
+  const snapshot = useRef<AppSettingsRow[]>([])
   const savingRef = useRef(false)
   const mountedRef = useRef(true)
   const loadSequenceRef = useRef(0)
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const markDirty = () => { dirtyRef.current = true; setIsDirty(true) }
-  const changeStore = (values: Partial<StoreSettings>) => { markDirty(); setStoreSettings(current => ({ ...current, ...values })) }
-  const changePreorder = (values: Partial<PreorderSettings>) => { markDirty(); setPreorderSettings(current => ({ ...current, ...values })) }
-  const changePreorderItem = (index: number, values: Partial<PreorderItem>) => { markDirty(); setPreorderSettings(current => ({ ...current, items: current.items.map((item, i) => i === index ? { ...item, ...values } : item) })) }
-  const changeSupport = (values: Partial<SupportSettings>) => { markDirty(); setSupportSettings(current => ({ ...current, ...values })) }
-  const changeOrder = (values: Partial<OrderSettings>) => { markDirty(); setOrderSettings(current => ({ ...current, ...values })) }
-  const changeReview = (values: Partial<ReviewSettings>) => { markDirty(); setReviewSettings(current => ({ ...current, ...values })) }
-  const changeMaintenance = (values: Partial<MaintenanceSettings>) => { markDirty(); setMaintenanceSettings(current => ({ ...current, ...values })) }
-  const updatePayment = (id: PaymentId, values: Partial<PaymentSettings>) => { markDirty(); setPayments(current => current.map(payment => payment.id === id ? { ...payment, ...values } : payment)) }
+  const markDirty = (...keys: string[]) => { keys.forEach(key => dirtyKeys.current.add(key)); dirtyRef.current = true; setIsDirty(true) }
+  const changeStore = (values: Partial<StoreSettings>) => { markDirty('store'); setStoreSettings(current => ({ ...current, ...values })) }
+  const changePreorder = (values: Partial<PreorderSettings>) => { markDirty('preorder_featured'); setPreorderSettings(current => ({ ...current, ...values })) }
+  const changePreorderItem = (index: number, values: Partial<PreorderItem>) => { markDirty('preorder_featured'); setPreorderSettings(current => ({ ...current, items: current.items.map((item, i) => i === index ? { ...item, ...values } : item) })) }
+  const changeSupport = (values: Partial<SupportSettings>) => { markDirty('support', 'support_whatsapp'); setSupportSettings(current => ({ ...current, ...values })) }
+  const changeOrder = (values: Partial<OrderSettings>) => { markDirty('orders'); setOrderSettings(current => ({ ...current, ...values })) }
+  const changeReview = (values: Partial<ReviewSettings>) => { markDirty('reviews'); setReviewSettings(current => ({ ...current, ...values })) }
+  const changeMaintenance = (values: Partial<MaintenanceSettings>) => { markDirty('maintenance'); setMaintenanceSettings(current => ({ ...current, ...values })) }
+  const updatePayment = (id: PaymentId, values: Partial<PaymentSettings>) => { markDirty(`payment_${id}`); setPayments(current => current.map(payment => payment.id === id ? { ...payment, ...values } : payment)) }
 
   const showToast = useCallback((next: ToastState) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
@@ -117,6 +119,7 @@ function AdminSettingsPage() {
     }
     if (!force && (dirtyRef.current || savingRef.current)) { if (initial) setIsLoading(false); return }
     const rows = (data ?? []) as AppSettingsRow[]
+    snapshot.current = rows
     const findValue = (key: string) => rows.find(row => row.setting_key === key)?.setting_value
     setFooterSettings(asObject(findValue('footer_public')))
     setStoreSettings(mergeKnown(defaultStoreSettings, findValue('store')))
@@ -202,7 +205,7 @@ function AdminSettingsPage() {
   }
 
   const handleSaveAll = async () => {
-    if (savingRef.current) return
+    if (savingRef.current || loadError || !dirtyRef.current || isUploadingLogo || uploadingPreorder !== null) return
     const number = normalizeWhatsapp(supportSettings.whatsapp)
     if (supportSettings.whatsappActive && !/^222\d{8}$/.test(number)) {
       showToast({ type: 'error', title: 'Numéro WhatsApp invalide', message: 'Saisissez 8 chiffres mauritaniens ou 222 suivi de 8 chiffres.' })
@@ -234,6 +237,7 @@ function AdminSettingsPage() {
       }
     }
     if (isUploadingLogo) { showToast({ type: 'info', title: 'Importation en cours' }); return }
+    if ([...dirtyKeys.current].some(k => k === 'maintenance' || k.startsWith('payment_')) && !window.confirm('Confirmer les modifications des paiements ou de la maintenance du site ?')) return
     savingRef.current = true
     setIsSaving(true)
     loadSequenceRef.current += 1
@@ -249,9 +253,21 @@ function AdminSettingsPage() {
       ['maintenance', { ...maintenanceSettings }],
     ]
     try {
-      // One request avoids parallel partial writes. True atomicity still requires a database transaction/RPC.
-      const { error } = await supabase.from('app_settings').upsert(entries.map(([setting_key, setting_value]) => ({ setting_key, setting_value, is_public: true })), { onConflict: 'setting_key' })
+      const pending = entries.filter(([key]) => dirtyKeys.current.has(key))
+      if (!pending.length) throw new Error('Aucune modification détectée.')
+      const { data: latest, error: readError } = await supabase.from('app_settings').select('setting_key, setting_value, updated_at, is_public').in('setting_key', pending.map(([key]) => key))
+      if (readError) throw readError
+      for (const [key] of pending) {
+        const before = snapshot.current.find(row => row.setting_key === key)
+        const now = latest?.find(row => row.setting_key === key)
+        if (Boolean(before) !== Boolean(now) || before?.updated_at !== now?.updated_at || JSON.stringify(before?.setting_value) !== JSON.stringify(now?.setting_value)) throw new Error('Paramètres modifiés ailleurs : rechargez la page avant de réessayer.')
+      }
+      const payload = pending.map(([setting_key, setting_value]) => { const current = latest?.find(row => row.setting_key === setting_key); return {setting_key, setting_value: {...asObject(current?.setting_value), ...setting_value}, is_public: current?.is_public ?? true} })
+      const { data: saved, error } = await supabase.from('app_settings').upsert(payload, { onConflict: 'setting_key' }).select('setting_key, setting_value, updated_at')
       if (error) throw error
+      if (!saved || saved.length !== pending.length || pending.some(([key]) => !saved.some(row => row.setting_key === key))) throw new Error('Écriture non confirmée : rechargez la page.')
+      snapshot.current = [...snapshot.current.filter(row => !dirtyKeys.current.has(row.setting_key)), ...saved as AppSettingsRow[]]
+      dirtyKeys.current.clear()
       dirtyRef.current = false
       setIsDirty(false)
       showToast({ type: 'success', title: 'Paramètres enregistrés', message: 'Les modifications de TEO STORE ont été enregistrées.' })
@@ -265,6 +281,12 @@ function AdminSettingsPage() {
       if (mountedRef.current) setIsSaving(false)
     }
   }
+
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => { if (dirtyRef.current || savingRef.current) { event.preventDefault(); event.returnValue = '' } }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [])
 
   const formatDate = (value: string | null) => {
     if (!value) return '—'
@@ -296,14 +318,14 @@ function AdminSettingsPage() {
           <span className={`rounded-full px-3 py-2 text-xs font-black ${isDirty ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700'}`}>
             {isDirty ? '● Modifications à enregistrer' : '✓ Aucune modification en attente'}
           </span>
-          <button type="button" onClick={() => void handleSaveAll()} disabled={isSaving || Boolean(loadError) || !isDirty} className="min-h-[44px] rounded-xl bg-blue-600 px-5 text-sm font-black text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{isSaving ? 'Enregistrement...' : 'Enregistrer'}</button>
+          <button type="button" onClick={() => void handleSaveAll()} disabled={isSaving || Boolean(loadError) || !isDirty || isUploadingLogo || uploadingPreorder !== null} className="min-h-[44px] rounded-xl bg-blue-600 px-5 text-sm font-black text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{isSaving ? 'Enregistrement...' : 'Enregistrer'}</button>
         </div>
       </div>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
         <p className="text-xs font-semibold text-slate-500">Dernière modification : <span className="font-black text-slate-700">{formatDate(lastUpdatedAt)}</span></p>
         <button type="button" onClick={() => setShowSaveDetails(value => !value)} className="text-xs font-bold text-blue-600 hover:underline">{showSaveDetails ? 'Masquer les informations' : 'Informations sur l’enregistrement'}</button>
       </div>
-      {showSaveDetails && <p className="mt-3 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">Le bouton Enregistrer sauvegarde les modifications de tous les onglets dans Supabase. Les changements non enregistrés restent dans ce navigateur tant que la page est ouverte.</p>}
+      {showSaveDetails && <p className="mt-3 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">Seules les sections modifiées sont enregistrées. Les paramètres sont contrôlés avant écriture. Les changements non enregistrés restent dans ce navigateur tant que la page est ouverte.</p>}
     </section>
     {loadError && <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4"><p className="font-black text-rose-700">Impossible de charger les paramètres</p><p className="mt-1 text-sm text-rose-600">{loadError}</p><button type="button" className="mt-3 text-sm font-bold text-rose-700 underline" onClick={() => void loadSettings(true)}>Réessayer</button></div>}
     <div className="mt-5 grid items-start gap-4 xl:grid-cols-[220px_minmax(0,1fr)]">
@@ -317,7 +339,7 @@ function AdminSettingsPage() {
         </nav>
         <div className="mx-2 mt-3 hidden rounded-xl bg-slate-50 p-3 xl:block"><p className="text-xs font-black text-slate-700">Sauvegarde globale</p><p className="mt-1 text-xs leading-5 text-slate-500">Modifiez plusieurs sections, puis enregistrez une seule fois.</p></div>
       </aside>
-      <main className="min-w-0">
+      <main className="min-w-0"><fieldset className="min-w-0 border-0 p-0" disabled={isSaving || Boolean(loadError)}>
         <div className="mb-4 rounded-[18px] border border-slate-200 bg-white px-5 py-4 shadow-sm"><p className="text-xs font-black uppercase tracking-widest text-blue-600">Section {tabs.findIndex(tab => tab.id === activeTab) + 1} / {tabs.length}</p><h2 className="mt-1 text-xl font-black text-slate-950">{tabs.find(tab => tab.id === activeTab)?.label}</h2><p className="mt-1 text-sm text-slate-500">{tabs.find(tab => tab.id === activeTab)?.description}</p></div>
       {activeTab === 'store' && <div className="space-y-4"><SettingsCard title="Identité de TEO STORE" description="Informations générales visibles sur TEO STORE."><div className="grid gap-4 sm:grid-cols-2"><TextField label="Nom de la plateforme" value={storeSettings.storeName} onChange={value => changeStore({ storeName: value })} /><TextField label="Devise" value={storeSettings.currency} onChange={value => changeStore({ currency: value })} /><TextField label="Pays" value={storeSettings.country} onChange={value => changeStore({ country: value })} /><div /><TextAreaField label="Slogan français" value={storeSettings.sloganFr} onChange={value => changeStore({ sloganFr: value })} /><TextAreaField label="Slogan arabe" dir="rtl" value={storeSettings.sloganAr} onChange={value => changeStore({ sloganAr: value })} /></div></SettingsCard><SettingsCard title="Identité visuelle / الهوية البصرية" description="PNG ou WebP transparent, maximum 2 Mo par image."><div className="grid gap-4 md:grid-cols-3">{([{ field: 'logoUrl', title: 'Header — Clair / نهاري', bg: '#ffffff' }, { field: 'logoDarkUrl', title: 'Header — Sombre / ليلي', bg: '#111827' }, { field: 'logoFooterUrl', title: 'Footer / أسفل الموقع', bg: '#0b1428' }] as const).map(({ field, title, bg }) => <div key={field} className="space-y-3 rounded-xl border border-slate-200 p-3"><p className="text-sm font-bold">{title}</p><div className="flex h-24 items-center justify-center rounded-lg p-3" style={{ background: bg }}>{storeSettings[field] ? <img src={storeSettings[field]} alt={title} className="max-h-full max-w-full object-contain" style={{ background: 'transparent' }} /> : <span className="text-xs" style={{ color: field === 'logoUrl' ? '#64748b' : '#cbd5e1' }}>Aucun logo</span>}</div><label className="inline-flex cursor-pointer rounded-lg bg-blue-600 px-3 py-2 text-sm font-bold text-white">{isUploadingLogo ? 'Importation...' : 'Choisir / رفع'}<input type="file" accept="image/png,image/webp" className="sr-only" disabled={isUploadingLogo || isSaving} onChange={event => { void handleLogoUpload(event.target.files?.[0], field); event.currentTarget.value = '' }} /></label>{storeSettings[field] && <button type="button" disabled={isUploadingLogo || isSaving} onClick={() => changeStore({ [field]: '' })} className="block text-sm text-rose-600">Supprimer / إزالة</button>}</div>)}</div><p className="mt-3 text-xs text-slate-500">Cliquez sur Enregistrer après l’import.</p></SettingsCard><SettingsCard title="Réseaux sociaux / التواصل الاجتماعي" description="Liens HTTPS. Laissez vide pour masquer une icône."><div className="grid gap-4 sm:grid-cols-3">{(['facebook', 'tiktok', 'instagram'] as const).map(key => <TextField key={key} label={key === 'facebook' ? 'Facebook' : key === 'tiktok' ? 'TikTok' : 'Instagram'} value={typeof footerSettings[key] === 'string' ? String(footerSettings[key]) : ''} onChange={value => { markDirty(); setFooterSettings(current => ({ ...current, [key]: value.trim() })) }} />)}</div></SettingsCard><SettingsCard title="Support client" description="Coordonnées utilisées pour aider les clients." action={<Toggle checked={supportSettings.whatsappActive} label={supportSettings.whatsappActive ? 'WhatsApp actif' : 'WhatsApp inactif'} onChange={checked => changeSupport({ whatsappActive: checked })} />}><div className="grid gap-4 sm:grid-cols-2"><TextField label="Téléphone" value={supportSettings.phone} onChange={value => changeSupport({ phone: value })} /><div><TextField label="WhatsApp" value={supportSettings.whatsapp} onChange={value => changeSupport({ whatsapp: value })} /><p className="mt-2 text-xs text-slate-400">Saisissez 8 chiffres. L’indicatif 222 est ajouté lors de l’enregistrement.</p></div><TextField label="E-mail" type="email" value={supportSettings.email} onChange={value => changeSupport({ email: value })} /><div /><TextAreaField label="Message WhatsApp français" value={supportSettings.supportMessageFr} onChange={value => changeSupport({ supportMessageFr: value })} /><TextAreaField label="Message WhatsApp arabe" dir="rtl" value={supportSettings.supportMessageAr} onChange={value => changeSupport({ supportMessageAr: value })} /></div></SettingsCard></div>}
       {activeTab === 'preorders' && <div className="space-y-4">
@@ -358,8 +380,8 @@ function AdminSettingsPage() {
       {activeTab === 'orders' && <div className="space-y-4"><SettingsCard title="Traitement des commandes" description="Paramètres généraux du workflow client."><div className="grid gap-4 sm:grid-cols-2"><NumberField label="Temps estimé de traitement (minutes)" min={1} value={orderSettings.estimatedProcessingMinutes} onChange={value => changeOrder({ estimatedProcessingMinutes: value })} /><NumberField label="Délai maximum de litige (heures)" min={1} value={orderSettings.disputeWindowHours} onChange={value => changeOrder({ disputeWindowHours: value })} /></div><div className="mt-5 space-y-3"><ToggleRow title="Autoriser les litiges" description="Le client peut signaler un problème après livraison." checked={orderSettings.allowDisputes} onChange={checked => changeOrder({ allowDisputes: checked })} /><ToggleRow title="Confirmation client obligatoire" description="Le client doit confirmer la réception avant de terminer la commande." checked={orderSettings.customerConfirmationRequired} onChange={checked => changeOrder({ customerConfirmationRequired: checked })} /></div></SettingsCard><SettingsCard title="Messages de suivi" description="Textes pouvant être affichés au client pendant le traitement."><div className="grid gap-4 sm:grid-cols-2"><TextAreaField label="Vérification du paiement — français" value={orderSettings.paymentReviewMessageFr} onChange={value => changeOrder({ paymentReviewMessageFr: value })} /><TextAreaField label="Vérification du paiement — arabe" dir="rtl" value={orderSettings.paymentReviewMessageAr} onChange={value => changeOrder({ paymentReviewMessageAr: value })} /><TextAreaField label="Commande en préparation — français" value={orderSettings.processingMessageFr} onChange={value => changeOrder({ processingMessageFr: value })} /><TextAreaField label="Commande en préparation — arabe" dir="rtl" value={orderSettings.processingMessageAr} onChange={value => changeOrder({ processingMessageAr: value })} /></div></SettingsCard></div>}
       {activeTab === 'reviews' && <SettingsCard title="Évaluations clients" description="Contrôlez le système d'avis après commande."><div className="space-y-3"><ToggleRow title="Activer les évaluations" description="Les clients peuvent noter une commande terminée." checked={reviewSettings.enabled} onChange={checked => changeReview({ enabled: checked })} /><ToggleRow title="Autoriser les commentaires" description="Permet au client d'ajouter un commentaire avec les étoiles." checked={reviewSettings.allowComment} onChange={checked => changeReview({ allowComment: checked })} /><ToggleRow title="Afficher les avis publiquement" description="Prépare l'affichage futur des avis sur les pages publiques." checked={reviewSettings.publicReviews} onChange={checked => changeReview({ publicReviews: checked })} /><ToggleRow title="Afficher la note moyenne" description="Affiche la moyenne générale des évaluations." checked={reviewSettings.showAverageRating} onChange={checked => changeReview({ showAverageRating: checked })} /><NumberField label="Note minimum pour affichage public" min={1} max={5} value={reviewSettings.minimumPublicRating} onChange={value => changeReview({ minimumPublicRating: Math.max(1, Math.min(5, value)) })} /></div></SettingsCard>}
       {activeTab === 'maintenance' && <div className="space-y-4"><SettingsCard title="État du site" description="Contrôlez le mode maintenance."><ToggleRow title="Mode maintenance" description="Cette option enregistre le paramètre. Le blocage public nécessite une intégration au layout public." checked={maintenanceSettings.enabled} danger onChange={checked => changeMaintenance({ enabled: checked })} /><div className="mt-5 grid gap-4 sm:grid-cols-2"><TextAreaField label="Message maintenance français" value={maintenanceSettings.messageFr} onChange={value => changeMaintenance({ messageFr: value })} /><TextAreaField label="Message maintenance arabe" dir="rtl" value={maintenanceSettings.messageAr} onChange={value => changeMaintenance({ messageAr: value })} /></div>{maintenanceSettings.enabled && <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Le paramètre est activé. Vérifiez que le layout public applique bien le mode maintenance.</div>}</SettingsCard><SettingsCard title="Sécurité" description="Informations importantes concernant les paramètres sensibles."><div className="rounded-xl border border-blue-100 bg-blue-50 p-4"><p className="text-sm font-black text-blue-900">Clés privées protégées</p><p className="mt-2 text-sm text-blue-700">Les mots de passe, la Service Role Key Supabase et les secrets serveur ne sont pas modifiables depuis cette page.</p></div></SettingsCard></div>}
-      <div className="sticky bottom-3 z-10 mt-5"><div className="flex flex-col gap-3 rounded-[18px] border border-slate-200 bg-white/95 p-3 shadow-xl backdrop-blur sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-black text-slate-900">Enregistrer les modifications</p><p className="mt-0.5 text-xs text-slate-400">Tous les onglets seront enregistrés dans Supabase.</p></div><button type="button" onClick={() => void handleSaveAll()} disabled={isSaving || Boolean(loadError) || !isDirty} className="min-h-[46px] rounded-[13px] bg-blue-600 px-6 text-sm font-black text-white disabled:opacity-50">{isSaving ? 'Enregistrement...' : 'Enregistrer tout'}</button></div></div>
-      </main>
+      <div className="sticky bottom-3 z-10 mt-5"><div className="flex flex-col gap-3 rounded-[18px] border border-slate-200 bg-white/95 p-3 shadow-xl backdrop-blur sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-black text-slate-900">Enregistrer les modifications</p><p className="mt-0.5 text-xs text-slate-400">Seules les sections modifiées seront enregistrées.</p></div><button type="button" onClick={() => void handleSaveAll()} disabled={isSaving || Boolean(loadError) || !isDirty || isUploadingLogo || uploadingPreorder !== null} className="min-h-[46px] rounded-[13px] bg-blue-600 px-6 text-sm font-black text-white disabled:opacity-50">{isSaving ? 'Enregistrement...' : 'Enregistrer tout'}</button></div></div>
+      </fieldset></main>
     </div>
   </div>
 }

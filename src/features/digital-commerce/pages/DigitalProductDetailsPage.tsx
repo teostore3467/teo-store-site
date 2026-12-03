@@ -44,6 +44,12 @@ import {
 } from '../data/serviceCatalogTranslations'
 
 function DigitalProductDetailsPage() {
+  const {productSlug,offerKey}=useParams()
+  const [params]=useSearchParams()
+  return <ProductDetailsContent key={JSON.stringify([productSlug,offerKey,params.get('plan')])}/>
+}
+
+function ProductDetailsContent() {
   const { productSlug, offerKey } = useParams()
 
   const [searchParams] = useSearchParams()
@@ -355,6 +361,7 @@ function DigitalProductDetailsPage() {
     ) ??
     selectedGroup?.plans[0]
 
+  const canPurchase=service.availability==='available'&&selectedGroup?.availability==='available'&&selectedPlan?.availability==='available'&&Number.isFinite(selectedPlan.price)&&selectedPlan.price>0
   const selectedFlash=selectedPlan?.databaseId && flashOffers[selectedPlan.databaseId]?.original_price===selectedPlan.price?flashOffers[selectedPlan.databaseId]:undefined
 
   // Read the same plan/service fields configured in ADMIN. Plan values override service defaults.
@@ -477,14 +484,7 @@ function DigitalProductDetailsPage() {
         return
       }
 
-      if (
-        service.availability !==
-          'available' ||
-        selectedGroup.availability !==
-          'available' ||
-        selectedPlan.availability !==
-          'available'
-      ) {
+      if (!canPurchase) {
         return
       }
 
@@ -612,7 +612,7 @@ function DigitalProductDetailsPage() {
     }
 
   return (
-    <main className="teo-product-detail min-h-screen pb-28 lg:pb-0" dir={isArabic ? 'rtl' : 'ltr'}>
+    <main className="teo-product-detail min-h-screen bg-[#0b1424] pb-36 lg:pb-0" dir={isArabic ? 'rtl' : 'ltr'}>
       <section className="border-b border-slate-200 bg-white">
         <Container className="py-3">
           <div className="flex min-w-0 items-center gap-2 overflow-hidden text-xs font-semibold text-slate-400">
@@ -854,8 +854,7 @@ function DigitalProductDetailsPage() {
                           group.id
 
                         const isUnavailable =
-                          group.availability !==
-                          'available'
+                          group.availability !== 'available' || !group.plans.some(plan=>plan.availability==='available'&&Number.isFinite(plan.price)&&plan.price>0)
 
                         return (
                           <button
@@ -863,9 +862,8 @@ function DigitalProductDetailsPage() {
                               group.id
                             }
                             type="button"
-                            disabled={
-                              isUnavailable
-                            }
+                            aria-pressed={isActive}
+                            disabled={isUnavailable}
                             onClick={() =>
                               handleGroupChange(
                                 group,
@@ -938,8 +936,7 @@ function DigitalProductDetailsPage() {
                             plan.id
 
                           const isPlanAvailable =
-                            plan.availability ===
-                            'available'
+                            plan.availability === 'available' && Number.isFinite(plan.price) && plan.price > 0
 
                           return (
                             <button
@@ -957,7 +954,7 @@ function DigitalProductDetailsPage() {
                                 )
                               }
                               className={[
-                                'teo-plan-option relative flex min-h-[104px] flex-col gap-3 rounded-[18px] border p-3 transition',
+                                'teo-plan-option relative flex min-h-[96px] min-w-0 flex-col gap-2 rounded-[16px] border p-3 transition',
 
                                 isArabic
                                   ? 'text-right'
@@ -1055,7 +1052,7 @@ function DigitalProductDetailsPage() {
                                     ' ',
                                   )}
                                 >
-                                  ✓
+                                  {isSelected && isPlanAvailable ? '✓' : ''}
                                 </span>
                               </div>
                             </button>
@@ -1369,39 +1366,18 @@ function DigitalProductDetailsPage() {
                       onClick={
                         handleContinue
                       }
-                      disabled={
-                        service.availability !== 'available' ||
-                        selectedGroup.availability !==
-                          'available' ||
-                        selectedPlan.availability !==
-                          'available'
-                      }
+                      disabled={!canPurchase}
                       className={[
                         'mt-4 flex h-12 w-full items-center justify-center rounded-xl px-4 text-sm font-black text-white transition',
 
-                        service.availability !== 'available' ||
-                        selectedGroup.availability !==
-                          'available' ||
-                        selectedPlan.availability !==
-                          'available'
+                        !canPurchase
                           ? 'cursor-not-allowed bg-slate-600'
                           : 'bg-blue-600 hover:bg-blue-500',
                       ].join(
                         ' ',
                       )}
                     >
-                      {isServiceOutOfStock
-                        ? isArabic
-                          ? 'الخدمة غير متوفرة'
-                          : 'Service indisponible'
-                        : selectedPlan.availability ===
-                            'out_of_stock'
-                          ? isArabic
-                            ? 'غير متوفر'
-                            : 'Rupture de stock'
-                          : isArabic
-                            ? 'اشترِ الآن'
-                            : 'Acheter maintenant'}
+                      {!canPurchase ? (isArabic ? 'غير متوفر' : 'Indisponible') : (isArabic ? 'اشترِ الآن' : 'Acheter maintenant')}
                     </button>
 
                     <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs font-semibold text-white/40">
@@ -1440,7 +1416,7 @@ function DigitalProductDetailsPage() {
               <p className="truncate text-xs text-slate-500">{getLocalizedPlanLabel(selectedPlan, language)}</p>
               <p className="break-words text-xl font-black text-blue-600">{!selectedFlash&&Number(selectedPlan.old_price)>selectedPlan.price&&<span className="block text-xs text-slate-500 line-through">{formatPrice(Number(selectedPlan.old_price),selectedPlan.currency)}</span>}{formatPrice(selectedFlash?.flash_price ?? selectedPlan.price, selectedPlan.currency)}</p>
             </div>
-            <button type="button" onClick={handleContinue} disabled={service.availability !== 'available' || selectedGroup.availability !== 'available' || selectedPlan.availability !== 'available'} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"><ShoppingBag size={19}/>{service.availability !== 'available' || selectedGroup.availability !== 'available' || selectedPlan.availability !== 'available' ? (isArabic ? 'غير متوفر' : 'Indisponible') : (isArabic ? 'اشترِ الآن' : 'Acheter maintenant')}</button>
+            <button type="button" onClick={handleContinue} disabled={!canPurchase} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"><ShoppingBag size={19}/>{!canPurchase ? (isArabic ? 'غير متوفر' : 'Indisponible') : (isArabic ? 'اشترِ الآن' : 'Acheter maintenant')}</button>
           </div>
         </div>
       )}

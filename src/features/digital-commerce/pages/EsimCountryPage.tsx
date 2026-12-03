@@ -59,6 +59,7 @@ export default function EsimCountryPage() {
 
   const [chosen,setChosen] =
     useState('')
+  const [sort,setSort] = useState<'default'|'price'|'duration'>('default')
 
   const country =
     countries.find(
@@ -69,7 +70,10 @@ export default function EsimCountryPage() {
 
   const requestedKind=country?.plans.find(p=>p.id===requestedPlan)?.planType
   useEffect(()=>{
-    if(requestedPlan&&requestedKind&&requestedKind!=='unlimited_incomplete'){setKind(requestedKind);setTier('');setChosen(requestedPlan)}
+    setKind(requestedKind && requestedKind!=='unlimited_incomplete' ? requestedKind : 'limited')
+    setTier('')
+    setChosen(requestedPlan && requestedKind && requestedKind!=='unlimited_incomplete' ? requestedPlan : '')
+    setSort('default')
   },[countrySlug,requestedPlan,requestedKind])
 
   const panel =
@@ -179,7 +183,7 @@ export default function EsimCountryPage() {
     list.filter(
       p => !selectedTier ||
            p.tier === selectedTier
-    )
+    ).sort((a,b) => sort==='price' ? Number(a.price)-Number(b.price) : sort==='duration' ? (b.validityDays ?? -1)-(a.validityDays ?? -1) : 0)
 
   const plan =
     visible.find(p => p.id === chosen) ||
@@ -367,6 +371,10 @@ export default function EsimCountryPage() {
             }
 
 
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span>{visible.length} {t('باقة','forfaits')}</span>
+              <label className="flex items-center gap-2">{t('الترتيب','Trier')}<select value={sort} onChange={e=>{if(plan)setChosen(plan.id);setSort(e.target.value as 'default'|'price'|'duration')}} className="rounded-lg border border-slate-600 bg-slate-900 px-2 py-2 text-slate-100"><option value="default">{t('الافتراضي','Par défaut')}</option><option value="price">{t('أقل سعر','Prix croissant')}</option><option value="duration">{t('أطول مدة','Durée décroissante')}</option></select></label>
+            </div>
             {!visible.length
               ? <p className="py-10 text-center text-slate-500">
                   {t(
@@ -432,7 +440,7 @@ export default function EsimCountryPage() {
                           {price(p.price)}
                         </span>
 
-                        {p.oldPrice &&
+                        {p.oldPrice && Number(p.oldPrice) > Number(p.price) && Number.isFinite(Number(p.price)) &&
                           <>
                             <del className="text-sm text-slate-500 dark:text-slate-400">
                               {price(p.oldPrice)}

@@ -13,6 +13,7 @@ import {
 import {
   Link,
   useNavigate,
+  useLocation,
 } from 'react-router-dom'
 
 import { searchCatalog } from '../../features/digital-commerce/utils/searchCatalog'
@@ -47,6 +48,8 @@ type OrderNotification = {
 
 function PublicHeader() {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const accountPage = pathname.replace(/\/+$/, '') === '/profil'
 
   const {
     language,
@@ -792,11 +795,11 @@ const toastTimerRef = useRef<number | null>(null)
   ) : null
 
   return (
-    <div dir={isArabic ? 'rtl' : 'ltr'} className="sticky top-0 z-[60]">
+    <div dir={isArabic ? 'rtl' : 'ltr'} className={accountPage ? "relative z-[60] xl:sticky xl:top-0" : "sticky top-0 z-[60]"}>
       <style>{`html[data-teo-theme="dark"] .teo-notification-panel, html[data-teo-theme="dark"] .teo-notification-toast {background:#111827;color:#e2e8f0;border-color:#334155} html[data-teo-theme="dark"] .teo-notification-panel .bg-blue-50 {background:#172554} html[data-teo-theme="dark"] .teo-notification-panel button:hover {background:#1e293b} html[data-teo-theme="dark"] .teo-notification-panel .text-slate-500 {color:#a5b4c8}`}</style>
       {liveToast && <button type="button" onClick={() => handleNotificationSelect(liveToast)} className="teo-notification-toast fixed end-3 top-3 z-[300] w-[calc(100%-1.5rem)] max-w-[300px] rounded-2xl border border-blue-100 bg-white p-4 text-start shadow-xl"><strong className="text-sm">{getStatusLabel(liveToast)}</strong><p className="mt-1 text-xs">{getMessage(liveToast)}</p></button>}
 
-      <div className="hidden bg-[#06101f]/95 text-white lg:block">
+      <div className={accountPage ? "hidden" : "hidden bg-[#06101f]/95 text-white lg:block"}>
         <Container>
           <div className="flex min-h-[34px] items-center justify-center gap-8 overflow-hidden py-1.5 text-xs font-bold text-white/70 xl:gap-14">
             {topItems.map(
@@ -823,7 +826,7 @@ const toastTimerRef = useRef<number | null>(null)
         </Container>
       </div>
 
-      <CampaignBar />
+      {!accountPage && <CampaignBar />}
       <header className="teo-themed-header teo-public-header border-b shadow-sm" style={{ backgroundColor: 'var(--color-surface)', color: 'var(--color-text)', borderColor: 'var(--color-border)' }}>
         <Container>
           <div className="hidden xl:block">
@@ -1131,9 +1134,9 @@ const toastTimerRef = useRef<number | null>(null)
               </div>
             </div>
 
-            <div className="pb-3">
+            {!accountPage && <div className="pb-3">
               {searchBox}
-            </div>
+            </div>}
           </div>
         </Container>
 

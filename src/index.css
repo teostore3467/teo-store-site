@@ -38,7 +38,9 @@ body {
   box-sizing: border-box;
 }
 
-button,
+@layer base {
+  button { font: inherit; }
+}
 input,
 textarea,
 select {
@@ -268,3 +270,53 @@ html { font-size:16px; }
 @media(min-width:900px) { .teo-detail-overview { grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); align-items:center; } .teo-detail-image { width:120px; height:120px; } }
 @media(max-width:600px) { .teo-offers-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;} .teo-offer-media{max-height:160px;} .teo-detail-overview{padding:12px;gap:12px;} .teo-detail-image{width:64px;height:64px;} .teo-detail-fact{padding:8px;gap:4px;} .teo-detail-fact-value{padding-inline-start:0;} .teo-detail-fact-label{font-size:.75rem;} .teo-product-detail nav{padding-block:2px;} .teo-plan-grid{grid-template-columns:repeat(2,minmax(0,1fr));} .teo-mobile-purchase button{max-width:60%;white-space:normal;} }
 @media(max-width:350px) { .teo-offers-grid,.teo-plan-grid{grid-template-columns:1fr;} }
+
+/* V10: shared premium dark surfaces; no functional/data changes. */
+html[data-teo-theme="dark"] :is([class~="bg-[#f6f7fb]"],[class~="bg-[#f7f9fc]"],[class~="bg-[#f8fafd]"],[class~="bg-gray-100"]) { background-color:var(--color-bg); }
+html[data-teo-theme="dark"] :is(.bg-sky-50,.bg-teal-50,.bg-purple-50) { background-color:#1a2b40; }
+html[data-teo-theme="dark"] :is(.text-sky-600,.text-teal-600,.text-purple-600,.text-indigo-600) { color:#a5caff; }
+html[data-teo-theme="dark"] :is(.text-rose-600,.text-red-600) { color:#fda4af; }
+html[data-teo-theme="dark"] :is(.text-emerald-600,.text-green-600) { color:#6ee7b7; }
+html[data-teo-theme="dark"] :is(.text-amber-600,.text-orange-600) { color:#fcd34d; }
+.teo-v10-profile-hero {background:radial-gradient(ellipse at 95% 0%,#244b8a85,transparent 62%),linear-gradient(145deg,#142846,#101b30 72%);border:1px solid #32496a;color:#eef5ff;box-shadow:0 12px 35px #02061732;}
+.teo-v10-quick {display:flex;flex-direction:column;gap:.45rem;padding:1rem;border:1px solid #32496a;border-radius:1rem;background:linear-gradient(145deg,#172b49,#111c2e);color:#eaf1ff;min-width:0;}
+.teo-v10-quick span {font-size:.8rem;color:#b6c8e5;line-height:1.5;}
+.teo-v10-store-hero {background:radial-gradient(ellipse at 92% 5%,#3464d35c,transparent 58%),linear-gradient(125deg,#122954,#101c33 70%);border:1px solid #345180;box-shadow:0 18px 50px #02061765;isolation:isolate;}
+.teo-v10-store-hero::after {content:"";position:absolute;inset:-30% -12% -50% 55%;border-radius:50%;border:1px solid #9dbbff30;box-shadow:0 0 0 28px #9dbbff0b,0 0 0 56px #9dbbff08,0 0 0 84px #9dbbff06;transform:rotate(-20deg);pointer-events:none;z-index:0;}
+.teo-v10-tabs {max-width:100%;overflow-x:auto;padding-bottom:.35rem;scrollbar-width:thin;}
+.teo-v10-tabs > button {flex:0 0 auto;white-space:nowrap;min-height:42px;}
+html[data-teo-theme="dark"] :is(button,a,input,select,textarea,summary):focus-visible {outline:2px solid #9bbdff;outline-offset:3px;}
+@media(prefers-reduced-motion:reduce){.teo-v10-store-hero,.teo-v10-quick{transition:none!important;}}
+
+/* V10 FIX2: one responsive account navigation, no duplicate shortcuts. */
+.teo-account-layout {align-items:start;}
+.teo-account-content {min-width:0;}
+.teo-account-nav {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0;}
+.teo-account-nav-title {grid-column:1/-1;font-size:1rem;font-weight:750;color:#e2e8f0;margin:0 0 2px;}
+.teo-account-nav-item {display:flex;position:relative;align-items:center;gap:9px;min-width:0;min-height:56px;padding:9px 10px;text-align:start;border:1px solid #293a53;border-radius:12px;background:#131e30;color:#e5edf9;font-size:.8rem;font-weight:600;line-height:1.3;}
+.teo-account-nav-icon {display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:9px;background:#223651;color:#9ebdff;}
+.teo-account-nav-label {min-width:0;overflow-wrap:anywhere;}
+.teo-account-nav-item[aria-current="page"] {border-color:#4b75eb;background:#213a72;color:#fff;}
+.teo-account-nav-item:hover {border-color:#6285d3;}
+.teo-account-logout {color:#fda4af;}
+.teo-account-logout .teo-account-nav-icon {background:#382336;color:#fda4af;}
+.teo-account-unread {margin-inline-start:auto;flex-shrink:0;font-size:.7rem;background:#be3450;color:#fff;border-radius:10px;padding:2px 5px;}
+.teo-profile .teo-v10-profile-hero {border-radius:18px;}
+.teo-profile .teo-v10-profile-hero .divide-x > * + * {border-color:#34445d;}
+@media(max-width:1023px){
+  .teo-account-layout {grid-template-columns:minmax(0,1fr);gap:14px;}
+  .teo-account-content {grid-row:1;}
+  .teo-account-nav-home {grid-row:2;}
+  .teo-account-nav-inner,.teo-account-home-link {display:none;}
+  .teo-account-heading {min-height:54px;}
+  .teo-account-heading h1 {font-size:1.15rem;line-height:1.3;}
+}
+@media(max-width:359px){.teo-account-nav-item {padding:8px 7px;gap:6px;font-size:.75rem;}.teo-account-nav-icon{flex-basis:26px;height:26px;}}
+@media(min-width:1024px){
+  .teo-account-nav {grid-template-columns:minmax(0,1fr);position:sticky;top:6rem;}
+  .teo-account-nav-item {min-height:46px;font-size:.875rem;}
+}
+
+/* V10 final pass: match native controls and browser scrolling to the permanent dark theme. */
+html[data-teo-theme="dark"] { color-scheme: dark; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto !important; } }
