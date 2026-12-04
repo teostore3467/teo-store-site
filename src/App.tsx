@@ -1,4 +1,5 @@
 import { lazy } from 'react'
+import VisitorConsent from './features/visitors/VisitorConsent'
 import PageLoadBoundary from './components/layout/PageLoadBoundary'
 import ReferralCapture from './features/auth/ReferralCapture'
 import CustomerPackageGuard from './features/auth/CustomerPackageGuard'
@@ -27,6 +28,7 @@ const RegisterPage = lazy(() => import('./features/auth/pages/RegisterPage'))
 const ResetPasswordPage = lazy(() => import('./features/auth/pages/ResetPasswordPage'))
 const AdminLayout = lazy(() => import('./features/admin/layout/AdminLayout'))
 const AdminDashboardPage = lazy(() => import('./features/admin/pages/AdminDashboardPage'))
+const AdminVisitorCenter = lazy(() => import('./features/admin/pages/AdminVisitorCenter'))
 const AdminDigitalStockPage = lazy(() => import('./features/admin/pages/AdminDigitalStockPage'))
 const AdminEsimPage = lazy(() => import('./features/admin/pages/AdminEsimPage'))
 const AdminLoginPage = lazy(() => import('./features/admin/pages/AdminLoginPage'))
@@ -66,6 +68,7 @@ function App() {
         {/* PROTECTED ADMIN */}
         <Route element={<AdminProtectedRoute />}>
           <Route path="/admin" element={<AdminLayout />}>
+            <Route path="visitors" element={<AdminVisitorCenter />} />
             <Route path="pro" element={<AdminProPage />} />
             <Route path="suppliers" element={<AdminSuppliersPage />} />
             <Route path="creative-studio" element={<AdminCreativeStudio />} />
@@ -132,6 +135,7 @@ function App() {
             <>
               <div className="flex min-h-screen flex-col">
               <PublicHeader />
+              <VisitorConsent />
 
               <div className="flex-1 min-w-0">
               <PageLoadBoundary>

@@ -412,6 +412,7 @@ function AdminLayout() {
         key: 'overview',
         label: ar ? 'نظرة عامة' : 'Vue générale',
         items: [
+          { label: 'TEO VISITOR CENTER', description: ar ? '\u0625\u062d\u0635\u0627\u0626\u064a\u0627\u062a \u0627\u0644\u0632\u0648\u0627\u0631' : 'Statistiques des visiteurs', to: '/admin/visitors', icon: LayoutDashboard },
           {
             label: ar ? 'لوحة القيادة' : 'Dashboard',
             description: ar ? 'الإحصائيات العامة' : 'Vue générale',
