@@ -1,6 +1,7 @@
 import { lazy } from 'react'
 import PageLoadBoundary from './components/layout/PageLoadBoundary'
 import ReferralCapture from './features/auth/ReferralCapture'
+import CustomerPackageGuard from './features/auth/CustomerPackageGuard'
 
 import { Route, Routes } from 'react-router-dom'
 
@@ -158,11 +159,11 @@ function App() {
                   element={<ServiceOffersPage />}
                 />
 
-                <Route path="/services-numeriques/:productSlug/offre/:offerKey" element={<DigitalProductDetailsPage />} />
+                <Route path="/services-numeriques/:productSlug/offre/:offerKey" element={<CustomerPackageGuard><DigitalProductDetailsPage /></CustomerPackageGuard>} />
 
                 <Route
                   path="/services-numeriques/:productSlug/commande"
-                  element={<DigitalCheckoutPage />}
+                  element={<CustomerPackageGuard><DigitalCheckoutPage /></CustomerPackageGuard>}
                 />
 
                 <Route
@@ -172,12 +173,12 @@ function App() {
 
                 <Route
                   path="/esim/:countrySlug"
-                  element={<EsimCountryPage />}
+                  element={<CustomerPackageGuard><EsimCountryPage /></CustomerPackageGuard>}
                 />
 
                 <Route
                   path="/esim/:countrySlug/commande"
-                  element={<EsimCheckoutPage />}
+                  element={<CustomerPackageGuard><EsimCheckoutPage /></CustomerPackageGuard>}
                 />
 
                 <Route
