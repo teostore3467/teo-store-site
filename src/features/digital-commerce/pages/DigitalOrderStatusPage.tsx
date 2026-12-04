@@ -1,3 +1,4 @@
+import WhatsAppPayment from '../components/WhatsAppPayment'
 import { copyText } from '../../../lib/copyText'
 import {
   useCallback,
@@ -681,16 +682,6 @@ function normalizeStatus(
   return 'payment_review'
 }
 
-function readString(
-  value: unknown,
-  fallback = '',
-) {
-  return typeof value ===
-    'string'
-    ? value
-    : fallback
-}
-
 function getFileExtension(
   file: File,
 ) {
@@ -866,24 +857,6 @@ function DigitalOrderStatusPage() {
   const [
     isSubmittingCompletion,
     setIsSubmittingCompletion,
-  ] =
-    useState(false)
-
-  const [
-    paymentReceiverNumber,
-    setPaymentReceiverNumber,
-  ] =
-    useState('')
-
-  const [
-    isLoadingPaymentReceiver,
-    setIsLoadingPaymentReceiver,
-  ] =
-    useState(false)
-
-  const [
-    copiedPaymentNumber,
-    setCopiedPaymentNumber,
   ] =
     useState(false)
 
@@ -1219,77 +1192,6 @@ function DigitalOrderStatusPage() {
       [],
     )
 
-  const loadPaymentReceiverNumber =
-    useCallback(
-      async (
-        order:
-          DigitalOrderRow,
-      ) => {
-        setPaymentReceiverNumber('')
-        setIsLoadingPaymentReceiver(true)
-
-        try {
-          if (
-            order.payment_method
-          ) {
-            const {
-              data,
-              error,
-            } =
-              await supabase
-                .from(
-                  'payment_methods',
-                )
-                .select(
-                  'payment_number',
-                )
-                .eq(
-                  'code',
-                  order.payment_method,
-                )
-                .maybeSingle()
-
-            if (
-              !error &&
-              data
-            ) {
-              const currentNumber =
-                readString(
-                  data.payment_number,
-                ).trim()
-
-              if (
-                currentNumber.length >
-                0
-              ) {
-                setPaymentReceiverNumber(
-                  currentNumber,
-                )
-
-                return
-              }
-            }
-
-            if (
-              error
-            ) {
-              console.warn(
-                'Unable to load payment receiver number:',
-                error,
-              )
-            }
-          }
-
-          setPaymentReceiverNumber('')
-        } finally {
-          setIsLoadingPaymentReceiver(
-            false,
-          )
-        }
-      },
-      [],
-    )
-
   useEffect(() => {
     setDigitalOrder(null)
     setShowPassword(false)
@@ -1299,7 +1201,6 @@ function DigitalOrderStatusPage() {
     setDisputeOpen(false)
     setPaymentCompletionOpen(false)
     setCompletionProofFile(null)
-    setPaymentReceiverNumber('')
     let mounted =
       true
 
@@ -1405,18 +1306,7 @@ function DigitalOrderStatusPage() {
       digitalOrder,
     )
 
-    if (
-      normalizeStatus(
-        digitalOrder.status,
-      ) ===
-      'payment_partial'
-    ) {
-      void loadPaymentReceiverNumber(
-        digitalOrder,
-      )
-    }
-
-    const reviewChannel =
+const reviewChannel =
       supabase
         .channel(
           `customer-review-${digitalOrder.id}-${Date.now()}`,
@@ -1454,7 +1344,6 @@ function DigitalOrderStatusPage() {
     digitalOrder?.id,
     digitalOrder?.status,
     digitalOrder?.user_id,
-    loadPaymentReceiverNumber,
     loadReview,
   ])
 
@@ -1712,42 +1601,6 @@ function DigitalOrderStatusPage() {
             isArabic
               ? 'تعذر النسخ.'
               : 'Impossible de copier.',
-        })
-      }
-    }
-
-  const handleCopyPaymentNumber =
-    async () => {
-      if (
-        !paymentReceiverNumber
-      ) {
-        return
-      }
-
-      try {
-        await copyText(paymentReceiverNumber)
-
-        setCopiedPaymentNumber(
-          true,
-        )
-
-        window.setTimeout(
-          () => {
-            setCopiedPaymentNumber(
-              false,
-            )
-          },
-          1800,
-        )
-      } catch {
-        showToast({
-          type:
-            'error',
-
-          message:
-            isArabic
-              ? 'تعذر نسخ رقم الدفع.'
-              : 'Impossible de copier le numéro de paiement.',
         })
       }
     }
@@ -2026,7 +1879,6 @@ function DigitalOrderStatusPage() {
         !digitalOrder ||
         digitalOrder.status !== 'payment_partial' ||
         paymentCompletionSubmitted ||
-        !paymentReceiverNumber ||
         !completionSenderNumber
           .trim() ||
         !completionProofFile ||
@@ -2824,10 +2676,6 @@ html[data-teo-theme="dark"] .teo-order-status .teo-customer-delivery .teo-delive
                         setPaymentCompletionOpen(
                           true,
                         )
-
-                        void loadPaymentReceiverNumber(
-                          digitalOrder,
-                        )
                       }}
                       className="mt-4 min-h-[50px] w-full rounded-[14px] bg-orange-600 px-5 text-sm font-black text-white transition hover:bg-orange-500"
                     >
@@ -3544,50 +3392,7 @@ html[data-teo-theme="dark"] .teo-order-status .teo-customer-delivery .teo-delive
               </p>
             </div>
 
-            <div className="mt-4 rounded-[18px] border border-blue-100 bg-blue-50 p-4">
-              <p className="text-xs font-black uppercase text-blue-500">
-                {isArabic
-                  ? 'رقم المستفيد'
-                  : 'Numéro bénéficiaire'}
-              </p>
-
-              {isLoadingPaymentReceiver ? (
-                <div className="mt-3 h-6 w-6 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" />
-              ) : paymentReceiverNumber ? (
-                <div className="mt-2 flex items-center justify-between gap-3">
-                  <p
-                    dir="ltr"
-                    className="break-all text-left text-lg font-black text-blue-950"
-                  >
-                    {
-                      paymentReceiverNumber
-                    }
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void handleCopyPaymentNumber()
-                    }
-                    className="shrink-0 rounded-[10px] bg-white px-3 py-2 text-xs font-black text-blue-600"
-                  >
-                    {copiedPaymentNumber
-                      ? isArabic
-                        ? 'تم النسخ ✓'
-                        : 'Copié ✓'
-                      : isArabic
-                        ? 'نسخ'
-                        : 'Copier'}
-                  </button>
-                </div>
-              ) : (
-                <p className="mt-2 text-xs font-semibold leading-5 text-rose-600">
-                  {isArabic
-                    ? 'تعذر العثور على رقم وسيلة الدفع. تواصل مع TEO STORE قبل إرسال أي مبلغ.'
-                    : 'Numéro de paiement indisponible. Contactez TEO STORE avant tout transfert.'}
-                </p>
-              )}
-            </div>
+            <WhatsAppPayment ar={isArabic} message={[isArabic ? 'مرحبًا TEO STORE 👋' : 'Bonjour TEO STORE 👋', '', isArabic ? 'أرغب في تسديد المبلغ المتبقي من طلبي.' : 'Je souhaite régler le solde de ma commande.', '', `📋 ${isArabic ? 'رقم الطلب' : 'N° de commande'} : ${digitalOrder.order_number}`, `💰 ${isArabic ? 'المبلغ المتبقي' : 'Solde à payer'} : ${formatAmount(amountRemaining, digitalOrder.currency)}`, '', isArabic ? 'يرجى إرسال وسيلة الدفع وبيانات التحويل. شكرًا لكم.' : 'Merci de me communiquer le moyen de paiement et les coordonnées de transfert.'].join('\n')}/>
 
             <label className="mt-4 block">
               <span className="text-sm font-black text-slate-700">
@@ -3648,8 +3453,7 @@ html[data-teo-theme="dark"] .teo-order-status .teo-customer-delivery .teo-delive
                 isSubmittingCompletion ||
                 !completionSenderNumber
                   .trim() ||
-                !completionProofFile ||
-                !paymentReceiverNumber
+                !completionProofFile
               }
               className="mt-5 min-h-[50px] w-full rounded-[14px] bg-orange-600 px-5 text-sm font-black text-white disabled:bg-slate-200 disabled:text-slate-400"
             >

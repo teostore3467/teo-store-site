@@ -227,7 +227,9 @@ export default function AdminPaymentsPage() {
     } catch (e) { notify('error', 'Suppression impossible', e instanceof Error ? e.message : 'Erreur inconnue'); }
     finally { setDeleting(null); }
   };
-  const imageUrl = (path: string | null) => path ? supabase.storage.from('payment-methods').getPublicUrl(path).data.publicUrl : null;
+  const [privateImages, setPrivateImages] = useState<Record<string,string>>({});
+  useEffect(() => { let live = true; async function loadImages(){ const paths = [...new Set(methods.map(m=>m.image_path).filter((p):p is string=>!!p))]; const result = await Promise.all(paths.map(async p=>{const {data}=await supabase.storage.from('payment-methods').createSignedUrl(p,600);return [p,data?.signedUrl || ''] as const;}));if(live)setPrivateImages(Object.fromEntries(result));} void loadImages();const timer=window.setInterval(()=>void loadImages(),480000);return()=>{live=false;clearInterval(timer)};},[methods]);
+  const imageUrl = (path: string | null) => path ? privateImages[path] || null : null;
   const filters: { key: Filter; label: string; count?: number }[] = [
     { key: 'all', label: 'Tous', count: payments.length }, { key: 'payment_review', label: 'À vérifier', count: stats.review },
     { key: 'payment_partial', label: 'Compléments', count: stats.partial }, { key: 'payment_confirmed', label: 'Validés', count: stats.confirmed },

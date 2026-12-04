@@ -1,4 +1,4 @@
-import { copyText } from '../../../lib/copyText'
+import WhatsAppPayment from '../components/WhatsAppPayment'
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Container from '../../../components/layout/Container'
@@ -17,28 +17,7 @@ import {
   getLocalizedServiceName,
 } from '../data/serviceCatalogTranslations'
 
-type PaymentMethod = {
-  id: string
-  code: string
-  name: string
-  payment_number: string
-  image_path: string | null
-  instructions_fr: string | null
-  instructions_ar: string | null
-  is_active: boolean
-  sort_order: number
-  name_ar: string | null
-  name_fr: string | null
-  payment_type: string | null
-  beneficiary_name: string | null
-  payment_network: string | null
-  payment_currency: string | null
-  receiver_label_ar: string | null
-  receiver_label_fr: string | null
-  sender_label_ar: string | null
-  sender_label_fr: string | null
-  qr_image_path: string | null
-}
+type PaymentMethod = { id: string; code: string; name: string; name_ar: string | null; name_fr: string | null; is_active: boolean }
 
 type CheckoutQuote = { plan_id: string; original_price: number; total_mru: number; discount_mru: number; currency: string; checkout_enabled: boolean; discount_type: string; coupon_code?: string | null }
 
@@ -99,18 +78,6 @@ function isDatabaseId(value: string | undefined): value is string {
   return typeof value === 'string' && uuidPattern.test(value)
 }
 
-function paymentImage(method: PaymentMethod) {
-  if (!method.image_path) return null
-  return supabase.storage.from('payment-methods').getPublicUrl(method.image_path).data.publicUrl
-}
-
-function PaymentLogo({ method }: { method: PaymentMethod }) {
-  const url = paymentImage(method)
-  return url
-    ? <img src={url} alt={method.name} className="h-full w-full rounded-full object-contain p-0.5" style={{ backgroundColor: '#ffffff' }} />
-    : <span className="text-xs font-bold" style={{ color: '#0f172a' }}>{method.name.slice(0, 2).toUpperCase()}</span>
-}
-
 const panel = 'rounded-[20px] border border-slate-200 bg-white p-4 shadow-sm sm:p-5'
 const inputClass = 'mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-950 outline-none focus:border-blue-500'
 const smallTitle = 'text-xs font-black uppercase tracking-wide'
@@ -159,7 +126,7 @@ function DigitalCheckoutPage() {
   const [snapProfileFile, setSnapProfileFile] = useState<File | null>(null)
   const [paymentProofFile, setPaymentProofFile] = useState<File | null>(null)
   const [paymentSenderNumber, setPaymentSenderNumber] = useState('')
-  const [paymentNumberCopied, setPaymentNumberCopied] = useState(false)
+  const [paymentContactOpened, setPaymentContactOpened] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const submittingRef = useRef(false)
   const [uncertainSubmission, setUncertainSubmission] = useState(false)
@@ -172,30 +139,19 @@ function DigitalCheckoutPage() {
   }, [paymentProofFile])
   const [submissionError, setSubmissionError] = useState<string | null>(null)
   const [paymentLoadError, setPaymentLoadError] = useState(false)
-  const [paymentChanged, setPaymentChanged] = useState(false)
   const paymentRequest = useRef(0)
-  const paymentSnapshot = useRef<PaymentMethod | null>(null)
 
   const loadPaymentMethods = useCallback(async () => {
     const request = ++paymentRequest.current
     setPaymentMethodsLoading(true)
     try {
-      const { data, error } = await supabase.from('payment_methods')
-        .select('id,code,name,payment_number,image_path,instructions_fr,instructions_ar,is_active,sort_order,name_ar,name_fr,payment_type,beneficiary_name,payment_network,payment_currency,receiver_label_ar,receiver_label_fr,sender_label_ar,sender_label_fr,qr_image_path')
+      const { data, error } = await supabase.from('teo_public_payment_labels_v1')
+        .select('id,code,name,name_ar,name_fr,is_active')
         .eq('is_active', true).eq('payment_currency', 'MRU').order('sort_order', { ascending: true }).order('created_at', { ascending: true })
       if (request !== paymentRequest.current) return
       if (error) throw error
       const methods = (data ?? []) as PaymentMethod[]
-      const previous = paymentSnapshot.current
-      if (previous) {
-        const next = methods.find(method => method.code === previous.code)
-        if (!next || next.payment_number !== previous.payment_number || next.beneficiary_name !== previous.beneficiary_name || next.qr_image_path !== previous.qr_image_path || next.payment_network !== previous.payment_network || next.payment_type !== previous.payment_type) {
-          setPaymentChanged(true)
-          setSelectedPaymentCode('')
-          setPaymentNumberCopied(false)
-          paymentSnapshot.current = null
-        }
-      }
+      setSelectedPaymentCode(previous => methods.some(m => m.code === previous) ? previous : '')
       setPaymentMethods(methods)
       setPaymentLoadError(false)
     } catch {
@@ -207,10 +163,9 @@ function DigitalCheckoutPage() {
 
   useEffect(() => {
     void loadPaymentMethods()
-    const channel = supabase.channel(`digital-checkout-payment-methods-${Date.now()}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'payment_methods' }, () => { void loadPaymentMethods() })
-      .subscribe()
-    return () => { ++paymentRequest.current; void supabase.removeChannel(channel) }
+    const refresh = () => { void loadPaymentMethods() }
+    window.addEventListener('focus', refresh)
+    return () => { ++paymentRequest.current; window.removeEventListener('focus', refresh) }
   }, [loadPaymentMethods])
 
   useEffect(() => {
@@ -257,13 +212,11 @@ function DigitalCheckoutPage() {
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
     setCustomerValues({})
-    paymentSnapshot.current = null
-    setPaymentChanged(false)
     setSnapProfileFile(null)
     setSelectedPaymentCode('')
     setPaymentProofFile(null)
     setPaymentSenderNumber('')
-    setPaymentNumberCopied(false)
+    setPaymentContactOpened(false)
     setSubmissionError(null)
   }, [productSlug, groupId, planId])
 
@@ -287,7 +240,7 @@ function DigitalCheckoutPage() {
     return () => { ++quoteRequest.current }
   }, [authenticatedUserId, planDatabaseId])
   async function applyCoupon(code: string | null) {
-    if (!isDatabaseId(planDatabaseId) || selectedPaymentCode || quoteBusy || submittingRef.current) return
+    if (!isDatabaseId(planDatabaseId) || paymentContactOpened || quoteBusy || submittingRef.current) return
     if (code !== null && !code.trim()) { setQuoteError('COUPON_EMPTY'); return }
     const request = ++quoteRequest.current
     setQuoteBusy(true); setQuoteError('')
@@ -315,14 +268,6 @@ function DigitalCheckoutPage() {
       return
     }
     event.target.value = ''
-  }
-
-  async function copyPaymentNumber() {
-    if (!selectedPayment) return
-    const number = selectedPayment.payment_number
-    try { await copyText(number) } catch { setSubmissionError(t('تعذر النسخ، حدد الرقم وانسخه يدويًا.', 'Copie impossible. Sélectionnez le numéro pour le copier.')); return }
-    setPaymentNumberCopied(true)
-    window.setTimeout(() => setPaymentNumberCopied(false), 1800)
   }
 
   if (authChecking || catalogLoading) {
@@ -367,7 +312,7 @@ function DigitalCheckoutPage() {
   const quoteReady = Boolean(quote && quote.checkout_enabled === true && quote.plan_id === planDatabaseId && !quoteBusy && quote.original_price === Number(selectedPlan.price))
   const freeQuote = quoteReady && isFreeCouponQuote(quote) && Boolean(appliedCoupon && appliedCoupon === quote?.coupon_code)
   const canConfirmPayment = Boolean(quoteReady && customerName.trim() && customerPhone.trim() &&
-    (freeQuote || (!paymentMethodsLoading && !paymentLoadError && !paymentChanged && selectedPayment && paymentSenderNumber.trim() && paymentProofFile)) && fieldsComplete && !isSubmitting && !uncertainSubmission)
+    (freeQuote || (!paymentMethodsLoading && !paymentLoadError && paymentContactOpened && selectedPayment && paymentSenderNumber.trim() && paymentProofFile)) && fieldsComplete && !isSubmitting && !uncertainSubmission)
 
   const handleSubmitOrder = async () => {
     if (submittingRef.current || !canConfirmPayment) return
@@ -427,16 +372,12 @@ function DigitalCheckoutPage() {
         return
       }
       if (!selectedPayment || !paymentProofFile) throw new Error('PAYMENT_PROOF_REQUIRED')
-      const { data: method, error: methodError } = await supabase.from('payment_methods')
-        .select('code,payment_number,beneficiary_name,qr_image_path,payment_network,payment_type').eq('code', selectedPayment.code).eq('is_active', true).eq('payment_currency', 'MRU').maybeSingle()
+      const { data: method, error: methodError } = await supabase.from('teo_public_payment_labels_v1')
+        .select('code').eq('code', selectedPayment.code).eq('is_active', true).eq('payment_currency', 'MRU').maybeSingle()
       if (methodError) throw methodError
       if (!method) {
         await loadPaymentMethods()
         throw new Error(t('وسيلة الدفع المختارة لم تعد متاحة. اختر وسيلة أخرى.', 'Ce moyen de paiement n’est plus disponible. Choisissez-en un autre.'))
-      }
-      if (method.payment_number !== selectedPayment.payment_number || method.beneficiary_name !== selectedPayment.beneficiary_name || method.qr_image_path !== selectedPayment.qr_image_path || method.payment_network !== selectedPayment.payment_network || method.payment_type !== selectedPayment.payment_type) {
-        await loadPaymentMethods()
-        throw new Error(t('تغير رقم المستفيد. إذا دفعت بالفعل، تواصل مع الدعم ولا تدفع مرة أخرى.', 'Le numéro bénéficiaire a changé. Si vous avez déjà payé, contactez le support sans payer à nouveau.'))
       }
       const latest = await fetchPublicServiceBySlug(service.slug)
       const latestGroup = latest?.groups.find(group => group.databaseId === groupDatabaseId)
@@ -506,16 +447,6 @@ function DigitalCheckoutPage() {
     customer_email: t('سيتم تنفيذ التفعيل باستخدام البريد الإلكتروني الذي أدخلته في هذا الطلب.', 'Votre activation sera effectuée à partir de l’adresse e-mail indiquée dans cette commande.'),
     player_id_verification: t('بعد الدفع، سيتحقق TEO STORE من Player ID قبل تنفيذ الشحن.', 'Après paiement, TEO STORE vérifiera votre Player ID avant la recharge.'),
   }
-  const paymentSteps = selectedPayment ? [
-    t(`افتح تطبيق ${selectedPayment.name} على هاتفك.`, `Ouvrez l’application ${selectedPayment.name} sur votre téléphone.`),
-    t('سجّل الدخول إلى حسابك.', 'Connectez-vous à votre compte.'),
-    t('اختر التحويل أو إرسال الأموال.', 'Choisissez le transfert ou l’envoi d’argent.'),
-    t(`أدخل بيانات المستفيد الخاصة بـ TEO STORE: ${selectedPayment.payment_number}.`, `Saisissez l’identifiant bénéficiaire TEO STORE : ${selectedPayment.payment_number}.`),
-    t(`أدخل مبلغ الطلب بالضبط: ${totalLabel}.`, `Saisissez exactement le montant : ${totalLabel}.`),
-    t('راجع رقم المستفيد والمبلغ جيدًا ثم أكد التحويل.', 'Vérifiez soigneusement le numéro et le montant puis confirmez le transfert.'),
-    t('بعد نجاح العملية، التقط صورة واضحة لإثبات الدفع.', 'Après le paiement, faites une capture d’écran claire de la transaction.'),
-    t('ارجع إلى TEO STORE، أدخل الرقم الذي دفعت منه، ارفع الصورة ثم أكد الطلب.', 'Revenez sur TEO STORE, indiquez le numéro utilisé, ajoutez la capture puis confirmez la commande.'),
-  ] : []
   const updateField = (id: string, value: string | boolean) => {
     setCustomerValues(previous => ({ ...previous, [id]: value }))
     setSubmissionError(null)
@@ -594,50 +525,15 @@ function DigitalCheckoutPage() {
   </p>
 }
 {quoteBusy && <p role="status">{t('جارٍ التحقق من السعر...', 'Vérification du prix…')}</p>}
-              {!quoteBusy && !quoteReady && <><p role="alert">{t('تعذر تأكيد السعر. لا تدفع الآن.', 'Prix non confirmé. Ne payez pas maintenant.')}</p><button type="button" className="mt-2 font-bold text-blue-600" onClick={() => void applyCoupon(null)} disabled={Boolean(selectedPaymentCode)}>{t('إعادة المحاولة', 'Réessayer')}</button></>}
-              {quoteReady && quote?.checkout_enabled && quote.discount_type !== 'flash_sale' && <><label className="font-bold">{t('رمز التخفيض', 'Code promotionnel')}</label><div className="mt-2 flex gap-2"><input className={inputClass} maxLength={40} value={couponInput} disabled={Boolean(selectedPaymentCode) || quote.discount_type === 'flash_sale'} onChange={e => setCouponInput(e.target.value)} /><button type="button" className="rounded-xl bg-blue-600 px-3 text-white disabled:opacity-50" disabled={Boolean(selectedPaymentCode) || quoteBusy || quote.discount_type === 'flash_sale'} onClick={() => void applyCoupon(couponInput.trim().toUpperCase())}>{t('تطبيق', 'Appliquer')}</button></div>{appliedCoupon && <p className="mt-2 text-sm font-semibold text-emerald-600">{t('الكوبون المطبق', 'Code appliqué')} : {appliedCoupon}</p>}{appliedCoupon && <button type="button" disabled={Boolean(selectedPaymentCode)} className="mt-2 text-blue-600" onClick={() => void applyCoupon(null)}>{t('إزالة الكوبون', 'Retirer le code')}</button>}{quote.discount_mru > 0 && <p className="mt-2 font-bold text-emerald-600">{t('التخفيض', 'Réduction')} : {quote.discount_mru} MRU</p>}</>}
+              {!quoteBusy && !quoteReady && <><p role="alert">{t('تعذر تأكيد السعر. لا تدفع الآن.', 'Prix non confirmé. Ne payez pas maintenant.')}</p><button type="button" className="mt-2 font-bold text-blue-600" onClick={() => void applyCoupon(null)} disabled={paymentContactOpened}>{t('إعادة المحاولة', 'Réessayer')}</button></>}
+              {quoteReady && quote?.checkout_enabled && quote.discount_type !== 'flash_sale' && <><label className="font-bold">{t('رمز التخفيض', 'Code promotionnel')}</label><div className="mt-2 flex gap-2"><input className={inputClass} maxLength={40} value={couponInput} disabled={paymentContactOpened || quote.discount_type === 'flash_sale'} onChange={e => setCouponInput(e.target.value)} /><button type="button" className="rounded-xl bg-blue-600 px-3 text-white disabled:opacity-50" disabled={paymentContactOpened || quoteBusy || quote.discount_type === 'flash_sale'} onClick={() => void applyCoupon(couponInput.trim().toUpperCase())}>{t('تطبيق', 'Appliquer')}</button></div>{appliedCoupon && <p className="mt-2 text-sm font-semibold text-emerald-600">{t('الكوبون المطبق', 'Code appliqué')} : {appliedCoupon}</p>}{appliedCoupon && <button type="button" disabled={paymentContactOpened} className="mt-2 text-blue-600" onClick={() => void applyCoupon(null)}>{t('إزالة الكوبون', 'Retirer le code')}</button>}{quote.discount_mru > 0 && <p className="mt-2 font-bold text-emerald-600">{t('التخفيض', 'Réduction')} : {quote.discount_mru} MRU</p>}</>}
               {quoteError && <p role="alert" className="mt-2 text-red-600">{checkoutCouponError(quoteError, t('ar','fr') === 'ar')}{isDatabaseId(planDatabaseId) && <span className="block text-xs opacity-80">{t('مرجع الباقة','Réf. offre')} : #{planDatabaseId.slice(0,8)}</span>}</p>}
             </div>
-            {freeQuote ? <div role="status" className="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm font-bold text-emerald-800">{t('خصم 100% — إجمالي الطلب 0 MRU. لا تحول أي مبلغ ولا ترفع إثبات دفع.', 'Remise de 100 % — total 0 MRU. Aucun virement ni justificatif requis.')}</div> : paymentMethodsLoading ? <div className="mt-5 rounded-2xl bg-slate-50 p-5 text-center text-xs">{t('جارٍ تحميل وسائل الدفع...', 'Chargement des moyens de paiement...')}</div>
-              : paymentLoadError ? <div role="alert" className="mt-4 rounded-xl border border-amber-500/40 p-4 text-sm"><p>{t('تعذر التحقق من وسائل الدفع. لا تحول أي مبلغ الآن.', 'Impossible de vérifier les moyens de paiement. Ne faites aucun virement pour le moment.')}</p><button type="button" className="mt-2 font-bold text-blue-500" onClick={() => void loadPaymentMethods()}>{t('إعادة المحاولة','Réessayer')}</button></div>
-              : paymentChanged ? <div role="alert" className="mt-4 space-y-3 rounded-xl border border-amber-500/40 p-4 text-sm"><p>{t('تغيرت بيانات الدفع. إذا دفعت بالفعل، تواصل مع الدعم ولا تدفع مرة أخرى.', 'Les coordonnées de paiement ont changé. Si vous avez déjà payé, contactez le support sans repayer.')}</p><Link to="/assistance" className="block font-bold text-blue-500">{t('الدعم','Assistance')}</Link><button type="button" className="rounded-lg border border-slate-500 px-3 py-2 font-bold" onClick={() => { setPaymentChanged(false); setPaymentProofFile(null); setPaymentSenderNumber('') }}>{t('لم أدفع بعد — اختيار وسيلة دفع','Je n’ai pas encore payé — choisir un moyen')}</button></div>
-              : paymentMethods.length ? <div className="mt-4 grid grid-cols-4 gap-x-1 gap-y-3 sm:grid-cols-5 sm:gap-x-2">{paymentMethods.map(method => {
-                const selected = method.code === selectedPaymentCode
-                return <button type="button" key={method.id} aria-pressed={selected}
-                  className={`group relative min-w-0 rounded-lg px-0.5 py-1.5 text-center bg-transparent transition hover:bg-blue-500/5 focus-visible:ring-2 focus-visible:ring-blue-500`}
-                  disabled={!quoteReady} onClick={() => { if (!quoteReady) return; if (method.code !== selectedPaymentCode) { setPaymentProofFile(null); setPaymentSenderNumber('') }; paymentSnapshot.current = method; setSelectedPaymentCode(method.code); setPaymentNumberCopied(false); setSubmissionError(null) }}>
-                  <span className={`relative mx-auto flex h-12 w-12 items-center justify-center rounded-full ring-2 transition ${selected ? 'ring-blue-600' : 'ring-slate-300/70'}`} style={{ backgroundColor: '#ffffff' }}><span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full" style={{ color: '#0f172a' }}><PaymentLogo method={method} /></span>{selected && <span aria-hidden="true" className="absolute -end-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-blue-600 text-[10px] font-bold text-white ring-2 ring-white">✓</span>}</span>
-                  <span className="mt-1.5 block break-words text-[10px] leading-tight font-semibold sm:text-xs">{(isArabic ? method.name_ar : method.name_fr) || method.name}</span>
-                </button>
-              })}</div> : <div className="mt-4 rounded-2xl bg-amber-50 p-4 text-center text-xs text-amber-700">{t('لا توجد وسيلة دفع متاحة حاليًا.', 'Aucun moyen de paiement n’est disponible actuellement.')}</div>}
-            {!freeQuote && quoteReady && !paymentMethodsLoading && !paymentLoadError && !paymentChanged && selectedPayment && <div className="mt-5 space-y-4">
-              <div className="overflow-hidden rounded-[22px] bg-slate-950 text-white">
-                <div className="p-4 sm:p-5"><div className="flex items-center gap-3">
-                  <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-white"><PaymentLogo method={selectedPayment} /></div>
-                  <div><p className={`${smallTitle} text-white/50`}>{t('طريقة الدفع', 'Paiement via')}</p><p className="mt-1 font-black">{selectedPayment.name}</p></div>
-                </div><p className="mt-4 text-xs leading-5 text-white/60">{(isArabic ? selectedPayment.instructions_ar : selectedPayment.instructions_fr)?.trim() ||
-                  t(`قم بتحويل مبلغ الطلب من تطبيق ${selectedPayment.name} إلى رقم TEO STORE ثم ارفع إثبات الدفع.`, `Effectuez le transfert depuis ${selectedPayment.name} vers le numéro TEO STORE puis ajoutez votre preuve de paiement.`)}</p></div>
-                {selectedPayment.beneficiary_name && <p className="px-4 pb-2 text-sm">{t('المستفيد', 'Bénéficiaire')}: {selectedPayment.beneficiary_name}</p>}{selectedPayment.payment_network && <p className="px-4 pb-2 text-sm">{t('الشبكة', 'Réseau')}: {selectedPayment.payment_network}</p>}{selectedPayment.qr_image_path && <img className="mx-auto mb-4 h-32 w-32 rounded-xl bg-white object-contain" alt="QR" src={supabase.storage.from('payment-methods').getPublicUrl(selectedPayment.qr_image_path).data.publicUrl} />}
-                <div className="grid border-t border-white/10 sm:grid-cols-2">
-                  <div className="p-4"><p className={smallTitle}>{t('المبلغ المطلوب', 'Montant à envoyer')}</p><p dir="ltr" className="mt-2 text-xl font-black">{totalLabel}</p></div>
-                  <div className="p-4"><p className={smallTitle}>{(isArabic ? selectedPayment.receiver_label_ar : selectedPayment.receiver_label_fr) || t('بيانات المستفيد', 'Identifiant bénéficiaire')}</p><p dir="ltr" className="mt-2 break-all text-xl font-black">{selectedPayment.payment_number}</p></div>
-                </div>
-                <div className="border-t border-white/10 p-3"><button type="button" onClick={() => void copyPaymentNumber()} className={`h-11 w-full rounded-xl text-xs font-black ${paymentNumberCopied ? 'bg-emerald-500 text-white' : 'bg-white text-slate-950'}`}>
-                  {paymentNumberCopied ? t('تم نسخ الرقم ✓', 'Numéro copié ✓') : t('نسخ رقم المستفيد', 'Copier le numéro')}
-                </button></div>
-              </div>
-              <details className="rounded-[20px] border border-blue-100 bg-blue-50/50 p-4">
-                <summary className="cursor-pointer text-sm font-black">{t('كيف أدفع؟', 'Comment payer ?')}</summary><p className="text-xs text-slate-400">{t(`خطوات الدفع عبر ${selectedPayment.name}`, `Étapes de paiement avec ${selectedPayment.name}`)}</p>
-                <ol className="mt-4 space-y-3">{paymentSteps.map((step, index) => <li className="flex items-start gap-3 text-xs leading-5 text-slate-600" key={index}>
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white font-black text-blue-600">{index + 1}</span>{step}
-                </li>)}</ol>
-                <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">{t('تأكد من رقم المستفيد والمبلغ قبل تأكيد التحويل. لا ترسل مبلغًا إلى رقم آخر.', 'Vérifiez le numéro du bénéficiaire et le montant avant de confirmer. N’envoyez pas le paiement vers un autre numéro.')}</p>
-              </details>
-              <label className="block rounded-[20px] border border-slate-200 bg-slate-50 p-4 text-xs font-black">
-                {(isArabic ? selectedPayment.sender_label_ar : selectedPayment.sender_label_fr) || t('رقم المرسل أو مرجع التحويل', 'Identifiant expéditeur ou référence')} <span className="text-red-500">*</span>
-                <small className="mt-1 block font-normal text-slate-400">{t(`أدخل معرف المرسل أو مرجع التحويل عبر ${selectedPayment.name}.`, `Indiquez votre identifiant ou référence de transfert ${selectedPayment.name}.`)}</small>
-                <input dir="ltr" className={inputClass} type="text" value={paymentSenderNumber} onChange={e => { setPaymentSenderNumber(e.target.value); setSubmissionError(null) }} />
-              </label>
+            {freeQuote ? <div role="status" className="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm font-bold text-emerald-800">{t('خصم 100% — إجمالي الطلب 0 MRU. لا تحول أي مبلغ ولا ترفع إثبات دفع.', 'Remise de 100 % — total 0 MRU. Aucun virement ni justificatif requis.')}</div> : <WhatsAppPayment ar={isArabic} enabled={quoteReady && fieldsComplete && !!customerName.trim() && !!customerPhone.trim() && !paymentMethodsLoading && !paymentLoadError && paymentMethods.length > 0} onOpen={() => setPaymentContactOpened(true)} message={[t('مرحبًا TEO STORE 👋','Bonjour TEO STORE 👋'), '', t('أرغب في إكمال دفع طلبي.','Je souhaite finaliser le paiement de ma commande.'), '', `📦 ${t('الخدمة','Service')} : ${serviceName}`, `📋 ${t('نوع الحساب','Type de compte')} : ${groupName}`, `⏳ ${t('الباقة','Offre')} : ${planLabel}`, `💰 ${t('المبلغ المطلوب','Montant à payer')} : ${quote?.total_mru ?? ''} MRU`, '', t('يرجى إرسال وسيلة الدفع وبيانات التحويل. شكرًا لكم.','Merci de me communiquer le moyen de paiement et les coordonnées de transfert.')].join('\n')}/>}
+            {!freeQuote && (paymentLoadError || (!paymentMethodsLoading && !paymentMethods.length)) && <div role="alert" className="mt-3 text-sm"><p>{t('تعذر تحميل بيانات تسجيل الدفع. لا تدفع الآن.','Enregistrement du paiement indisponible. Ne payez pas maintenant.')}</p><button type="button" onClick={() => void loadPaymentMethods()}>{t('إعادة المحاولة','Réessayer')}</button></div>}
+            {!freeQuote && quoteReady && paymentContactOpened && <div className="mt-5 space-y-4">
+              <label className="block text-xs font-bold">{t('بعد التحويل: الوسيلة التي دفعت بها','Après transfert : moyen utilisé')}<select className={inputClass} value={selectedPaymentCode} onChange={e => setSelectedPaymentCode(e.target.value)}><option value="">{t('اختر الوسيلة المتفق عليها','Choisir le moyen convenu')}</option>{paymentMethods.map(m => <option key={m.code} value={m.code}>{(isArabic ? m.name_ar : m.name_fr) || m.name}</option>)}</select></label>
+              <label className="block text-xs font-bold">{t('رقم المرسل أو مرجع التحويل','Numéro expéditeur ou référence')}<input dir="ltr" className={inputClass} value={paymentSenderNumber} onChange={e => setPaymentSenderNumber(e.target.value)} /></label>
               <div><p className="text-xs font-black">{t('إثبات الدفع', 'Preuve de paiement')} <span className="text-red-500">*</span></p>
                 <p className="mt-1 text-xs text-slate-400">{t('بعد نجاح الدفع، ارفع صورة واضحة تظهر عملية التحويل.', 'Après le paiement, ajoutez une capture d’écran claire de la transaction.')}</p>
                 <label className={`mt-3 flex min-h-[130px] cursor-pointer flex-col items-center justify-center rounded-[18px] border border-dashed p-4 text-center ${paymentProofFile ? 'border-emerald-300 bg-emerald-50' : 'border-slate-300 bg-slate-50'}`}>
@@ -661,8 +557,7 @@ function DigitalCheckoutPage() {
               <h2 className="mt-2 text-base font-black">{serviceName}</h2><p className="mt-1 text-xs text-slate-400">{groupName} · {planLabel}</p></div>
             <div className="space-y-3 p-5">
               {[[t('الخدمة', 'Service'), serviceName], [t('الخطة', 'Formule'), planLabel], [t('طريقة التسليم','Mode de livraison'), fulfillmentLabel]].map(([label, value]) => <div key={label} className="flex items-center justify-between gap-4 rounded-xl bg-slate-50 p-3 text-xs"><span className="text-slate-400">{label}</span><strong>{value}</strong></div>)}
-              {!freeQuote && selectedPayment && <div className="flex items-center gap-3 rounded-xl bg-emerald-50 p-3"><div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white"><PaymentLogo method={selectedPayment} /></div>
-                <div className="text-xs text-emerald-800"><p>{t('طريقة الدفع', 'Paiement')}</p><strong>{selectedPayment.name}</strong></div></div>}
+
               {quoteReady && quote && quote.discount_mru > 0 && <div className="space-y-2 text-sm"><div className="flex justify-between"><span>{t('السعر الأصلي', 'Prix initial')}</span><del>{quote.original_price} MRU</del></div><div className="flex justify-between text-emerald-600"><span>{t('التخفيض', 'Réduction')}</span><strong>−{quote.discount_mru} MRU</strong></div></div>}
               <div className="flex items-center justify-between gap-4 rounded-xl bg-slate-950 p-4 text-white"><span className={smallTitle}>{t('المبلغ المطلوب', 'Montant à payer')}</span><strong dir="ltr" className="text-lg">{totalLabel}</strong></div>
               <button type="button" disabled={!canConfirmPayment} onClick={() => void handleSubmitOrder()} className="h-12 w-full rounded-[14px] bg-blue-600 text-xs font-black text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400">
@@ -670,7 +565,7 @@ function DigitalCheckoutPage() {
               </button>
               {uncertainSubmission && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">{t('قد يكون الطلب قد سُجل. تحقق من طلباتك أو تواصل مع الدعم قبل إعادة المحاولة. لا تدفع مرة أخرى.', 'La commande a peut-être été enregistrée. Vérifiez vos commandes ou contactez le support avant de réessayer. Ne payez pas à nouveau.')}</p>}
               {submissionError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-xs text-red-600">{submissionError}</p>}
-              {!isSubmitting && !uncertainSubmission && <p className={`text-center text-xs ${canConfirmPayment ? 'font-bold text-emerald-600' : 'text-slate-400'}`}>{canConfirmPayment ? t('كل شيء جاهز لإرسال الطلب ✓', 'Tout est prêt pour envoyer la commande ✓') : freeQuote ? t('أكمل معلومات الزبون والخدمة لتأكيد الطلب المجاني.', 'Complétez les informations client et service pour confirmer la commande gratuite.') : t('أكمل المعلومات واختر طريقة الدفع وارفع الإثبات لتفعيل الزر.', 'Complétez les informations, choisissez un moyen de paiement et ajoutez la preuve.')}</p>}
+              {!isSubmitting && !uncertainSubmission && <p className={`text-center text-xs ${canConfirmPayment ? 'font-bold text-emerald-600' : 'text-slate-400'}`}>{canConfirmPayment ? t('كل شيء جاهز لإرسال الطلب ✓', 'Tout est prêt pour envoyer la commande ✓') : freeQuote ? t('أكمل معلومات الزبون والخدمة لتأكيد الطلب المجاني.', 'Complétez les informations client et service pour confirmer la commande gratuite.') : t('أكمل المعلومات وتواصل عبر واتساب وارفع الإثبات لتفعيل الزر.', 'Complétez les informations, contactez-nous sur WhatsApp et ajoutez la preuve.')}</p>}
             </div>
           </div>
           <div className="mt-4 rounded-[18px] border border-slate-200 bg-white p-4">

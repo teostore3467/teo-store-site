@@ -64,7 +64,6 @@ export default function PublicFooter() {
     return () => { live = false; clearInterval(timer); document.removeEventListener('visibilitychange', refresh) }
   }, [])
   const [settings, setSettings] = useState<Record<string, unknown>>({})
-  const [payments, setPayments] = useState<{code: string; name: string; nameAr: string; nameFr: string; logo: string}[]>([])
   const [supportOpen, setSupportOpen] = useState(false)
   useEffect(() => {
     if (!supportOpen) return
@@ -79,20 +78,17 @@ export default function PublicFooter() {
       if (!alive || busy || document.visibilityState === 'hidden') return
       busy = true
       try {
-      const [s, p] = await Promise.all([
-        supabase.from('app_settings').select('setting_key,setting_value').in('setting_key', ['store', 'support', 'footer_public']),
-        supabase.from('payment_methods').select('code,name,name_ar,name_fr,image_path').eq('is_active', true).order('sort_order', { ascending: true }),
-      ])
+      const s = await (
+        supabase.from('app_settings').select('setting_key,setting_value').in('setting_key', ['store', 'support', 'footer_public'])
+      )
       if (!alive) return
       if (!s.error) setSettings(Object.fromEntries((s.data ?? []).map(row => [row.setting_key, row.setting_value])))
-      if (!p.error) setPayments((p.data ?? []).map(row => ({code: str(row.code), name: str(row.name), nameAr: str(row.name_ar), nameFr: str(row.name_fr), logo: /^https:\/\//i.test(str(row.image_path)) ? str(row.image_path) : str(row.image_path) ? supabase.storage.from('payment-methods').getPublicUrl(str(row.image_path)).data.publicUrl : ''})).filter(row => row.name))
       } catch { /* Retain previous settings and payment methods on failure. */ }
       finally { busy = false }
     }
     void load()
     const channel = supabase.channel('public-footer-settings')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'app_settings' }, () => { void load() })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'payment_methods' }, () => { void load() }).subscribe()
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'app_settings' }, () => { void load() }).subscribe()
     const refresh = () => { void load() }
     window.addEventListener('focus', refresh)
     document.addEventListener('visibilitychange', refresh)
@@ -121,7 +117,6 @@ export default function PublicFooter() {
     {label:"Reddit", icon:({size=19}:{size?:number})=><TeoSocialGlyph size={size} kind="R"/>, href:safeUrl(obj(content.settings.socials)["reddit"]), color:"#d93900"},
     {label:"Twitch", icon:({size=19}:{size?:number})=><TeoSocialGlyph size={size} kind="T"/>, href:safeUrl(obj(content.settings.socials)["twitch"]), color:"#9146ff"},
   ].filter(item => item.href)
-  const visiblePayments = payments
   const name = str(store.storeName) || 'TEO STORE'
   const logo = safeUrl(obj(content.settings.general).logoUrl)||safeUrl(store.logoFooterUrl) || safeUrl(store.logoDarkUrl)
   useEffect(() => { setLogoFailed(false) }, [logo])
@@ -185,7 +180,6 @@ export default function PublicFooter() {
         </section>)}
         {enabled && hideFloating && <Link to="/assistance" className="flex items-center gap-2 text-sm font-bold"><Headphones size={18}/>{t('مركز المساعدة','Centre d’aide')}</Link>}
       </div>
-      {visiblePayments.length>0 && <section className="border-t py-5" style={{borderColor:'#263349'}}><h2 className="mb-4 text-center text-xs font-semibold" style={{color:'#aabbd2'}}>{t('طرق الدفع المتاحة','Moyens de paiement')}</h2><div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-3">{visiblePayments.map(payment=><PaymentLogo key={`${payment.code}:${payment.logo}`} name={(ar ? payment.nameAr : payment.nameFr) || payment.name} url={safeUrl(payment.logo)}/>)}</div></section>}
       <div className="flex flex-wrap items-center justify-center gap-3 border-t py-4 text-xs md:justify-between" style={{borderColor:'#263349',color:'#aabbd2'}}><span>©️ {new Date().getFullYear()} {name} — {t('جميع الحقوق محفوظة','Tous droits réservés')}</span>{general.showLanguage!==false&&<button onClick={toggleLanguage}>{ar?"Français":"العربية"}</button>}<span className="flex items-center gap-1"><Globe size={14}/>{t('موريتانيا · أوقية جديدة','Mauritanie · MRU')}</span></div>
     </Container>
     <div className={`fixed z-40 flex flex-col items-end gap-2 ${hideFloating ? 'hidden' : ''}`} style={{insetInlineEnd:12,bottom:'calc(16px + env(safe-area-inset-bottom, 0px))'}}>
@@ -204,14 +198,4 @@ export default function PublicFooter() {
       {enabled && <button type="button" aria-expanded={supportOpen} aria-controls={supportOpen?'teo-support-menu':undefined} aria-label={t('خدمة الزبناء','Service client')} onClick={()=>setSupportOpen(v=>!v)} className="relative flex h-11 w-11 items-center justify-center rounded-full shadow-xl sm:h-12 sm:w-12" style={{background:'#2563eb',color:'#fff'}}>{supportOpen?<X size={23}/>:<Headphones size={24}/>} {unread>0&&<span className="absolute -top-2 -end-2 rounded-full bg-red-600 px-2 text-xs">{unread>99?'99+':unread}</span>}</button>}
     </div>
   </footer>
-}
-
-function PaymentLogo({name,url}:{name:string;url:string}) {
-  const [failed,setFailed]=useState(false)
-  return <div className="flex w-[56px] flex-col items-center gap-1" title={name}>
-    <span className="flex h-[48px] w-[48px] items-center justify-center overflow-hidden rounded-full" style={{background:'#fff',borderRadius:'50%',flexShrink:0}}>
-      {url && !failed ? <img src={url} alt="" loading="lazy" onError={()=>setFailed(true)} style={{display:'block',width:'100%',height:'100%',objectFit:'cover',padding:0,margin:0,background:'#fff',border:0,boxShadow:'none'}}/> : <span className="px-1 text-center text-[10px] font-bold leading-tight" style={{color:'#334155'}}>{name}</span>}
-    </span>
-    <span className="w-full break-words text-center text-[10px] font-semibold leading-tight" style={{color:'#e2e8f0'}}>{name}</span>
-  </div>
 }

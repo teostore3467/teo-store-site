@@ -1,6 +1,6 @@
 import EsimFlag from '../components/EsimFlag'
 import { useEsimPublicSettings } from '../components/EsimGuide'
-import { copyText as copyToClipboard } from '../../../lib/copyText'
+import WhatsAppPayment from '../components/WhatsAppPayment'
 import {
   useCallback,
   useEffect,
@@ -65,51 +65,8 @@ type PlanSettingRow = {
   updated_at: string
 }
 
-type PaymentMethodRow = {
-  id: string
-  code: string
-  name: string
-  payment_number: string
-  image_path: string | null
-  instructions_fr: string | null
-  instructions_ar: string | null
-  is_active: boolean
-  sort_order: number
-  name_ar: string | null
-  name_fr: string | null
-  payment_type: string | null
-  beneficiary_name: string | null
-  payment_network: string | null
-  payment_currency: string | null
-  receiver_label_ar: string | null
-  receiver_label_fr: string | null
-  sender_label_ar: string | null
-  sender_label_fr: string | null
-  qr_image_path: string | null
-}
-
-type PaymentMethod = {
-  id: string
-  code: string
-  name: string
-  paymentNumber: string
-  imagePath: string | null
-  instructionsFr: string
-  instructionsAr: string
-  active: boolean
-  sortOrder: number
-  name_ar: string | null
-  name_fr: string | null
-  payment_type: string | null
-  beneficiary_name: string | null
-  payment_network: string | null
-  payment_currency: string | null
-  receiver_label_ar: string | null
-  receiver_label_fr: string | null
-  sender_label_ar: string | null
-  sender_label_fr: string | null
-  qr_image_path: string | null
-}
+type PaymentMethodRow = { id: string; code: string; name: string; name_ar: string | null; name_fr: string | null; is_active: boolean }
+type PaymentMethod = { id: string; code: string; name: string; name_ar: string | null; name_fr: string | null; active: boolean }
 
 type ToastState = {
   type: 'success' | 'error' | 'info'
@@ -119,9 +76,6 @@ type ToastState = {
 
 const PAYMENT_PROOFS_BUCKET =
   'payment-proofs'
-
-const PAYMENT_METHODS_BUCKET =
-  'payment-methods'
 
 const MAX_PROOF_SIZE =
   5 * 1024 * 1024
@@ -316,19 +270,9 @@ function EsimCheckoutPage() {
       File | null
     >(null)
 
-  const [
-    copiedNumber,
-    setCopiedNumber,
-  ] =
-    useState(false)
+  const [paymentContactOpened, setPaymentContactOpened] = useState(false)
 
-  const [
-    copiedAmount,
-    setCopiedAmount,
-  ] =
-    useState(false)
-
-  const [
+const [
     isSubmitting,
     setIsSubmitting,
   ] =
@@ -373,32 +317,9 @@ function EsimCheckoutPage() {
         } =
           await supabase
             .from(
-              'payment_methods',
+              'teo_public_payment_labels_v1',
             )
-            .select(
-              `
-                id,
-                code,
-                name,
-                payment_number,
-                image_path,
-                instructions_fr,
-                instructions_ar,
-                is_active,
-                sort_order,
-                name_ar,
-                name_fr,
-                payment_type,
-                beneficiary_name,
-                payment_network,
-                payment_currency,
-                receiver_label_ar,
-                receiver_label_fr,
-                sender_label_ar,
-                sender_label_fr,
-                qr_image_path
-              `,
-            )
+            .select('id,code,name,name_ar,name_fr,is_active')
             .eq(
               'is_active',
               true,
@@ -453,37 +374,9 @@ function EsimCheckoutPage() {
               name:
                 row.name,
 
-              paymentNumber:
-                row.payment_number,
-
-              imagePath:
-                row.image_path,
-
-              instructionsFr:
-                row.instructions_fr ??
-                '',
-
-              instructionsAr:
-                row.instructions_ar ??
-                '',
-
-              active:
-                row.is_active,
-
-              sortOrder:
-                row.sort_order,
+              active: row.is_active,
               name_ar: row.name_ar,
               name_fr: row.name_fr,
-              payment_type: row.payment_type,
-              beneficiary_name: row.beneficiary_name,
-              payment_network: row.payment_network,
-              payment_currency: row.payment_currency,
-              receiver_label_ar: row.receiver_label_ar,
-              receiver_label_fr: row.receiver_label_fr,
-              sender_label_ar: row.sender_label_ar,
-              sender_label_fr: row.sender_label_fr,
-              qr_image_path: row.qr_image_path,
-
             }),
           )
 
@@ -522,6 +415,7 @@ function EsimCheckoutPage() {
 
   const verifiedCountrySlug = country?.slug
   const verifiedPlanId = requestedPlan?.id
+  useEffect(() => { setPaymentContactOpened(false); setSelectedPaymentCode(''); setProofFile(null); setSenderNumber('') }, [verifiedCountrySlug, verifiedPlanId])
 
   const loadVerifiedPlan =
     useCallback(
@@ -647,42 +541,7 @@ function EsimCheckoutPage() {
     ],
   )
 
-  useEffect(
-    () => {
-      const channel =
-        supabase
-          .channel(
-            `esim-payment-methods-${Date.now()}`,
-          )
-          .on(
-            'postgres_changes',
-            {
-              event:
-                '*',
-
-              schema:
-                'public',
-
-              table:
-                'payment_methods',
-            },
-            () => {
-              void loadPaymentMethods()
-            },
-          )
-          .subscribe()
-
-      return () => {
-        void supabase
-          .removeChannel(
-            channel,
-          )
-      }
-    },
-    [
-      loadPaymentMethods,
-    ],
-  )
+  useEffect(() => { const refresh = () => { void loadPaymentMethods() }; window.addEventListener('focus', refresh); return () => window.removeEventListener('focus', refresh) }, [loadPaymentMethods])
 
   useEffect(
     () => {
@@ -851,38 +710,6 @@ function EsimCheckoutPage() {
       ],
     )
 
-  const getPaymentImageUrl =
-    useCallback(
-      (
-        imagePath:
-          | string
-          | null,
-      ) => {
-        if (
-          !imagePath
-        ) {
-          return null
-        }
-
-        const {
-          data,
-        } =
-          supabase.storage
-            .from(
-              PAYMENT_METHODS_BUCKET,
-            )
-            .getPublicUrl(
-              imagePath,
-            )
-
-        return (
-          data.publicUrl ||
-          null
-        )
-      },
-      [],
-    )
-
   const formatAmount =
     useCallback(
       (
@@ -936,7 +763,7 @@ function EsimCheckoutPage() {
           .trim()
           .length >
           0 &&
-        selectedMethod &&
+        paymentContactOpened && selectedMethod &&
         senderNumber
           .trim()
           .length >
@@ -1036,58 +863,6 @@ function EsimCheckoutPage() {
       )
     }
 
-  const copyText =
-    async (
-      value:
-        string,
-
-      type:
-        'number'
-        | 'amount',
-    ) => {
-      try {
-        await copyToClipboard(value)
-        if (
-          type ===
-          'number'
-        ) {
-          setCopiedNumber(
-            true,
-          )
-
-          window.setTimeout(
-            () =>
-              setCopiedNumber(
-                false,
-              ),
-            1800,
-          )
-        } else {
-          setCopiedAmount(
-            true,
-          )
-
-          window.setTimeout(
-            () =>
-              setCopiedAmount(
-                false,
-              ),
-            1800,
-          )
-        }
-      } catch {
-        showToast({
-          type:
-            'error',
-
-          title:
-            isArabic
-              ? 'تعذر النسخ'
-              : 'Copie impossible',
-        })
-      }
-    }
-
   const submissionLock = useRef(false)
   const uncertainOrder = useRef(false)
 
@@ -1171,32 +946,9 @@ function EsimCheckoutPage() {
 
             supabase
               .from(
-                'payment_methods',
+                'teo_public_payment_labels_v1',
               )
-              .select(
-                `
-                  id,
-                  code,
-                  name,
-                  payment_number,
-                  image_path,
-                  instructions_fr,
-                  instructions_ar,
-                  is_active,
-                  sort_order,
-                name_ar,
-                name_fr,
-                payment_type,
-                beneficiary_name,
-                payment_network,
-                payment_currency,
-                receiver_label_ar,
-                receiver_label_fr,
-                sender_label_ar,
-                sender_label_fr,
-                qr_image_path
-                `,
-              )
+              .select('id,code,name,name_ar,name_fr,is_active')
               .eq(
                 'code',
                 selectedMethod.code,
@@ -1702,31 +1454,6 @@ function EsimCheckoutPage() {
       verifiedPrice,
     )
 
-  const paymentSteps =
-    selectedMethod
-      ? isArabic
-        ? [
-            `افتح تطبيق ${selectedMethod.name}.`,
-            'اختر التحويل أو إرسال الأموال.',
-            `أدخل رقم TEO STORE: ${selectedMethod.paymentNumber}.`,
-            `أدخل المبلغ بالضبط: ${amountLabel}.`,
-            'راجع المعلومات ثم أكد عملية الدفع.',
-            'التقط Screenshot واضحة بعد نجاح التحويل.',
-            'ارجع إلى TEO STORE وأدخل رقم المرسل.',
-            'ارفع Screenshot ثم أكد الطلب.',
-          ]
-        : [
-            `Ouvrez l’application ${selectedMethod.name}.`,
-            'Choisissez le transfert ou l’envoi d’argent.',
-            `Saisissez le numéro TEO STORE : ${selectedMethod.paymentNumber}.`,
-            `Saisissez exactement : ${amountLabel}.`,
-            'Vérifiez les informations puis confirmez le paiement.',
-            'Faites une capture d’écran claire après le transfert.',
-            'Revenez sur TEO STORE et indiquez votre numéro expéditeur.',
-            'Ajoutez la capture puis confirmez la commande.',
-          ]
-      : []
-
   return (
     <main
       dir={
@@ -1906,281 +1633,19 @@ function EsimCheckoutPage() {
 
                       <h2 className="mt-2 text-base font-black text-slate-950">
                         {isArabic
-                          ? 'اختر وسيلة الدفع'
-                          : 'Choisissez votre moyen de paiement'}
+                          ? 'إكمال الدفع عبر واتساب'
+                          : 'Paiement via WhatsApp'}
                       </h2>
                     </div>
 
-                    {paymentMethods.length >
-                    0 ? (
-                      <div className="mt-4 grid grid-cols-4 gap-x-1 gap-y-3 sm:grid-cols-5 sm:gap-x-2">
-                        {paymentMethods.map(
-                          (
-                            method,
-                          ) => {
-                            const selected =
-                              selectedPaymentCode ===
-                              method.code
-
-                            const imageUrl =
-                              getPaymentImageUrl(
-                                method.imagePath,
-                              )
-
-                            return (
-                              <button
-                                key={
-                                  method.id
-                                }
-                                type="button"
-                                aria-pressed={selected}
-                                onClick={() => {
-                                  if (!selected) { setProofFile(null); setSenderNumber('') }
-                                  setSelectedPaymentCode(
-                                    method.code,
-                                  )
-
-                                  setCopiedNumber(
-                                    false,
-                                  )
-
-                                  setCopiedAmount(
-                                    false,
-                                  )
-                                }}
-                                className={[
-                                  'relative min-w-0 rounded-lg px-0.5 py-1.5 text-center transition hover:bg-blue-500/5 focus-visible:ring-2 focus-visible:ring-blue-500',
-
-                                  selected
-                                    ? 'bg-transparent'
-                                    : 'bg-transparent',
-                                ].join(
-                                  ' ',
-                                )}
-                              >
-                                <div className={`relative mx-auto flex h-12 w-12 items-center justify-center rounded-full ring-2 transition ${selected ? 'ring-blue-600' : 'ring-slate-300/70'}`} style={{ backgroundColor: '#ffffff' }}>
-                                  <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full">
-                                    {imageUrl ? (
-                                      <img src={imageUrl} alt={method.name} className="h-full w-full rounded-full object-contain p-0.5" />
-                                    ) : (
-                                      <span className="text-xs font-bold" style={{ color: '#0f172a' }}>{method.name.slice(0, 2).toUpperCase()}</span>
-                                    )}
-                                  </span>
-                                  {selected && <span aria-hidden="true" className="absolute -end-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-blue-600 text-[10px] font-bold text-white ring-2 ring-white">✓</span>}
-                                </div>
-
-                                <p
-                                  className={[
-                                    'mt-1.5 break-words text-[10px] leading-tight font-semibold sm:text-xs',
-
-                                    selected
-                                      ? 'text-blue-700'
-                                      : 'text-slate-700',
-                                  ].join(
-                                    ' ',
-                                  )}
-                                >
-                                  {
-                                    (isArabic ? method.name_ar : method.name_fr) || method.name
-                                  }
-                                </p>
-                              </button>
-                            )
-                          },
-                        )}
-                      </div>
-                    ) : (
-                      <div className="mt-4 rounded-[16px] border border-amber-200 bg-amber-50 p-4">
-                        <p className="text-sm font-black text-amber-700">
-                          {isArabic
-                            ? 'لا توجد وسيلة دفع متاحة حاليًا.'
-                            : 'Aucun moyen de paiement disponible actuellement.'}
-                        </p>
-                      </div>
-                    )}
+                    <WhatsAppPayment ar={isArabic} enabled={checkoutEnabled && countryActive && planActive && verifiedPrice > 0 && paymentMethods.length > 0 && !!fullName.trim() && !!phone.trim() && !!email.trim()} onOpen={() => setPaymentContactOpened(true)} message={[isArabic ? 'مرحبًا TEO STORE 👋' : 'Bonjour TEO STORE 👋', '', isArabic ? 'أرغب في إكمال دفع طلبي.' : 'Je souhaite finaliser le paiement de ma commande.', '', '📦 ' + (isArabic ? 'الخدمة' : 'Service') + ' : eSIM', `🌍 ${isArabic ? 'الوجهة' : 'Destination'} : ${country.name[isArabic ? 'ar' : 'fr']}`, `📋 ${isArabic ? 'الباقة' : 'Offre'} : ${requestedPlan.data[isArabic ? 'ar' : 'fr']}`, `⏳ ${isArabic ? 'المدة' : 'Durée'} : ${requestedPlan.duration[isArabic ? 'ar' : 'fr']}`, `💰 ${isArabic ? 'المبلغ المطلوب' : 'Montant à payer'} : ${verifiedPrice} MRU`, '', isArabic ? 'يرجى إرسال وسيلة الدفع وبيانات التحويل. شكرًا لكم.' : 'Merci de me communiquer le moyen de paiement et les coordonnées de transfert.'].join('\n')}/>
+                    {paymentContactOpened && <label className="mt-4 block text-sm font-bold">{isArabic ? 'بعد التحويل: الوسيلة التي دفعت بها' : 'Après transfert : moyen utilisé'}<select className="mt-2 w-full rounded-xl border border-slate-200 p-3" value={selectedPaymentCode} onChange={e => setSelectedPaymentCode(e.target.value)}><option value="">{isArabic ? 'اختر الوسيلة المتفق عليها' : 'Choisir le moyen convenu'}</option>{paymentMethods.map(m => <option key={m.code} value={m.code}>{(isArabic ? m.name_ar : m.name_fr) || m.name}</option>)}</select></label>}
                   </section>
 
-                  {selectedMethod && (
-                    <>
-                      <section className="overflow-hidden rounded-[22px] bg-slate-950 text-white">
-                        <div className="p-4 sm:p-5">
-                          <div className="flex items-center gap-3">
-                            <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[16px] bg-white">
-                              {getPaymentImageUrl(
-                                selectedMethod.imagePath,
-                              ) ? (
-                                <img
-                                  src={
-                                    getPaymentImageUrl(
-                                      selectedMethod.imagePath,
-                                    ) ??
-                                    ''
-                                  }
-                                  alt={
-                                    selectedMethod.name
-                                  }
-                                  className="h-full w-full rounded-full object-contain p-2 bg-white"
-                                />
-                              ) : (
-                                <span className="text-sm font-black text-slate-900">
-                                  {selectedMethod.name
-                                    .slice(
-                                      0,
-                                      2,
-                                    )
-                                    .toUpperCase()}
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="min-w-0">
-                              <p className="text-xs font-black uppercase tracking-wide text-white/40">
-                                {isArabic
-                                  ? 'الدفع عبر'
-                                  : 'Paiement via'}
-                              </p>
-
-                              <p className="mt-1 truncate text-lg font-black">
-                                {
-                                  selectedMethod.name
-                                }
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="grid border-t border-white/10 sm:grid-cols-2">
-                          <div className="border-b border-white/10 p-4 sm:border-b-0 sm:border-e">
-                            <p className="text-xs font-black uppercase text-white/40">
-                              {(isArabic ? selectedMethod.receiver_label_ar : selectedMethod.receiver_label_fr) || (isArabic ? 'بيانات المستفيد' : 'Identifiant bénéficiaire')}
-                            </p>
-
-                            <p
-                              dir="ltr"
-                              className="mt-2 break-all text-left text-xl font-black"
-                            >
-                              {
-                                selectedMethod.paymentNumber
-                              }
-                            </p>
-
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void copyText(
-                                  selectedMethod.paymentNumber,
-                                  'number',
-                                )
-                              }
-                              className="mt-3 rounded-[10px] bg-white px-3 py-2 text-xs font-black text-slate-900"
-                            >
-                              {copiedNumber
-                                ? isArabic
-                                  ? 'تم النسخ ✓'
-                                  : 'Copié ✓'
-                                : isArabic
-                                  ? 'نسخ الرقم'
-                                  : 'Copier'}
-                            </button>
-                          </div>
-
-                          <div className="p-4">
-                            <p className="text-xs font-black uppercase text-white/40">
-                              {isArabic
-                                ? 'المبلغ'
-                                : 'Montant'}
-                            </p>
-
-                            <p
-                              dir="ltr"
-                              className="mt-2 text-left text-xl font-black text-blue-300"
-                            >
-                              {
-                                amountLabel
-                              }
-                            </p>
-
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void copyText(
-                                  String(
-                                    verifiedPrice,
-                                  ),
-                                  'amount',
-                                )
-                              }
-                              className="mt-3 rounded-[10px] bg-white px-3 py-2 text-xs font-black text-slate-900"
-                            >
-                              {copiedAmount
-                                ? isArabic
-                                  ? 'تم النسخ ✓'
-                                  : 'Copié ✓'
-                                : isArabic
-                                  ? 'نسخ المبلغ'
-                                  : 'Copier le montant'}
-                            </button>
-                          </div>
-                        </div>
-                      </section>
-
-                      {(selectedMethod.beneficiary_name || selectedMethod.payment_network || selectedMethod.qr_image_path) && <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2">{selectedMethod.beneficiary_name && <p>{isArabic ? 'المستفيد' : 'Bénéficiaire'}: {selectedMethod.beneficiary_name}</p>}{selectedMethod.payment_network && <p>{isArabic ? 'الشبكة' : 'Réseau'}: {selectedMethod.payment_network}</p>}{selectedMethod.qr_image_path && <img className="mx-auto h-32 w-32 rounded-xl bg-white object-contain" alt="QR" src={supabase.storage.from('payment-methods').getPublicUrl(selectedMethod.qr_image_path).data.publicUrl} />}</section>}
-                      <section className="rounded-[20px] border border-blue-100 bg-blue-50/60 p-4 sm:p-5">
-                        <h3 className="text-sm font-black text-slate-950">
-                          {isArabic
-                            ? 'طريقة الدفع'
-                            : 'Comment payer ?'}
-                        </h3>
-
-                        {(isArabic
-                          ? selectedMethod.instructionsAr
-                          : selectedMethod.instructionsFr
-                        ) && (
-                          <p className="mt-2 text-xs font-semibold leading-6 text-blue-700">
-                            {isArabic
-                              ? selectedMethod.instructionsAr
-                              : selectedMethod.instructionsFr}
-                          </p>
-                        )}
-
-                        <div className="mt-4 space-y-3">
-                          {paymentSteps.map(
-                            (
-                              step,
-                              index,
-                            ) => (
-                              <div
-                                key={
-                                  `${selectedMethod.code}-${index}`
-                                }
-                                className="flex items-start gap-3"
-                              >
-                                <span
-                                  dir="ltr"
-                                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-[10px] font-black text-blue-600 shadow-sm"
-                                >
-                                  {
-                                    index +
-                                    1
-                                  }
-                                </span>
-
-                                <p className="pt-1 text-xs font-semibold leading-5 text-slate-600">
-                                  {
-                                    step
-                                  }
-                                </p>
-                              </div>
-                            ),
-                          )}
-                        </div>
-                      </section>
-                    </>
-                  )}
-
+                  {paymentContactOpened && <>
                   <label className="block">
                     <span className="text-sm font-black text-slate-700">
-                      {(isArabic ? selectedMethod?.sender_label_ar : selectedMethod?.sender_label_fr) || (isArabic ? 'رقم المرسل أو مرجع التحويل' : 'Identifiant expéditeur ou référence')}
+                      {isArabic ? 'رقم المرسل أو مرجع التحويل' : 'Identifiant expéditeur ou référence'}
                     </span>
 
                     <p className="mt-1 text-xs text-slate-400">
@@ -2252,6 +1717,7 @@ function EsimCheckoutPage() {
                       </p>
                     </div>
                   </label>
+                  </>}
 
                   <button
                     type="submit"
@@ -2376,52 +1842,6 @@ function EsimCheckoutPage() {
                       </span>
                     </div>
                   </div>
-
-                  {selectedMethod && (
-                    <div className="mt-3 flex items-center gap-3 rounded-[16px] border border-white/10 bg-white/[0.05] p-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[12px] bg-white">
-                        {getPaymentImageUrl(
-                          selectedMethod.imagePath,
-                        ) ? (
-                          <img
-                            src={
-                              getPaymentImageUrl(
-                                selectedMethod.imagePath,
-                              ) ??
-                              ''
-                            }
-                            alt={
-                              selectedMethod.name
-                            }
-                            className="h-full w-full rounded-full object-contain p-2 bg-white"
-                          />
-                        ) : (
-                          <span className="text-[10px] font-black text-slate-900">
-                            {selectedMethod.name
-                              .slice(
-                                0,
-                                2,
-                              )
-                              .toUpperCase()}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="min-w-0">
-                        <p className="text-xs font-black uppercase text-white/40">
-                          {isArabic
-                            ? 'الدفع'
-                            : 'Paiement'}
-                        </p>
-
-                        <p className="mt-1 truncate text-sm font-black">
-                          {
-                            selectedMethod.name
-                          }
-                        </p>
-                      </div>
-                    </div>
-                  )}
 
                   <div className="mt-5 space-y-2 text-xs font-semibold leading-5 text-white/45">
                     <p>
