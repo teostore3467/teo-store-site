@@ -22,7 +22,7 @@ export async function onRequest({request, env}) {
   if (!provided || provided.length > 256 || !(await equal(provided, secret))) return json(401, {error:'UNAUTHORIZED'});
   // No client-controlled URL, headers or payload forwarded.
   try {
-    const upstream = await fetch(UPSTREAM, { method:'POST', redirect:'error',
+    const upstream = await fetch(UPSTREAM, { method:'POST', redirect:'manual',
       headers:{'Content-Type':'application/json','x-teo-visitor-secret':secret},
       body:JSON.stringify({action:'health'}), signal:AbortSignal.timeout(8000) });
     if (!upstream.ok) return json(502, {error:'UPSTREAM_NOT_READY', upstream_status:upstream.status});
