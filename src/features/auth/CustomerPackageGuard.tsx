@@ -41,6 +41,16 @@ export default function CustomerPackageGuard({ children }: { children: ReactNode
     let timer: number | undefined
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'INITIAL_SESSION') return
+
+      // Preserve the current page for an already verified customer.
+      if (
+        (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') &&
+        session &&
+        session.user.is_anonymous !== true &&
+        session.user.id === verifiedUser.current
+      ) {
+        return
+      }
       if (!session || session.user.id !== verifiedUser.current) {
         ++generation.current
         verifiedUser.current = null

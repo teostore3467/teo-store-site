@@ -4,7 +4,10 @@ import { BrowserRouter } from 'react-router-dom'
 
 import './index.css'
 import App from './App'
+import { installDiagnostics } from './lib/teoDiagnostics'
 import { LanguageProvider } from './i18n/LanguageContext'
+
+installDiagnostics()
 
 document.documentElement.dataset.teoTheme = 'dark'
 

@@ -28,6 +28,7 @@ import {
 } from '../../lib/supabase'
 
 import Container from './Container'
+import { recordDiagnostic } from '../../lib/teoDiagnostics'
 
 type CustomerUser = {
   id: string
@@ -223,14 +224,27 @@ const toastTimerRef = useRef<number | null>(null)
     if (notificationOwner.current !== userId) return
     const version = ++requestVersion.current
     if (showLoading) setNotificationsLoading(true)
-    const {data,error} = await supabase.from('customer_notifications')
-      .select('id,order_number,type,title,message,action_url,is_read,created_at')
-      .eq('user_id',userId).order('created_at',{ascending:false}).limit(60)
-    if (notificationOwner.current !== userId || version !== requestVersion.current) return
-    setNotificationsLoading(false)
-    setNotificationError(Boolean(error))
-    if (error) return
-    const rows = (data ?? []) as OrderNotification[]
+    const controller = new AbortController()
+    const timeout = window.setTimeout(() => controller.abort(), 12000)
+    let rows: OrderNotification[]
+    try {
+      const {data,error} = await supabase.from('customer_notifications')
+        .select('id,order_number,type,title,message,action_url,is_read,created_at')
+        .eq('user_id',userId).order('created_at',{ascending:false}).limit(60).abortSignal(controller.signal)
+      if (notificationOwner.current !== userId || version !== requestVersion.current) return
+      if (error) throw error
+      rows = (data ?? []) as OrderNotification[]
+      setNotificationError(false)
+    } catch {
+      if (notificationOwner.current === userId && version === requestVersion.current) {
+        setNotificationError(true)
+        recordDiagnostic('notifications')
+      }
+      return
+    } finally {
+      window.clearTimeout(timeout)
+      if (notificationOwner.current === userId && version === requestVersion.current) setNotificationsLoading(false)
+    }
     const fresh = detectUpdates && knownIds.current ? rows.find(n => !n.is_read && !knownIds.current?.has(n.id)) : undefined
     knownIds.current = new Set(rows.map(n => n.id))
     setNotifications(rows)
@@ -353,16 +367,34 @@ const toastTimerRef = useRef<number | null>(null)
     setNotificationsLoading(false)
     if (!userId) return
     void loadNotifications(userId,true)
-    const refresh = () => { void loadNotifications(userId,false,true) }
+    let pending = false
+    let queued = false
+    let stopped = false
+    const refresh = async () => {
+      if (stopped || !navigator.onLine || document.visibilityState !== 'visible') return
+      if (pending) { queued = true; return }
+      pending = true
+      try { await loadNotifications(userId,false,true) }
+      finally {
+        pending = false
+        if (queued && !stopped) { queued = false; void refresh() }
+      }
+    }
+    const onRefresh = () => { void refresh() }
     const channel = supabase.channel(`header-notifications-${userId}-${Date.now()}`)
-      .on('postgres_changes',{event:'*',schema:'public',table:'customer_notifications',filter:`user_id=eq.${userId}`},refresh).subscribe()
-    const timer = window.setInterval(() => { if(document.visibilityState === 'visible') refresh() },6000)
-    window.addEventListener('focus',refresh)
+      .on('postgres_changes',{event:'*',schema:'public',table:'customer_notifications',filter:`user_id=eq.${userId}`},onRefresh).subscribe()
+    const timer = window.setInterval(onRefresh,30000)
+    window.addEventListener('focus',onRefresh)
+    window.addEventListener('online',onRefresh)
+    document.addEventListener('visibilitychange',onRefresh)
     return () => {
+      stopped = true
       notificationOwner.current = null
       ++requestVersion.current
       window.clearInterval(timer)
-      window.removeEventListener('focus',refresh)
+      window.removeEventListener('focus',onRefresh)
+      window.removeEventListener('online',onRefresh)
+      document.removeEventListener('visibilitychange',onRefresh)
       void supabase.removeChannel(channel)
     }
   },[userId,loadNotifications])
@@ -785,7 +817,7 @@ const toastTimerRef = useRef<number | null>(null)
       </button>
       {isNotificationOpen && <div className="teo-notification-panel fixed inset-x-3 top-[68px] z-[150] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl xl:absolute xl:inset-x-auto xl:end-0 xl:top-full xl:w-[350px]">
         <div className="flex items-center justify-between border-b border-slate-200 p-3"><strong>{isArabic ? 'الإشعارات' : 'Notifications'} ({unreadCount})</strong>{unreadCount > 0 && <button type="button" onClick={() => void markRead()} className="text-xs font-bold text-blue-600">{isArabic ? 'قراءة الكل' : 'Tout lire'}</button>}</div>
-        {notificationError && <p className="p-3 text-xs text-rose-600">{isArabic ? 'تعذر تحديث الإشعارات' : 'Impossible de synchroniser les notifications'}</p>}
+        {notificationError && <div role="status" className="p-3 text-xs text-rose-600">{isArabic ? 'تعذر تحديث الإشعارات' : 'Impossible de synchroniser les notifications'} <button type="button" disabled={notificationsLoading} onClick={()=>{if(userId) void loadNotifications(userId,true,true)}} className="ms-2 font-bold underline disabled:opacity-50">{isArabic ? 'إعادة المحاولة' : 'Réessayer'}</button></div>}
         <div className="max-h-[50dvh] overflow-y-auto p-2">
           {notificationsLoading ? <p className="p-4 text-sm">{isArabic ? 'جار التحميل...' : 'Chargement...'}</p> : notifications.length ? notifications.map(n => <button key={n.id} type="button" onClick={() => handleNotificationSelect(n)} className={`block w-full rounded-xl p-3 text-start hover:bg-slate-50 ${!n.is_read ? 'bg-blue-50' : ''}`}><div className="flex items-center gap-2"><strong className="flex-1 text-sm">{getStatusLabel(n)}</strong>{!n.is_read && <span className="h-2 w-2 rounded-full bg-blue-600"/>}</div><p className="mt-1 text-xs text-slate-500">{getMessage(n)}</p><p className="mt-1 text-[10px] text-slate-500" dir="ltr">{n.order_number} · {formatNotificationDate(n.created_at)}</p></button>) : <p className="p-5 text-center text-sm">{isArabic ? 'لا توجد إشعارات' : 'Aucune notification'}</p>}
         </div>
@@ -1144,7 +1176,7 @@ const toastTimerRef = useRef<number | null>(null)
           <div className="border-t border-slate-100 bg-white xl:hidden">
             <Container className="py-3">
               <nav className="grid gap-2">
-                <Link to="/#teo-future" onClick={() => setIsMenuOpen(false)} className="rounded-[14px] border border-slate-200 px-4 py-3 text-sm font-black text-slate-800">{isArabic ? 'قريبًا — TEO MARKET و TEO BUSINESS' : 'Bientôt — TEO MARKET & TEO BUSINESS'}</Link>
+                <Link to="/#teo-future" onClick={() => setIsMenuOpen(false)} className="rounded-[14px] border border-slate-200 px-4 py-3 text-sm font-black text-slate-800">{isArabic ? 'قريبًا — TEO MARKET' : 'Bientôt — TEO MARKET'}</Link>
                 <Link
                   to="/"
                   onClick={() =>

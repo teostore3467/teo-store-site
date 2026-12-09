@@ -1,5 +1,5 @@
 import { lazy } from 'react'
-import VisitorConsent from './features/visitors/VisitorConsent'
+
 import PageLoadBoundary from './components/layout/PageLoadBoundary'
 import ReferralCapture from './features/auth/ReferralCapture'
 import CustomerPackageGuard from './features/auth/CustomerPackageGuard'
@@ -135,7 +135,7 @@ function App() {
             <>
               <div className="flex min-h-screen flex-col">
               <PublicHeader />
-              <VisitorConsent />
+              
 
               <div className="flex-1 min-w-0">
               <PageLoadBoundary>

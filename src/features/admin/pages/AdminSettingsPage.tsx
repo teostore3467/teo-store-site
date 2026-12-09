@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { supabase } from '../../../lib/supabase'
+import { Link } from 'react-router-dom'
+import { useLanguage } from '../../../i18n/LanguageContext'
 
 type SettingsTab = 'store' | 'preorders' | 'payments' | 'orders' | 'reviews' | 'maintenance'
 type StoreSettings = { storeName: string; sloganFr: string; sloganAr: string; currency: string; country: string; logoUrl: string; logoDarkUrl: string; logoFooterUrl: string }
@@ -33,17 +35,14 @@ const parsePreorderSettings = (value: unknown): PreorderSettings => {
   }
 }
 type SupportSettings = { phone: string; whatsapp: string; whatsappActive: boolean; email: string; supportMessageFr: string; supportMessageAr: string }
-type PaymentId = 'bankily' | 'masrvi' | 'sedad'
-type PaymentSettings = { id: PaymentId; name: string; number: string; active: boolean; instructionsFr: string; instructionsAr: string }
 type OrderSettings = { estimatedProcessingMinutes: number; allowDisputes: boolean; disputeWindowHours: number; customerConfirmationRequired: boolean; paymentReviewMessageFr: string; paymentReviewMessageAr: string; processingMessageFr: string; processingMessageAr: string }
 type ReviewSettings = { enabled: boolean; allowComment: boolean; publicReviews: boolean; minimumPublicRating: number; showAverageRating: boolean }
 type MaintenanceSettings = { enabled: boolean; messageFr: string; messageAr: string }
-type AppSettingsRow = { setting_key: string; setting_value: Record<string, unknown> | null; updated_at: string | null }
+type AppSettingsRow = { setting_key: string; setting_value: Record<string, unknown> | null; updated_at: string | null; is_public: boolean | null }
 type ToastState = { type: 'success' | 'error' | 'info'; title: string; message?: string }
 
 const defaultStoreSettings: StoreSettings = { storeName: 'TEO STORE', sloganFr: 'Services numériques simples et rapides', sloganAr: 'خدمات رقمية بسيطة وسريعة', currency: 'MRU', country: 'Mauritanie', logoUrl: '', logoDarkUrl: '', logoFooterUrl: '' }
 const defaultSupportSettings: SupportSettings = { phone: '', whatsapp: '34342869', whatsappActive: true, email: '', supportMessageFr: 'Bonjour TEO STORE, j’ai besoin d’aide.', supportMessageAr: 'مرحبًا TEO STORE، أحتاج إلى المساعدة.' }
-const defaultPayments: PaymentSettings[] = (['bankily', 'masrvi', 'sedad'] as const).map(id => ({ id, name: id === 'bankily' ? 'Bankily' : id === 'masrvi' ? 'Masrvi' : 'Sedad', number: '37109097', active: true, instructionsFr: 'Effectuez le paiement puis envoyez la preuve.', instructionsAr: 'قم بالدفع ثم أرسل إثبات العملية.' }))
 const defaultOrderSettings: OrderSettings = { estimatedProcessingMinutes: 30, allowDisputes: true, disputeWindowHours: 72, customerConfirmationRequired: true, paymentReviewMessageFr: 'Votre paiement est en cours de vérification.', paymentReviewMessageAr: 'عملية الدفع قيد التحقق.', processingMessageFr: 'Votre commande est en cours de préparation.', processingMessageAr: 'طلبك قيد التجهيز.' }
 const defaultReviewSettings: ReviewSettings = { enabled: true, allowComment: true, publicReviews: false, minimumPublicRating: 4, showAverageRating: false }
 const defaultMaintenanceSettings: MaintenanceSettings = { enabled: false, messageFr: 'TEO STORE est temporairement en maintenance.', messageAr: 'TEO STORE قيد الصيانة مؤقتًا.' }
@@ -61,6 +60,8 @@ const mergeKnown = <T extends object>(defaults: T, value: unknown): T => {
 }
 
 function AdminSettingsPage() {
+  const { language } = useLanguage()
+  const ar = language === 'ar'
   const [activeTab, setActiveTab] = useState<SettingsTab>('store')
   const [showSaveDetails, setShowSaveDetails] = useState(false)
   const [storeSettings, setStoreSettings] = useState<StoreSettings>(defaultStoreSettings)
@@ -68,7 +69,6 @@ function AdminSettingsPage() {
   const [preorderSettings, setPreorderSettings] = useState<PreorderSettings>(defaultPreorderSettings)
   const [uploadingPreorder, setUploadingPreorder] = useState<number | null>(null)
   const [supportSettings, setSupportSettings] = useState<SupportSettings>(defaultSupportSettings)
-  const [payments, setPayments] = useState<PaymentSettings[]>(defaultPayments)
   const [orderSettings, setOrderSettings] = useState<OrderSettings>(defaultOrderSettings)
   const [reviewSettings, setReviewSettings] = useState<ReviewSettings>(defaultReviewSettings)
   const [maintenanceSettings, setMaintenanceSettings] = useState<MaintenanceSettings>(defaultMaintenanceSettings)
@@ -76,6 +76,7 @@ function AdminSettingsPage() {
   const [isSaving, setIsSaving] = useState(false)
   const [isUploadingLogo, setIsUploadingLogo] = useState(false)
   const [isDirty, setIsDirty] = useState(false)
+  const [savePhase,setSavePhase]=useState<'idle'|'saving'|'success'|'warning'>('idle')
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [toast, setToast] = useState<ToastState | null>(null)
@@ -87,7 +88,7 @@ function AdminSettingsPage() {
   const loadSequenceRef = useRef(0)
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const markDirty = (...keys: string[]) => { keys.forEach(key => dirtyKeys.current.add(key)); dirtyRef.current = true; setIsDirty(true) }
+  const markDirty = (...keys: string[]) => { setSavePhase('idle'); keys.forEach(key => dirtyKeys.current.add(key)); dirtyRef.current = true; setIsDirty(true) }
   const changeStore = (values: Partial<StoreSettings>) => { markDirty('store'); setStoreSettings(current => ({ ...current, ...values })) }
   const changePreorder = (values: Partial<PreorderSettings>) => { markDirty('preorder_featured'); setPreorderSettings(current => ({ ...current, ...values })) }
   const changePreorderItem = (index: number, values: Partial<PreorderItem>) => { markDirty('preorder_featured'); setPreorderSettings(current => ({ ...current, items: current.items.map((item, i) => i === index ? { ...item, ...values } : item) })) }
@@ -95,7 +96,6 @@ function AdminSettingsPage() {
   const changeOrder = (values: Partial<OrderSettings>) => { markDirty('orders'); setOrderSettings(current => ({ ...current, ...values })) }
   const changeReview = (values: Partial<ReviewSettings>) => { markDirty('reviews'); setReviewSettings(current => ({ ...current, ...values })) }
   const changeMaintenance = (values: Partial<MaintenanceSettings>) => { markDirty('maintenance'); setMaintenanceSettings(current => ({ ...current, ...values })) }
-  const updatePayment = (id: PaymentId, values: Partial<PaymentSettings>) => { markDirty(`payment_${id}`); setPayments(current => current.map(payment => payment.id === id ? { ...payment, ...values } : payment)) }
 
   const showToast = useCallback((next: ToastState) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
@@ -109,7 +109,7 @@ function AdminSettingsPage() {
     const sequence = ++loadSequenceRef.current
     if (initial) setIsLoading(true)
     setLoadError(null)
-    const { data, error } = await supabase.from('app_settings').select('setting_key, setting_value, updated_at')
+    const { data, error } = await supabase.from('app_settings').select('setting_key, setting_value, updated_at, is_public')
     if (!mountedRef.current || sequence !== loadSequenceRef.current) return
     if (error) {
       console.error('Unable to load settings:', error)
@@ -133,7 +133,6 @@ function AdminSettingsPage() {
       supportMessageFr: typeof whatsapp.messageFr === 'string' ? whatsapp.messageFr : support.supportMessageFr,
       supportMessageAr: typeof whatsapp.messageAr === 'string' ? whatsapp.messageAr : support.supportMessageAr,
     })
-    setPayments(defaultPayments.map(defaultPayment => ({ ...mergeKnown(defaultPayment, findValue(`payment_${defaultPayment.id}`)), id: defaultPayment.id })))
     setOrderSettings(mergeKnown(defaultOrderSettings, findValue('orders')))
     setReviewSettings(mergeKnown(defaultReviewSettings, findValue('reviews')))
     setMaintenanceSettings(mergeKnown(defaultMaintenanceSettings, findValue('maintenance')))
@@ -207,25 +206,21 @@ function AdminSettingsPage() {
   const handleSaveAll = async () => {
     if (savingRef.current || loadError || !dirtyRef.current || isUploadingLogo || uploadingPreorder !== null) return
     const number = normalizeWhatsapp(supportSettings.whatsapp)
-    if (supportSettings.whatsappActive && !/^222\d{8}$/.test(number)) {
+    if (dirtyKeys.current.has('support_whatsapp') && supportSettings.whatsappActive && !/^222\d{8}$/.test(number)) {
       showToast({ type: 'error', title: 'Numéro WhatsApp invalide', message: 'Saisissez 8 chiffres mauritaniens ou 222 suivi de 8 chiffres.' })
       return
     }
-    if (!storeSettings.storeName.trim() || !storeSettings.currency.trim()) {
+    if (dirtyKeys.current.has('store') && (!storeSettings.storeName.trim() || !storeSettings.currency.trim())) {
       showToast({ type: 'error', title: 'Informations manquantes', message: 'Le nom de TEO STORE et la devise sont obligatoires.' })
       return
     }
-    if (payments.some(payment => payment.active && !payment.number.trim())) {
-      showToast({ type: 'error', title: 'Paiement incomplet', message: 'Chaque moyen de paiement actif doit avoir un numéro de réception.' })
-      return
-    }
-    if (orderSettings.estimatedProcessingMinutes < 1 || orderSettings.disputeWindowHours < 1 || reviewSettings.minimumPublicRating < 1 || reviewSettings.minimumPublicRating > 5) {
+    if ((dirtyKeys.current.has('orders') && (!Number.isInteger(orderSettings.estimatedProcessingMinutes) || orderSettings.estimatedProcessingMinutes < 1 || !Number.isInteger(orderSettings.disputeWindowHours) || orderSettings.disputeWindowHours < 1)) || (dirtyKeys.current.has('reviews') && (!Number.isInteger(reviewSettings.minimumPublicRating) || reviewSettings.minimumPublicRating < 1 || reviewSettings.minimumPublicRating > 5))) {
       showToast({ type: 'error', title: 'Valeurs incorrectes', message: 'Vérifiez les délais et la note minimale.' })
       return
     }
-    if (preorderSettings.enabled) {
-      const active = preorderSettings.items.filter(item => item.visible && item.imageUrl.trim())
-      if (active.some(item => (!item.titleAr.trim() && !item.titleFr.trim()) || !Number.isFinite(item.price) || item.price <= 0 || item.deliveryMinDays < 1 || item.deliveryMaxDays < item.deliveryMinDays)) {
+    if (dirtyKeys.current.has('preorder_featured') && preorderSettings.enabled) {
+      const active = preorderSettings.items.filter(item => item.visible)
+      if (active.some(item => !item.imageUrl.trim() || (!item.titleAr.trim() && !item.titleFr.trim()) || !Number.isFinite(item.price) || item.price <= 0 || !Number.isInteger(item.deliveryMinDays) || !Number.isInteger(item.deliveryMaxDays) || item.deliveryMinDays < 1 || item.deliveryMaxDays < item.deliveryMinDays)) {
         showToast({ type: 'error', title: 'Produits sur commande', message: 'Vérifiez les noms, prix et délais des produits visibles.' }); return
       }
       const phones = [preorderSettings.whatsappNumber, ...active.map(item => item.whatsappNumber)].filter(Boolean)
@@ -237,8 +232,9 @@ function AdminSettingsPage() {
       }
     }
     if (isUploadingLogo) { showToast({ type: 'info', title: 'Importation en cours' }); return }
-    if ([...dirtyKeys.current].some(k => k === 'maintenance' || k.startsWith('payment_')) && !window.confirm('Confirmer les modifications des paiements ou de la maintenance du site ?')) return
+    if (dirtyKeys.current.has('maintenance') && !window.confirm(ar ? 'تأكيد تعديل إعدادات الصيانة؟' : 'Confirmer les modifications des paramètres de maintenance ?')) return
     savingRef.current = true
+    setSavePhase('saving')
     setIsSaving(true)
     loadSequenceRef.current += 1
     const entries: Array<[string, Record<string, unknown>]> = [
@@ -247,7 +243,6 @@ function AdminSettingsPage() {
       ['preorder_featured', { ...preorderSettings, whatsappNumber: normalizeWhatsapp(preorderSettings.whatsappNumber || supportSettings.whatsapp), items: preorderSettings.items.map(item => ({ ...item, whatsappNumber: item.whatsappNumber ? normalizeWhatsapp(item.whatsappNumber) : '' })) }],
       ['support', { phone: supportSettings.phone, whatsapp: supportSettings.whatsapp, email: supportSettings.email, supportMessageFr: supportSettings.supportMessageFr, supportMessageAr: supportSettings.supportMessageAr }],
       ['support_whatsapp', { active: supportSettings.whatsappActive, number, messageFr: supportSettings.supportMessageFr, messageAr: supportSettings.supportMessageAr }],
-      ...payments.map((payment): [string, Record<string, unknown>] => [`payment_${payment.id}`, { ...payment }]),
       ['orders', { ...orderSettings }],
       ['reviews', { ...reviewSettings }],
       ['maintenance', { ...maintenanceSettings }],
@@ -260,20 +255,22 @@ function AdminSettingsPage() {
       for (const [key] of pending) {
         const before = snapshot.current.find(row => row.setting_key === key)
         const now = latest?.find(row => row.setting_key === key)
-        if (Boolean(before) !== Boolean(now) || before?.updated_at !== now?.updated_at || JSON.stringify(before?.setting_value) !== JSON.stringify(now?.setting_value)) throw new Error('Paramètres modifiés ailleurs : rechargez la page avant de réessayer.')
+        if (Boolean(before) !== Boolean(now) || before?.updated_at !== now?.updated_at || before?.is_public !== now?.is_public || JSON.stringify(before?.setting_value) !== JSON.stringify(now?.setting_value)) throw new Error('Paramètres modifiés ailleurs : rechargez la page avant de réessayer.')
       }
       const payload = pending.map(([setting_key, setting_value]) => { const current = latest?.find(row => row.setting_key === setting_key); return {setting_key, setting_value: {...asObject(current?.setting_value), ...setting_value}, is_public: current?.is_public ?? true} })
-      const { data: saved, error } = await supabase.from('app_settings').upsert(payload, { onConflict: 'setting_key' }).select('setting_key, setting_value, updated_at')
+      const { data: saved, error } = await supabase.from('app_settings').upsert(payload, { onConflict: 'setting_key' }).select('setting_key, setting_value, updated_at, is_public')
       if (error) throw error
       if (!saved || saved.length !== pending.length || pending.some(([key]) => !saved.some(row => row.setting_key === key))) throw new Error('Écriture non confirmée : rechargez la page.')
       snapshot.current = [...snapshot.current.filter(row => !dirtyKeys.current.has(row.setting_key)), ...saved as AppSettingsRow[]]
       dirtyKeys.current.clear()
       dirtyRef.current = false
       setIsDirty(false)
+      setSavePhase('success')
       showToast({ type: 'success', title: 'Paramètres enregistrés', message: 'Les modifications de TEO STORE ont été enregistrées.' })
       const { data } = await supabase.from('app_settings').select('updated_at').order('updated_at', { ascending: false }).limit(1)
       if (mountedRef.current && data?.[0]?.updated_at) setLastUpdatedAt(data[0].updated_at)
     } catch (error) {
+      setSavePhase('warning')
       console.error('Unable to save settings:', error)
       showToast({ type: 'error', title: 'Enregistrement impossible', message: error instanceof Error ? error.message : 'Une erreur inattendue est survenue.' })
     } finally {
@@ -297,7 +294,7 @@ function AdminSettingsPage() {
   const tabs: Array<{ id: SettingsTab; label: string; description: string }> = [
     { id: 'store', label: 'Boutique', description: 'Identité et support' },
     { id: 'preorders', label: 'Sélection sur commande', description: 'Deux produits sur WhatsApp' },
-    { id: 'payments', label: 'Paiements', description: 'Bankily, Masrvi, Sedad' },
+    { id: 'payments', label: 'Paiements', description: ar ? 'مركز الدفع الموحد' : 'Centre de paiements unique' },
     { id: 'orders', label: 'Commandes', description: 'Workflow client' },
     { id: 'reviews', label: 'Évaluations', description: 'Avis clients' },
     { id: 'maintenance', label: 'Système', description: 'Maintenance' },
@@ -318,7 +315,7 @@ function AdminSettingsPage() {
           <span className={`rounded-full px-3 py-2 text-xs font-black ${isDirty ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700'}`}>
             {isDirty ? '● Modifications à enregistrer' : '✓ Aucune modification en attente'}
           </span>
-          <button type="button" onClick={() => void handleSaveAll()} disabled={isSaving || Boolean(loadError) || !isDirty || isUploadingLogo || uploadingPreorder !== null} className="min-h-[44px] rounded-xl bg-blue-600 px-5 text-sm font-black text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{isSaving ? 'Enregistrement...' : 'Enregistrer'}</button>
+          <button type="button" onClick={() => void handleSaveAll()} disabled={isSaving || Boolean(loadError) || !isDirty || isUploadingLogo || uploadingPreorder !== null} className="min-h-[44px] rounded-xl bg-blue-600 px-5 text-sm font-black text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50" aria-busy={isSaving} style={savePhase==='idle'?undefined:{backgroundColor:savePhase==='success'&&!isDirty?'#15803d':savePhase==='saving'?'#64748b':'#b45309',opacity:1}}>{isSaving ? 'Enregistrement…' : savePhase==='success'&&!isDirty ? '✓ Enregistré' : savePhase==='warning' ? 'Non confirmé' : 'Enregistrer'}</button>
         </div>
       </div>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
@@ -376,11 +373,11 @@ function AdminSettingsPage() {
         </SettingsCard>)}
         <p className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-900">Après vos modifications, cliquez sur « Enregistrer tout ». Le suivi des commandes par code nécessite un système de commandes distinct ; le bouton WhatsApp transmet pour le moment la référence du produit.</p>
       </div>}
-      {activeTab === 'payments' && <div className="space-y-4">{payments.map(payment => <SettingsCard key={payment.id} title={payment.name} description={`Compte de réception ${payment.name}`} action={<Toggle checked={payment.active} label={payment.active ? 'Actif' : 'Inactif'} onChange={checked => updatePayment(payment.id, { active: checked })} />}><div className="grid gap-4 sm:grid-cols-2"><TextField label="Nom" value={payment.name} onChange={value => updatePayment(payment.id, { name: value })} /><TextField label="Numéro de réception" value={payment.number} onChange={value => updatePayment(payment.id, { number: value })} /><TextAreaField label="Instructions françaises" value={payment.instructionsFr} onChange={value => updatePayment(payment.id, { instructionsFr: value })} /><TextAreaField label="Instructions arabes" dir="rtl" value={payment.instructionsAr} onChange={value => updatePayment(payment.id, { instructionsAr: value })} /></div></SettingsCard>)}</div>}
+      {activeTab === 'payments' && <SettingsCard title={ar ? 'إدارة وسائل الدفع' : 'Gestion des moyens de paiement'} description={ar ? 'إعدادات الدفع الفعلية تُدار من صفحة المدفوعات، لتجنب تعارض الإعدادات.' : 'Les moyens de paiement réels se gèrent dans le centre de paiements afin d’éviter les réglages contradictoires.'}><Link to="/admin/payments" onClick={event => { if (dirtyRef.current && !window.confirm(ar ? 'لديك تعديلات غير محفوظة. هل تريد المغادرة؟' : 'Des modifications ne sont pas enregistrées. Quitter cette page ?')) event.preventDefault() }} className="inline-flex rounded-xl bg-blue-600 px-4 py-3 text-sm font-black text-white">{ar ? 'فتح مركز المدفوعات' : 'Ouvrir le centre de paiements'}</Link></SettingsCard>}
       {activeTab === 'orders' && <div className="space-y-4"><SettingsCard title="Traitement des commandes" description="Paramètres généraux du workflow client."><div className="grid gap-4 sm:grid-cols-2"><NumberField label="Temps estimé de traitement (minutes)" min={1} value={orderSettings.estimatedProcessingMinutes} onChange={value => changeOrder({ estimatedProcessingMinutes: value })} /><NumberField label="Délai maximum de litige (heures)" min={1} value={orderSettings.disputeWindowHours} onChange={value => changeOrder({ disputeWindowHours: value })} /></div><div className="mt-5 space-y-3"><ToggleRow title="Autoriser les litiges" description="Le client peut signaler un problème après livraison." checked={orderSettings.allowDisputes} onChange={checked => changeOrder({ allowDisputes: checked })} /><ToggleRow title="Confirmation client obligatoire" description="Le client doit confirmer la réception avant de terminer la commande." checked={orderSettings.customerConfirmationRequired} onChange={checked => changeOrder({ customerConfirmationRequired: checked })} /></div></SettingsCard><SettingsCard title="Messages de suivi" description="Textes pouvant être affichés au client pendant le traitement."><div className="grid gap-4 sm:grid-cols-2"><TextAreaField label="Vérification du paiement — français" value={orderSettings.paymentReviewMessageFr} onChange={value => changeOrder({ paymentReviewMessageFr: value })} /><TextAreaField label="Vérification du paiement — arabe" dir="rtl" value={orderSettings.paymentReviewMessageAr} onChange={value => changeOrder({ paymentReviewMessageAr: value })} /><TextAreaField label="Commande en préparation — français" value={orderSettings.processingMessageFr} onChange={value => changeOrder({ processingMessageFr: value })} /><TextAreaField label="Commande en préparation — arabe" dir="rtl" value={orderSettings.processingMessageAr} onChange={value => changeOrder({ processingMessageAr: value })} /></div></SettingsCard></div>}
       {activeTab === 'reviews' && <SettingsCard title="Évaluations clients" description="Contrôlez le système d'avis après commande."><div className="space-y-3"><ToggleRow title="Activer les évaluations" description="Les clients peuvent noter une commande terminée." checked={reviewSettings.enabled} onChange={checked => changeReview({ enabled: checked })} /><ToggleRow title="Autoriser les commentaires" description="Permet au client d'ajouter un commentaire avec les étoiles." checked={reviewSettings.allowComment} onChange={checked => changeReview({ allowComment: checked })} /><ToggleRow title="Afficher les avis publiquement" description="Prépare l'affichage futur des avis sur les pages publiques." checked={reviewSettings.publicReviews} onChange={checked => changeReview({ publicReviews: checked })} /><ToggleRow title="Afficher la note moyenne" description="Affiche la moyenne générale des évaluations." checked={reviewSettings.showAverageRating} onChange={checked => changeReview({ showAverageRating: checked })} /><NumberField label="Note minimum pour affichage public" min={1} max={5} value={reviewSettings.minimumPublicRating} onChange={value => changeReview({ minimumPublicRating: Math.max(1, Math.min(5, value)) })} /></div></SettingsCard>}
       {activeTab === 'maintenance' && <div className="space-y-4"><SettingsCard title="État du site" description="Contrôlez le mode maintenance."><ToggleRow title="Mode maintenance" description="Cette option enregistre le paramètre. Le blocage public nécessite une intégration au layout public." checked={maintenanceSettings.enabled} danger onChange={checked => changeMaintenance({ enabled: checked })} /><div className="mt-5 grid gap-4 sm:grid-cols-2"><TextAreaField label="Message maintenance français" value={maintenanceSettings.messageFr} onChange={value => changeMaintenance({ messageFr: value })} /><TextAreaField label="Message maintenance arabe" dir="rtl" value={maintenanceSettings.messageAr} onChange={value => changeMaintenance({ messageAr: value })} /></div>{maintenanceSettings.enabled && <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Le paramètre est activé. Vérifiez que le layout public applique bien le mode maintenance.</div>}</SettingsCard><SettingsCard title="Sécurité" description="Informations importantes concernant les paramètres sensibles."><div className="rounded-xl border border-blue-100 bg-blue-50 p-4"><p className="text-sm font-black text-blue-900">Clés privées protégées</p><p className="mt-2 text-sm text-blue-700">Les mots de passe, la Service Role Key Supabase et les secrets serveur ne sont pas modifiables depuis cette page.</p></div></SettingsCard></div>}
-      <div className="sticky bottom-3 z-10 mt-5"><div className="flex flex-col gap-3 rounded-[18px] border border-slate-200 bg-white/95 p-3 shadow-xl backdrop-blur sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-black text-slate-900">Enregistrer les modifications</p><p className="mt-0.5 text-xs text-slate-400">Seules les sections modifiées seront enregistrées.</p></div><button type="button" onClick={() => void handleSaveAll()} disabled={isSaving || Boolean(loadError) || !isDirty || isUploadingLogo || uploadingPreorder !== null} className="min-h-[46px] rounded-[13px] bg-blue-600 px-6 text-sm font-black text-white disabled:opacity-50">{isSaving ? 'Enregistrement...' : 'Enregistrer tout'}</button></div></div>
+      <div className="sticky bottom-3 z-10 mt-5"><div className="flex flex-col gap-3 rounded-[18px] border border-slate-200 bg-white/95 p-3 shadow-xl backdrop-blur sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-black text-slate-900">Enregistrer les modifications</p><p className="mt-0.5 text-xs text-slate-400">Seules les sections modifiées seront enregistrées.</p></div><button type="button" onClick={() => void handleSaveAll()} disabled={isSaving || Boolean(loadError) || !isDirty || isUploadingLogo || uploadingPreorder !== null} className="min-h-[46px] rounded-[13px] bg-blue-600 px-6 text-sm font-black text-white disabled:opacity-50" aria-busy={isSaving} style={savePhase==='idle'?undefined:{backgroundColor:savePhase==='success'&&!isDirty?'#15803d':savePhase==='saving'?'#64748b':'#b45309',opacity:1}}>{isSaving ? 'Enregistrement…' : savePhase==='success'&&!isDirty ? '✓ Enregistré' : savePhase==='warning' ? 'Non confirmé' : 'Enregistrer tout'}</button></div></div>
       </fieldset></main>
     </div>
   </div>

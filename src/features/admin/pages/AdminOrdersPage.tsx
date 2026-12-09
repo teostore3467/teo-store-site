@@ -17,6 +17,7 @@ import {
 
 import { useLanguage } from '../../../i18n/LanguageContext'
 import OrderDetailsSummary from '../components/OrderDetailsSummary'
+import { TeoPrintableOrder } from '../../digital-commerce/components/TeoPrintableOrder'
 import { TeoSnapchatGiftDetails } from '../components/TeoSnapchatGiftDetails'
 import { TeoDeliveryReceipt, TeoPlayerDetails } from '../components/TeoDeliveryReceipt'
 
@@ -68,6 +69,7 @@ type DigitalOrderRow = {
   payment_issue_reason: string | null
 
   fulfillment_type: string | null
+  preparation_locked?: boolean
   fulfillment_status: string | null
   fulfillment_email: string | null
   fulfillment_password: string | null
@@ -124,10 +126,6 @@ type RejectionReason = {
 type ConfirmationState =
   | {
       type: 'fulfillment'
-      order: DigitalOrderRow
-    }
-  | {
-      type: 'refund'
       order: DigitalOrderRow
     }
   | null
@@ -268,15 +266,38 @@ function decodeEsimDelivery(
   }
 }
 
-function ManualRefund({order,ar,onDone}:{order:DigitalOrderRow;ar:boolean;onDone:()=>Promise<void>}) {
+function isPreparationLocked(order:DigitalOrderRow) {
+ return Boolean(order.preparation_locked || ['processing','fulfillment_sent','completed','disputed'].includes(order.status) || ['preparing','sent','confirmed'].includes(order.fulfillment_status??'') || order.fulfillment_sent_at)
+}
+function ManualRefund({order,ar,onDone,exceptional=false}:{order:DigitalOrderRow;ar:boolean;onDone:()=>Promise<void>;exceptional?:boolean}) {
  const t=(a:string,f:string)=>ar?a:f
  const [open,setOpen]=useState(false),[proof,setProof]=useState<File|null>(null),[reason,setReason]=useState(''),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('')
+ const [kind,setKind]=useState('')
  const lock=useRef(false)
  const amount=Number(order.amount_received??0)
- const eligible=['payment_confirmed','processing','payment_partial'].includes(order.status)&&amount>0&&Number.isFinite(amount)
+ const locked=isPreparationLocked(order)
+ const eligible=(exceptional ? locked&&['processing','fulfillment_sent','completed','disputed'].includes(order.status) : !locked&&['payment_confirmed','payment_partial'].includes(order.status))&&amount>0&&Number.isFinite(amount)
  if(!eligible)return null
- async function submit(){if(lock.current||!proof||!confirmed||!reason.trim())return;const ext:Record<string,string>={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'};if(!ext[proof.type]||proof.size<1||proof.size>5*1024*1024){setError(t('صورة PNG/JPEG/WebP حتى 5 MB','Image PNG/JPEG/WebP de 5 Mo maximum'));return}lock.current=true;setBusy(true);setError('');const path=`${order.id}/${crypto.randomUUID()}.${ext[proof.type]}`;try{const upload=await supabase.storage.from('teo-refund-proofs').upload(path,proof,{upsert:false,contentType:proof.type,cacheControl:'0'});if(upload.error)throw upload.error;const {error}=await supabase.rpc('teo_admin_record_refund',{p_order_id:order.id,p_expected_amount:amount,p_reason:reason.trim(),p_proof_path:path});if(error)throw error;setOpen(false);await onDone()}catch(e){setError(t('تعذر تسجيل الاسترداد. تحقق من الطلب ولا تحول المال مرة أخرى.','Enregistrement impossible. Vérifiez la commande avant toute nouvelle opération.')+' '+(e instanceof Error?e.message:typeof e==='object'&&e&&'message' in e?String(e.message):''))}finally{setBusy(false);lock.current=false}}
- return <div className="mt-3"><button type="button" onClick={()=>setOpen(v=>!v)} className="min-h-[44px] w-full rounded-xl border border-rose-300 px-4 text-sm font-bold text-rose-700">{t('استرداد المبلغ','Rembourser le client')}</button>{open&&<div className="mt-3 space-y-3 rounded-xl border border-rose-200 p-4"><p className="font-bold">{t('المبلغ المستلم فعليًا','Montant encaissé enregistré')} : <bdi>{amount} {order.currency}</bdi></p><p className="text-xs">{t('حوّل المبلغ فعليًا إلى الزبون أولًا ثم سجل الإثبات هنا. لا يتم التحويل من الموقع.','Effectuez le virement au client avant de joindre sa preuve. Le site ne transfère pas l’argent.')}</p><textarea disabled={busy} value={reason} onChange={e=>setReason(e.target.value)} maxLength={1000} className="w-full rounded-lg border p-2 bg-transparent" placeholder={t('سبب الاسترداد (مثلاً الخدمة غير متوفرة)','Motif (ex. service indisponible)')}/><label className="block text-sm">{t('صورة إثبات التحويل','Capture de la preuve du remboursement')}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>setProof(e.target.files?.[0]??null)} className="mt-2 block w-full text-sm"/></label><label className="flex gap-2 text-sm"><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/>{t('أؤكد أنني حولت المبلغ للزبون بالفعل','Je confirme avoir effectivement remboursé le client')}</label>{error&&<p role="alert" className="text-sm text-rose-700">{error}</p>}<button type="button" disabled={busy||!proof||!confirmed||!reason.trim()} onClick={()=>void submit()} className="w-full rounded-xl bg-rose-700 p-3 font-bold text-white disabled:opacity-50">{busy?t('جاري التسجيل…','Enregistrement…'):t('تسجيل الاسترداد وإشعار الزبون','Enregistrer et notifier le client')}</button></div>}</div>
+ async function verifyCurrent(){
+  const r=await supabase.from('digital_orders').select('status,preparation_locked,fulfillment_status,fulfillment_sent_at,amount_received,updated_at').eq('id',order.id).single()
+  if(r.error||!r.data)throw r.error||new Error('ORDER_NOT_FOUND')
+  if(r.data.status!==order.status||r.data.updated_at!==order.updated_at||Number(r.data.amount_received)!==amount||(!exceptional&&(r.data.preparation_locked||['preparing','sent','confirmed'].includes(r.data.fulfillment_status??'')||r.data.fulfillment_sent_at)))throw new Error(t('تغير الطلب. حدّث القائمة قبل أي تحويل.','Commande modifiée. Actualisez avant tout virement.'))
+ }
+ async function submit(){
+  if(lock.current||!proof||!confirmed||!reason.trim()||(exceptional&&!kind))return
+  const ext:Record<string,string>={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}
+  if(!ext[proof.type]||proof.size<1||proof.size>5*1024*1024){setError(t('صورة PNG/JPEG/WebP حتى 5 MB','Image PNG/JPEG/WebP de 5 Mo maximum'));return}
+  lock.current=true;setBusy(true);setError('')
+  const path=`${order.id}/${crypto.randomUUID()}.${ext[proof.type]}`
+  try{
+   await verifyCurrent()
+   const upload=await supabase.storage.from('teo-refund-proofs').upload(path,proof,{upsert:false,contentType:proof.type,cacheControl:'0'});if(upload.error)throw upload.error
+   const args={p_order_id:order.id,p_expected_amount:amount,p_reason:reason.trim(),p_proof_path:path}
+   const r=exceptional?await supabase.rpc('teo_admin_record_exceptional_refund_v1',{...args,p_exception_kind:kind}):await supabase.rpc('teo_admin_record_refund',args)
+   if(r.error)throw r.error;setOpen(false);await onDone()
+  }catch(e){setError(t('تعذر تسجيل الاسترداد. تحقق من الطلب ولا تحول المال مرة أخرى.','Enregistrement impossible. Vérifiez la commande avant tout nouveau virement.')+' '+(e instanceof Error?e.message:typeof e==='object'&&e&&'message' in e?String(e.message):''))}finally{setBusy(false);lock.current=false}
+ }
+ return <div className="mt-3"><button type="button" disabled={busy} onClick={()=>{if(open){setOpen(false);return}void (async()=>{if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await verifyCurrent();setOpen(true)}catch(e){setError(String((e as {message?:string})?.message||e))}finally{lock.current=false;setBusy(false)}})()}} className="min-h-[44px] w-full rounded-xl border border-rose-300 px-4 text-sm font-bold text-rose-700">{exceptional?t('استرداد استثنائي — ضمان أو عدم تسليم','Remboursement exceptionnel — garantie ou non-livraison'):t('استرداد المبلغ','Rembourser le client')}</button>{error&&<p role="alert" className="mt-2 text-sm text-rose-700">{error}</p>}{open&&<div className="mt-3 space-y-3 rounded-xl border border-rose-200 p-4"><p className="font-bold">{t('المبلغ المستلم فعليًا','Montant encaissé enregistré')} : <bdi>{amount} {order.currency}</bdi></p>{exceptional&&<><p className="text-xs text-amber-800">{t('ليس للإلغاء العادي. تحقق من حق العميل في الاسترداد قبل أي تحويل.','Pas pour un changement d’avis. Vérifiez le droit au remboursement avant tout virement.')}</p><select disabled={busy} value={kind} onChange={e=>setKind(e.target.value)} className="w-full rounded-lg border p-2 bg-transparent"><option value="">{t('اختر السبب الاستثنائي','Motif exceptionnel')}</option><option value="non_delivery">{t('عدم التسليم','Non-livraison')}</option><option value="defective_service">{t('خلل في الخدمة أو الضمان','Service défectueux ou garantie')}</option><option value="legal_obligation">{t('التزام قانوني','Obligation légale')}</option></select></>}<p className="text-xs">{t('تحقق من الحالة قبل التحويل، ثم أرفق إثبات التحويل الفعلي. الموقع لا يحول الأموال.','Vérifiez l’état avant le virement, puis joignez sa preuve. Le site ne transfère pas l’argent.')}</p><textarea disabled={busy} value={reason} onChange={e=>setReason(e.target.value)} maxLength={1000} className="w-full rounded-lg border p-2 bg-transparent" placeholder={t('سبب الاسترداد بالتفصيل','Motif détaillé')}/><label className="block text-sm">{t('صورة إثبات التحويل','Capture de la preuve du remboursement')}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>setProof(e.target.files?.[0]??null)} className="mt-2 block w-full text-sm"/></label><label className="flex gap-2 text-sm"><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/>{t('أؤكد أنني حولت المبلغ للزبون بالفعل','Je confirme avoir effectivement remboursé le client')}</label><button type="button" disabled={busy||!proof||!confirmed||!reason.trim()||(exceptional&&!kind)} onClick={()=>void submit()} className="w-full rounded-xl bg-rose-700 p-3 font-bold text-white disabled:opacity-50">{busy?t('جاري التسجيل…','Enregistrement…'):t('تسجيل الاسترداد وإشعار الزبون','Enregistrer et notifier le client')}</button></div>}</div>
 }
 
 function AdminOrdersPage() {
@@ -624,6 +645,7 @@ function AdminOrdersPage() {
                 payment_issue_code,
                 payment_issue_reason,
                 fulfillment_type,
+                preparation_locked,
                 fulfillment_status,
                 fulfillment_email,
                 fulfillment_password,
@@ -1431,6 +1453,7 @@ function AdminOrdersPage() {
         status ===
         'payment_confirmed'
       ) {
+        if (!window.confirm(et('بدء التجهيز يقفل الإلغاء والاسترجاع العادي نهائيًا. هل تريد المتابعة؟','Le début de la préparation verrouille définitivement l’annulation et le remboursement ordinaire. Continuer ?'))) return
         const success =
           await updateOrderStatus(
             order,
@@ -1516,11 +1539,15 @@ function AdminOrdersPage() {
       )
     }
 
+  const noteSaveLock = useRef(false)
+  const [noteSaveWarning,setNoteSaveWarning]=useState(false)
+
   const openNoteModal =
     (
       order:
         DigitalOrderRow,
     ) => {
+      setNoteSaveWarning(false)
       setNoteOrder(
         order,
       )
@@ -1548,77 +1575,28 @@ function AdminOrdersPage() {
       )
     }
 
-  const handleSaveNote =
-    async () => {
-      if (!noteOrder) {
-        return
-      }
-
-      setIsSavingNote(
-        true,
-      )
-
-      const now =
-        new Date().toISOString()
-
-      const { data: updated, error } =
-        await supabase.from('digital_orders').update({
-            admin_note:
-              adminNote.trim() ||
-              null,
-
-            updated_at:
-              now,
-          })
-          .eq('id', noteOrder.id)
-          .eq('status', noteOrder.status)
-          .eq('updated_at', noteOrder.updated_at)
-          .select('id, updated_at').maybeSingle()
-
-      if (error || !updated) {
-        showToast({
-          type:
-            'error',
-
-          title:
-            'Note non enregistrée',
-
-          message:
-            error?.message ?? et('تغير الطلب منذ فتحه. حدّث القائمة وأعد فتح الطلب.','La commande a changé. Actualisez puis rouvrez-la.'),
-        })
-
-        setIsSavingNote(
-          false,
-        )
-
-        return
-      }
-
-      setIsSavingNote(
-        false,
-      )
-
-      setNoteOrder(
-        null,
-      )
-
-      setAdminNote(
-        '',
-      )
-
-      await loadOrders(
-        false,
-        false,
-      )
-
-      showToast({
-        type:
-          'success',
-
-        title:
-          'Note enregistrée',
-      })
+  const handleSaveNote = async () => {
+    if (!noteOrder || noteSaveLock.current) return
+    noteSaveLock.current=true
+    setIsSavingNote(true)
+    setNoteSaveWarning(false)
+    let acknowledged=false
+    try {
+      const { data: updated, error } = await supabase.from('digital_orders').update({admin_note:adminNote.trim()||null,updated_at:new Date().toISOString()}).eq('id',noteOrder.id).eq('status',noteOrder.status).eq('updated_at',noteOrder.updated_at).select('id, updated_at, admin_note').maybeSingle()
+      if(error||!updated||updated.id!==noteOrder.id||updated.admin_note!==(adminNote.trim()||null)) throw error??new Error(et('لم يتم تأكيد حفظ الملاحظة. حدّث الطلب قبل المحاولة.','Note non confirmée. Actualisez la commande avant de réessayer.'))
+      acknowledged=true
+      setNoteOrder(null)
+      setAdminNote('')
+      await loadOrders(false,false)
+      showToast({type:'success',title:et('تم حفظ الملاحظة','Note enregistrée')})
+    } catch(e) {
+      setNoteSaveWarning(true)
+      showToast({type:'error',title:acknowledged?et('تم الحفظ لكن تعذر تحديث القائمة','Note enregistrée, actualisation impossible'):et('لم يتأكد حفظ الملاحظة','Note non confirmée'),message:e instanceof Error?e.message:String((e as {message?:string})?.message??e)})
+    } finally {
+      noteSaveLock.current=false
+      setIsSavingNote(false)
     }
+  }
 
   const openRejectionModal =
     (
@@ -2352,123 +2330,6 @@ function AdminOrdersPage() {
       })
     }
 
-  const requestRefund =
-    () => {
-      if (
-        !disputeOrder ||
-        disputeResolution
-          .trim()
-          .length ===
-          0
-      ) {
-        return
-      }
-
-      setConfirmation({
-        type:
-          'refund',
-
-        order:
-          disputeOrder,
-      })
-    }
-
-  const handleRefundDispute =
-    async () => {
-      if (
-        !disputeOrder ||
-        disputeResolution
-          .trim()
-          .length ===
-          0
-      ) {
-        return
-      }
-
-      setConfirmation(
-        null,
-      )
-
-      setIsResolvingDispute(
-        true,
-      )
-
-      const now =
-        new Date().toISOString()
-
-      const orderNumber =
-        disputeOrder.order_number
-
-      const { data: updated, error } =
-        await supabase.from('digital_orders').update({
-            status:
-              'refunded',
-
-            dispute_status:
-              'refunded',
-
-            dispute_resolution:
-              disputeResolution.trim(),
-
-            dispute_resolved_at:
-              now,
-
-            updated_at:
-              now,
-          })
-          .eq('id', disputeOrder.id)
-          .eq('status', disputeOrder.status)
-          .eq('updated_at', disputeOrder.updated_at)
-          .select('id, updated_at').maybeSingle()
-
-      if (error || !updated) {
-        showToast({
-          type:
-            'error',
-
-          title:
-            'Remboursement non enregistré',
-
-          message:
-            error?.message ?? et('تغير الطلب منذ فتحه. حدّث القائمة وأعد فتح الطلب.','La commande a changé. Actualisez puis rouvrez-la.'),
-        })
-
-        setIsResolvingDispute(
-          false,
-        )
-
-        return
-      }
-
-      setIsResolvingDispute(
-        false,
-      )
-
-      setDisputeOrder(
-        null,
-      )
-
-      setDisputeResolution(
-        '',
-      )
-
-      await loadOrders(
-        false,
-        false,
-      )
-
-      showToast({
-        type:
-          'success',
-
-        title:
-          'Commande remboursée',
-
-        message:
-          `${orderNumber} est maintenant clôturée.`,
-      })
-    }
-
   const renderTimeline =
     (
       order:
@@ -3127,6 +2988,7 @@ function AdminOrdersPage() {
                         {order.payment_sender_number && <p dir="ltr" className="mt-0.5 break-all text-xs opacity-75">{order.payment_sender_number}</p>}
                       </div>
                     </div>
+                    <TeoPrintableOrder key={order.id} order={order} ar={esimArabic} />
                     <TeoPlayerDetails order={order} ar={esimArabic} />
                     <TeoSnapchatGiftDetails key={order.id} order={order} ar={esimArabic}/>
                     <details className="mt-2 rounded-xl border border-slate-200 px-2.5 py-2 dark:border-slate-700">
@@ -3296,7 +3158,9 @@ function AdminOrdersPage() {
                         </div>
                       </div>
                     )}
+                    {isPreparationLocked(order)&&!['cancelled','refunded'].includes(status)&&<p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-bold text-amber-900">{et('التجهيز بدأ — الإلغاء والاسترجاع العادي مقفلان.','Préparation démarrée — annulation et remboursement ordinaire verrouillés.')}</p>}
                     <ManualRefund key={order.id} order={order} ar={esimArabic} onDone={async()=>{await loadOrders(false,false)}}/>
+                    {['processing','fulfillment_sent','completed'].includes(status)&&<details className="mt-3 rounded-xl border border-slate-200 p-3"><summary className="cursor-pointer text-xs font-bold">{et('معالجة حالة ضمان أو عدم تسليم','Traitement garantie / non-livraison')}</summary><ManualRefund key={`exception-${order.id}`} order={order} ar={esimArabic} exceptional onDone={async()=>{await loadOrders(false,false)}}/></details>}
                   </div>
                 </article>
               )
@@ -3414,11 +3278,10 @@ function AdminOrdersPage() {
               onChange={(
                 event,
               ) =>
-                setAdminNote(
-                  event.target.value,
-                )
+                {setNoteSaveWarning(false);setAdminNote(event.target.value)}
               }
               className="mt-5 w-full resize-none rounded-[16px] border border-slate-200 bg-slate-50 p-4 text-sm"
+              disabled={isSavingNote}
               placeholder="Ajoutez une note visible uniquement par l'administration..."
             />
 
@@ -3442,10 +3305,10 @@ function AdminOrdersPage() {
                   isSavingNote
                 }
                 className="h-12 rounded-[14px] bg-blue-600 font-black text-white disabled:opacity-40"
+                aria-busy={isSavingNote}
+                style={{backgroundColor:isSavingNote?'#64748b':noteSaveWarning?'#b45309':undefined}}
               >
-                {isSavingNote
-                  ? 'Enregistrement...'
-                  : 'Enregistrer'}
+                {isSavingNote?et('جارٍ الحفظ…','Enregistrement…'):noteSaveWarning?et('لم يتأكد الحفظ','Non confirmé'):et('حفظ','Enregistrer')}
               </button>
             </div>
           </div>
@@ -4076,23 +3939,7 @@ function AdminOrdersPage() {
             />
 
             <div className="mt-6 grid gap-2 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={
-                  requestRefund
-                }
-                disabled={
-                  disputeResolution
-                    .trim()
-                    .length ===
-                    0 ||
-                  isResolvingDispute
-                }
-                className="h-12 rounded-[14px] bg-rose-600 text-sm font-black text-white disabled:opacity-40"
-              >
-                Rembourser et clôturer
-              </button>
-
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">{et('الاسترداد الاستثنائي يتطلب سببًا مشروعًا وإثبات التحويل. استخدم النموذج أدناه.','Un remboursement exceptionnel exige un motif légitime et une preuve de virement. Utilisez le formulaire ci-dessous.')}</p>
               <button
                 type="button"
                 onClick={() =>
@@ -4110,6 +3957,7 @@ function AdminOrdersPage() {
                 Résoudre et renvoyer
               </button>
             </div>
+            <ManualRefund key={disputeOrder.id} order={disputeOrder} ar={esimArabic} exceptional onDone={async()=>{setDisputeOrder(null);setDisputeResolution('');await loadOrders(false,false)}}/>
 
             <button
               type="button"
@@ -4128,17 +3976,11 @@ function AdminOrdersPage() {
         <div className="fixed inset-0 z-[220] flex items-center justify-center bg-slate-950/75 p-4">
           <div className="w-full max-w-md rounded-[26px] bg-white p-6">
             <h3 className="text-xl font-black">
-              {confirmation.type ===
-              'refund'
-                ? 'Confirmer le remboursement'
-                : 'Envoyer la commande'}
+              Envoyer la commande
             </h3>
 
             <p className="mt-2 text-sm leading-6 text-slate-500">
-              {confirmation.type ===
-              'refund'
-                ? `La commande ${confirmation.order.order_number} sera marquée comme remboursée.`
-                : `Les informations de livraison de ${confirmation.order.order_number} seront envoyées au client.`}
+              {`Les informations de livraison de ${confirmation.order.order_number} seront envoyées au client.`}
             </p>
 
             <div className="mt-6 grid grid-cols-2 gap-2">
@@ -4157,24 +3999,12 @@ function AdminOrdersPage() {
               <button
                 type="button"
                 onClick={() => {
-                  if (
-                    confirmation.type ===
-                    'refund'
-                  ) {
-                    void handleRefundDispute()
-
-                    return
-                  }
-
                   void handleSendFulfillment()
                 }}
                 className={[
                   'h-12 rounded-[14px] font-black text-white',
 
-                  confirmation.type ===
-                  'refund'
-                    ? 'bg-rose-600'
-                    : 'bg-blue-600',
+                  'bg-blue-600',
                 ].join(
                   ' ',
                 )}

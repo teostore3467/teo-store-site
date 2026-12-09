@@ -2,6 +2,7 @@ import AuthBrandLogo from '../../auth/AuthBrandLogo'
 import {
   useEffect,
   useState,
+  useRef,
   type FormEvent,
 } from 'react'
 
@@ -12,6 +13,8 @@ import {
 } from 'react-router-dom'
 
 import { supabase } from '../../../lib/supabase'
+import { useLanguage } from '../../../i18n/LanguageContext'
+import { safeAuthRedirect } from '../../auth/safeAuthRedirect'
 
 type LocationState = {
   from?: string
@@ -20,6 +23,10 @@ type LocationState = {
 function AdminLoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
+  const { language } = useLanguage()
+  const ar = language === 'ar'
+  const t = (a: string, f: string) => ar ? a : f
+  const submitting = useRef(false)
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -32,32 +39,17 @@ function AdminLoginPage() {
     let active = true
 
     const checkCurrentSession = async () => {
-      const {
-        data: userData,
-      } = await supabase.auth.getUser()
-
-      if (!active || !userData.user) {
-        if (active) {
-          setIsCheckingSession(false)
-        }
-
-        return
+      try {
+        const { data, error } = await supabase.auth.getUser()
+        if (!active) return
+        if (error || !data.user || data.user.is_anonymous === true) return
+        const result = await supabase.from('admin_users').select('user_id').eq('user_id', data.user.id).maybeSingle()
+        if (active) setAlreadyAdmin(!result.error && Boolean(result.data))
+      } catch {
+        if (active) setAlreadyAdmin(false)
+      } finally {
+        if (active) setIsCheckingSession(false)
       }
-
-      const {
-        data: adminRow,
-      } = await supabase
-        .from('admin_users')
-        .select('user_id')
-        .eq('user_id', userData.user.id)
-        .maybeSingle()
-
-      if (!active) {
-        return
-      }
-
-      setAlreadyAdmin(Boolean(adminRow))
-      setIsCheckingSession(false)
     }
 
     void checkCurrentSession()
@@ -71,73 +63,42 @@ function AdminLoginPage() {
     event: FormEvent<HTMLFormElement>,
   ) => {
     event.preventDefault()
-    if (isSubmitting) return
-
+    if (submitting.current) return
     if (!email.trim() || !password) {
-      setErrorMessage(
-        'Veuillez saisir votre e-mail et votre mot de passe.',
-      )
-
+      setErrorMessage(t('أدخل البريد الإلكتروني وكلمة المرور.', 'Veuillez saisir votre e-mail et votre mot de passe.'))
       return
     }
-
+    submitting.current = true
     setIsSubmitting(true)
     setErrorMessage('')
-
-    const {
-      data,
-      error,
-    } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-
-    })
-
-
-    if (error || !data.user) {
-      setErrorMessage(
-        'E-mail ou mot de passe incorrect.',
-      )
-
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+      if (error || !data.user || data.user.is_anonymous === true) {
+        setErrorMessage(t('تعذر تسجيل الدخول. تحقق من البيانات والاتصال.', 'Connexion impossible. Vérifiez vos identifiants et votre connexion.'))
+        return
+      }
+      const result = await supabase.from('admin_users').select('user_id').eq('user_id', data.user.id).maybeSingle()
+      if (result.error) {
+        setErrorMessage(t('تعذر التحقق من صلاحية الإدارة. أعد المحاولة.', 'Impossible de vérifier les droits administrateur. Réessayez.'))
+        return
+      }
+      if (!result.data) {
+        await supabase.auth.signOut({ scope: 'local' })
+        setErrorMessage(t('هذا الحساب غير مخوّل لدخول الإدارة.', 'Ce compte n’est pas autorisé à accéder au Dashboard TEO STORE.'))
+        return
+      }
+      const state = location.state as LocationState | null
+      const safe = safeAuthRedirect(typeof state?.from === 'string' ? state.from : null)
+      const path = safe.split(/[?#]/, 1)[0]
+      const destination = (path === '/admin' || path.startsWith('/admin/')) && path !== '/admin/login' ? safe : '/admin'
+      setPassword('')
+      navigate(destination, { replace: true })
+    } catch {
+      setErrorMessage(t('تعذر تسجيل الدخول أو التحقق من الصلاحية. أعد المحاولة.', 'Connexion ou vérification impossible. Réessayez.'))
+    } finally {
+      submitting.current = false
       setIsSubmitting(false)
-
-      return
     }
-
-    const {
-      data: adminRow,
-      error: adminError,
-    } = await supabase
-      .from('admin_users')
-      .select('user_id')
-      .eq('user_id', data.user.id)
-      .maybeSingle()
-
-    if (adminError || !adminRow) {
-      await supabase.auth.signOut()
-
-      setErrorMessage(
-        "Ce compte n'est pas autorisé à accéder au Dashboard TEO STORE.",
-      )
-
-      setIsSubmitting(false)
-
-      return
-    }
-
-    const state =
-      location.state as LocationState | null
-
-    const destination =
-      state?.from &&
-      state.from.startsWith('/admin') &&
-      state.from !== '/admin/login'
-        ? state.from
-        : '/admin'
-
-    navigate(destination, {
-      replace: true,
-    })
   }
 
   if (isCheckingSession) {
@@ -164,7 +125,7 @@ function AdminLoginPage() {
   }
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#050b16] px-4 py-10">
+    <main dir={ar ? 'rtl' : 'ltr'} className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#050b16] px-4 py-10">
       <div
         className="absolute inset-0 opacity-70"
         style={{
@@ -182,11 +143,11 @@ function AdminLoginPage() {
           </p>
 
           <h1 className="mt-2 text-2xl font-black tracking-[-0.03em] text-white">
-            Administration
+            {t('الإدارة', 'Administration')}
           </h1>
 
           <p className="mt-2 text-xs leading-5 text-white/45">
-            Accès réservé aux administrateurs autorisés.
+            {t('الدخول للمسؤولين المخوّلين فقط.', 'Accès réservé aux administrateurs autorisés.')}
           </p>
         </div>
 
@@ -196,7 +157,7 @@ function AdminLoginPage() {
         >
           <label className="block">
             <span className="text-[10px] font-black text-white/65">
-              E-mail administrateur
+              {t('البريد الإلكتروني للإدارة', 'E-mail administrateur')}
             </span>
 
             <input
@@ -213,7 +174,7 @@ function AdminLoginPage() {
 
           <label className="mt-4 block">
             <span className="text-[10px] font-black text-white/65">
-              Mot de passe
+              {t('كلمة المرور', 'Mot de passe')}
             </span>
 
             <input
@@ -229,7 +190,7 @@ function AdminLoginPage() {
           </label>
 
           {errorMessage && (
-            <div className="mt-4 rounded-xl border border-red-500/20 bg-red-500/10 p-3">
+            <div role="alert" className="mt-4 rounded-xl border border-red-500/20 bg-red-500/10 p-3">
               <p className="text-[10px] font-bold leading-5 text-red-300">
                 {errorMessage}
               </p>
@@ -249,12 +210,12 @@ function AdminLoginPage() {
           >
             {isSubmitting && <span aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent" />}
             {isSubmitting
-              ? 'Connexion...'
-              : 'Se connecter'}
+              ? t('جارٍ تسجيل الدخول…', 'Connexion...')
+              : t('تسجيل الدخول', 'Se connecter')}
           </button>
 
           <p className="mt-4 text-center text-[8px] leading-4 text-white/25">
-            TEO STORE · Secure Admin Access
+            TEO STORE · {t('دخول الإدارة', 'Accès administrateur')}
           </p>
         </form>
       </div>

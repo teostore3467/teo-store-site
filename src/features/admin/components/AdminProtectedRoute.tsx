@@ -20,7 +20,12 @@ function AdminProtectedRoute() {
     try {
       const { data, error } = await supabase.auth.getUser()
       if (generation.current !== version) return
-      if (error || !data.user) { userId.current = null; commit('denied'); return }
+      if (error) {
+        userId.current = null
+        commit(error.status === 401 || error.status === 403 || error.name === 'AuthSessionMissingError' ? 'denied' : 'error')
+        return
+      }
+      if (!data.user || data.user.is_anonymous === true) { userId.current = null; commit('denied'); return }
       userId.current = data.user.id
       const result = await supabase.from('admin_users').select('user_id').eq('user_id', data.user.id).maybeSingle()
       if (result.error) { commit('error'); return }
@@ -29,10 +34,16 @@ function AdminProtectedRoute() {
   }, [])
   useEffect(() => {
     let timer: number | undefined
+    const refresh = () => {
+      if (document.visibilityState === 'visible') void check()
+    }
+    const interval = window.setInterval(refresh, 60000)
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
     void check()
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'INITIAL_SESSION') return
-      if (!session || session.user.id !== userId.current) {
+      if (!session || session.user.id !== userId.current || session.user.is_anonymous === true) {
         ++generation.current
         setAccess('loading')
       }
@@ -42,6 +53,9 @@ function AdminProtectedRoute() {
     return () => {
       ++generation.current
       window.clearTimeout(timer)
+      window.clearInterval(interval)
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
       data.subscription.unsubscribe()
     }
   }, [check])

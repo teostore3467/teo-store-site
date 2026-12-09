@@ -1,5 +1,5 @@
-import WhatsAppPayment from '../components/WhatsAppPayment'
 import { copyText } from '../../../lib/copyText'
+import { TeoPrintableOrder } from '../components/TeoPrintableOrder'
 import {
   useCallback,
   useEffect,
@@ -543,6 +543,7 @@ type DigitalOrderRow = {
   payment_completion_note: string | null
 
   fulfillment_type: string | null
+  preparation_locked?: boolean
   fulfillment_status: string | null
 
   fulfillment_email: string | null
@@ -682,6 +683,16 @@ function normalizeStatus(
   return 'payment_review'
 }
 
+function readString(
+  value: unknown,
+  fallback = '',
+) {
+  return typeof value ===
+    'string'
+    ? value
+    : fallback
+}
+
 function getFileExtension(
   file: File,
 ) {
@@ -725,6 +736,25 @@ function getFileExtension(
   }
 
   return 'jpg'
+}
+
+function OrderSupportButton({orderId,orderNumber,ar}:{orderId:string;orderNumber:string;ar:boolean}) {
+  const navigate = useNavigate()
+  const [busy,setBusy] = useState(false)
+  const [error,setError] = useState(false)
+  const lock = useRef(false)
+  async function openChat() {
+    if (lock.current) return
+    lock.current = true; setBusy(true); setError(false)
+    try {
+      const {data,error} = await supabase.rpc('teo_create_conversation', {
+        p_subject: `TEO · ${orderNumber}`, p_category: 'order', p_order_id: orderId,
+      })
+      if (error || typeof data !== 'string' || !data) throw error || new Error('CHAT_UNAVAILABLE')
+      navigate(`/assistance?conversation=${encodeURIComponent(data)}`)
+    } catch { setError(true) } finally { lock.current = false; setBusy(false) }
+  }
+  return <div className="space-y-2"><button type="button" disabled={busy} onClick={()=>void openChat()} className="flex min-h-[46px] w-full items-center justify-center rounded-xl bg-blue-600 px-4 text-sm font-bold text-white disabled:opacity-50">{busy ? (ar?'جاري فتح المحادثة…':'Ouverture…') : (ar?'محادثة مباشرة حول الطلب':'Discuter de cette commande')}</button>{error&&<p role="alert" className="text-sm text-rose-600">{ar?'تعذر فتح المحادثة. أعد المحاولة.':'Conversation inaccessible. Réessayez.'}</p>}</div>
 }
 
 function DigitalOrderStatusPage() {
@@ -857,6 +887,24 @@ function DigitalOrderStatusPage() {
   const [
     isSubmittingCompletion,
     setIsSubmittingCompletion,
+  ] =
+    useState(false)
+
+  const [
+    paymentReceiverNumber,
+    setPaymentReceiverNumber,
+  ] =
+    useState('')
+
+  const [
+    isLoadingPaymentReceiver,
+    setIsLoadingPaymentReceiver,
+  ] =
+    useState(false)
+
+  const [
+    copiedPaymentNumber,
+    setCopiedPaymentNumber,
   ] =
     useState(false)
 
@@ -1018,6 +1066,7 @@ function DigitalOrderStatusPage() {
                 payment_completion_amount,
                 payment_completion_note,
                 fulfillment_type,
+                preparation_locked,
                 fulfillment_status,
                 fulfillment_email,
                 fulfillment_password,
@@ -1192,6 +1241,77 @@ function DigitalOrderStatusPage() {
       [],
     )
 
+  const loadPaymentReceiverNumber =
+    useCallback(
+      async (
+        order:
+          DigitalOrderRow,
+      ) => {
+        setPaymentReceiverNumber('')
+        setIsLoadingPaymentReceiver(true)
+
+        try {
+          if (
+            order.payment_method
+          ) {
+            const {
+              data,
+              error,
+            } =
+              await supabase
+                .from(
+                  'teo_checkout_payment_methods_v1',
+                )
+                .select(
+                  'payment_number',
+                )
+                .eq(
+                  'code',
+                  order.payment_method,
+                )
+                .maybeSingle()
+
+            if (
+              !error &&
+              data
+            ) {
+              const currentNumber =
+                readString(
+                  data.payment_number,
+                ).trim()
+
+              if (
+                currentNumber.length >
+                0
+              ) {
+                setPaymentReceiverNumber(
+                  currentNumber,
+                )
+
+                return
+              }
+            }
+
+            if (
+              error
+            ) {
+              console.warn(
+                'Unable to load payment receiver number:',
+                error,
+              )
+            }
+          }
+
+          setPaymentReceiverNumber('')
+        } finally {
+          setIsLoadingPaymentReceiver(
+            false,
+          )
+        }
+      },
+      [],
+    )
+
   useEffect(() => {
     setDigitalOrder(null)
     setShowPassword(false)
@@ -1201,6 +1321,7 @@ function DigitalOrderStatusPage() {
     setDisputeOpen(false)
     setPaymentCompletionOpen(false)
     setCompletionProofFile(null)
+    setPaymentReceiverNumber('')
     let mounted =
       true
 
@@ -1306,7 +1427,18 @@ function DigitalOrderStatusPage() {
       digitalOrder,
     )
 
-const reviewChannel =
+    if (
+      normalizeStatus(
+        digitalOrder.status,
+      ) ===
+      'payment_partial'
+    ) {
+      void loadPaymentReceiverNumber(
+        digitalOrder,
+      )
+    }
+
+    const reviewChannel =
       supabase
         .channel(
           `customer-review-${digitalOrder.id}-${Date.now()}`,
@@ -1344,6 +1476,7 @@ const reviewChannel =
     digitalOrder?.id,
     digitalOrder?.status,
     digitalOrder?.user_id,
+    loadPaymentReceiverNumber,
     loadReview,
   ])
 
@@ -1601,6 +1734,42 @@ const reviewChannel =
             isArabic
               ? 'تعذر النسخ.'
               : 'Impossible de copier.',
+        })
+      }
+    }
+
+  const handleCopyPaymentNumber =
+    async () => {
+      if (
+        !paymentReceiverNumber
+      ) {
+        return
+      }
+
+      try {
+        await copyText(paymentReceiverNumber)
+
+        setCopiedPaymentNumber(
+          true,
+        )
+
+        window.setTimeout(
+          () => {
+            setCopiedPaymentNumber(
+              false,
+            )
+          },
+          1800,
+        )
+      } catch {
+        showToast({
+          type:
+            'error',
+
+          message:
+            isArabic
+              ? 'تعذر نسخ رقم الدفع.'
+              : 'Impossible de copier le numéro de paiement.',
         })
       }
     }
@@ -1879,6 +2048,7 @@ const reviewChannel =
         !digitalOrder ||
         digitalOrder.status !== 'payment_partial' ||
         paymentCompletionSubmitted ||
+        !paymentReceiverNumber ||
         !completionSenderNumber
           .trim() ||
         !completionProofFile ||
@@ -2556,6 +2726,12 @@ html[data-teo-theme="dark"] .teo-order-status .teo-customer-delivery .teo-delive
 
           <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_320px]">
             <div className="min-w-0 space-y-4">
+              <section className="space-y-3 rounded-[20px] border border-blue-200 bg-white p-4 shadow-sm">
+                <TeoPrintableOrder key={digitalOrder.id} order={digitalOrder} ar={isArabic} />
+                <OrderSupportButton key={digitalOrder.id} orderId={digitalOrder.id} orderNumber={digitalOrder.order_number} ar={isArabic}/>
+                <p className="text-sm text-slate-600">{isArabic?'المحادثة مرتبطة بهذا الطلب مباشرة، ويمكنك الرجوع إليها من مركز الدعم.':'Cette conversation est liée à votre commande et reste disponible dans le centre d’assistance.'}</p>
+                {(digitalOrder.preparation_locked || ['processing','fulfillment_sent','completed','disputed'].includes(status) || ['preparing','sent','confirmed'].includes(digitalOrder.fulfillment_status??'') || Boolean(digitalOrder.fulfillment_sent_at)) ? <p className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">{isArabic?'بعد بدء التجهيز لا يمكن إلغاء الطلب أو استرداد المبلغ لمجرد تغيير الرأي. تبقى حقوق الضمان وعدم التسليم محفوظة.':'Après le début de la préparation, aucune annulation ni remboursement pour changement d’avis. Les droits liés à la garantie et à la non-livraison restent préservés.'}</p> : <p className="text-sm text-slate-600">{isArabic?'يمكنك التواصل مع الدعم بخصوص الإلغاء قبل بدء التجهيز.':'Contactez le support pour toute demande d’annulation avant le début de la préparation.'}</p>}
+              </section>
               {status === 'payment_confirmed' && <section className="rounded-[20px] border border-emerald-200 bg-emerald-50 p-5"><h2 className="text-lg font-black text-emerald-950">{isArabic ? 'تم تأكيد الدفع' : 'Paiement confirmé'}</h2><p className="mt-2 text-sm text-emerald-800">{isArabic ? 'تم التحقق من الدفع. انتظر تجهيز الخدمة.' : 'Votre paiement est validé. Le service sera préparé.'}</p></section>}
               {(status === 'cancelled' || status === 'refunded') && <section className="rounded-[20px] border border-rose-200 bg-rose-50 p-5"><h2 className="text-lg font-black text-rose-950">{status === 'refunded' ? (isArabic ? 'تم استرجاع المبلغ' : 'Commande remboursée') : (isArabic ? 'الطلب ملغى' : 'Commande annulée')}</h2>{digitalOrder.rejection_reason && <p className="mt-2 whitespace-pre-line text-sm text-rose-800">{digitalOrder.rejection_reason}</p>}{status==='refunded'&&<CustomerRefundReceipt key={digitalOrder.id} orderId={digitalOrder.id} ar={isArabic}/>}</section>}
               {status ===
@@ -2675,6 +2851,10 @@ html[data-teo-theme="dark"] .teo-order-status .teo-customer-delivery .teo-delive
 
                         setPaymentCompletionOpen(
                           true,
+                        )
+
+                        void loadPaymentReceiverNumber(
+                          digitalOrder,
                         )
                       }}
                       className="mt-4 min-h-[50px] w-full rounded-[14px] bg-orange-600 px-5 text-sm font-black text-white transition hover:bg-orange-500"
@@ -3333,7 +3513,7 @@ html[data-teo-theme="dark"] .teo-order-status .teo-customer-delivery .teo-delive
                     ? 'طلباتي'
                     : 'Mes commandes'}
                 </Link>
-                <Link to="/assistance" className="mt-2 flex min-h-[46px] items-center justify-center rounded-xl bg-blue-600 px-4 text-sm font-bold text-white">{isArabic ? 'التواصل مع الدعم' : 'Contacter le support'}</Link>
+                <div className="mt-2"><OrderSupportButton key={digitalOrder.id} orderId={digitalOrder.id} orderNumber={digitalOrder.order_number} ar={isArabic}/></div>
               </section>
             </aside>
           </div>
@@ -3392,7 +3572,50 @@ html[data-teo-theme="dark"] .teo-order-status .teo-customer-delivery .teo-delive
               </p>
             </div>
 
-            <WhatsAppPayment ar={isArabic} message={[isArabic ? 'مرحبًا TEO STORE 👋' : 'Bonjour TEO STORE 👋', '', isArabic ? 'أرغب في تسديد المبلغ المتبقي من طلبي.' : 'Je souhaite régler le solde de ma commande.', '', `📋 ${isArabic ? 'رقم الطلب' : 'N° de commande'} : ${digitalOrder.order_number}`, `💰 ${isArabic ? 'المبلغ المتبقي' : 'Solde à payer'} : ${formatAmount(amountRemaining, digitalOrder.currency)}`, '', isArabic ? 'يرجى إرسال وسيلة الدفع وبيانات التحويل. شكرًا لكم.' : 'Merci de me communiquer le moyen de paiement et les coordonnées de transfert.'].join('\n')}/>
+            <div className="mt-4 rounded-[18px] border border-blue-100 bg-blue-50 p-4">
+              <p className="text-xs font-black uppercase text-blue-500">
+                {isArabic
+                  ? 'رقم المستفيد'
+                  : 'Numéro bénéficiaire'}
+              </p>
+
+              {isLoadingPaymentReceiver ? (
+                <div className="mt-3 h-6 w-6 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" />
+              ) : paymentReceiverNumber ? (
+                <div className="mt-2 flex items-center justify-between gap-3">
+                  <p
+                    dir="ltr"
+                    className="break-all text-left text-lg font-black text-blue-950"
+                  >
+                    {
+                      paymentReceiverNumber
+                    }
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleCopyPaymentNumber()
+                    }
+                    className="shrink-0 rounded-[10px] bg-white px-3 py-2 text-xs font-black text-blue-600"
+                  >
+                    {copiedPaymentNumber
+                      ? isArabic
+                        ? 'تم النسخ ✓'
+                        : 'Copié ✓'
+                      : isArabic
+                        ? 'نسخ'
+                        : 'Copier'}
+                  </button>
+                </div>
+              ) : (
+                <p className="mt-2 text-xs font-semibold leading-5 text-rose-600">
+                  {isArabic
+                    ? 'تعذر العثور على رقم وسيلة الدفع. تواصل مع TEO STORE قبل إرسال أي مبلغ.'
+                    : 'Numéro de paiement indisponible. Contactez TEO STORE avant tout transfert.'}
+                </p>
+              )}
+            </div>
 
             <label className="mt-4 block">
               <span className="text-sm font-black text-slate-700">
@@ -3453,7 +3676,8 @@ html[data-teo-theme="dark"] .teo-order-status .teo-customer-delivery .teo-delive
                 isSubmittingCompletion ||
                 !completionSenderNumber
                   .trim() ||
-                !completionProofFile
+                !completionProofFile ||
+                !paymentReceiverNumber
               }
               className="mt-5 min-h-[50px] w-full rounded-[14px] bg-orange-600 px-5 text-sm font-black text-white disabled:bg-slate-200 disabled:text-slate-400"
             >

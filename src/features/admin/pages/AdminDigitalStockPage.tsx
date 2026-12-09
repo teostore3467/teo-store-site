@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../../lib/supabase'
+import { downloadReportCsv } from '../../../lib/reportCsv'
 
 type Lang = 'ar' | 'fr'
 type ItemType = 'account' | 'activation_code' | 'gift_card' | 'link' | 'other'
@@ -233,12 +234,14 @@ export default function AdminDigitalStockPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [lines, setLines] = useState('')
   const [saving, setSaving] = useState(false)
+  const [saveAttempted,setSaveAttempted]=useState(false)
   const [formError, setFormError] = useState('')
 
   const [items, setItems] = useState<StockItem[]>([])
   const [itemsLoading, setItemsLoading] = useState(false)
   const [itemsError, setItemsError] = useState('')
-  const [stockView, setStockView] = useState<'all' | 'empty' | 'available'>('all')
+  const [stockView, setStockView] = useState<'all' | 'empty' | 'available' | 'low'>('all')
+  const [lowThreshold,setLowThreshold] = useState(5)
   const [filter, setFilter] = useState<'all' | StockStatus>('all')
   const [pending, setPending] = useState<{ item: StockItem; action: Action } | null>(null)
   const [acting, setActing] = useState(false)
@@ -329,7 +332,19 @@ export default function AdminDigitalStockPage() {
 
   const searchValue = search.trim().toLowerCase()
 
-  const matchesStock = (p: Plan) => stockView === 'all' || (stockView === 'empty' ? Number(byPlan.get(p.id)?.available_count ?? 0) === 0 : Number(byPlan.get(p.id)?.available_count ?? 0) > 0)
+  const matchesStock = (p: Plan) => {
+    const count = Number(byPlan.get(p.id)?.available_count ?? 0)
+    return stockView === 'all' || (stockView === 'empty' ? count === 0 : stockView === 'low' ? Boolean(byPlan.get(p.id)) && count > 0 && count <= lowThreshold : count > 0)
+  }
+  function exportStock() {
+    if (loading || error) return
+    const rows = plans.filter(p => (!service || groups.find(g=>g.name===service)?.plans.some(x=>x.id===p.id)) && matchesStock(p) && [p.label,p.plan_key,p.digital_service_groups?.name,p.digital_service_groups?.digital_services?.name].filter(Boolean).join(' ').toLowerCase().includes(searchValue)).map(p=>{
+      const c=byPlan.get(p.id)
+      const count=(v:unknown)=>v==null||!Number.isFinite(Number(v))?null:Number(v)
+      return [p.digital_service_groups?.digital_services?.name??'',p.digital_service_groups?.name??'',p.label,p.id,count(c?.available_count),count(c?.reserved_count),count(c?.delivered_count),count(c?.disabled_count),c?'reported':'not_reported']
+    })
+    downloadReportCsv('TEO-stock-'+new Date().toISOString().slice(0,10),[['service','group','plan','plan_id','available','reserved','delivered','disabled','count_status'],...rows])
+  }
   const shownGroups = groups.filter(g =>
     g.plans.some(matchesStock) && [g.name, ...g.plans.map(p => p.label)]
       .join(' ')
@@ -365,7 +380,7 @@ export default function AdminDigitalStockPage() {
 
   const openAdd = (p: Plan) => {
     setPlan(p)
-    setView('add')
+    setView('add'); setSaveAttempted(false)
     setType('account')
     setMode('manual')
     setEmail('')
@@ -387,6 +402,7 @@ export default function AdminDigitalStockPage() {
 
   const close = () => {
     if (saving || acting) return
+    setSaveAttempted(false)
     setView(null)
     setPlan(null)
     setPending(null)
@@ -398,6 +414,7 @@ export default function AdminDigitalStockPage() {
 
   const save = async () => {
     if (!plan || saving) return
+    setSaveAttempted(true)
     setFormError('')
 
     let originals: string[] = []
@@ -580,9 +597,11 @@ export default function AdminDigitalStockPage() {
           aria-label={t.search}
           className="mt-4 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-blue-500"
         />
-        <div className="mt-3 grid grid-cols-3 gap-2">
-          {(['all', 'empty', 'available'] as const).map(v => <button key={v} type="button" aria-pressed={stockView === v} onClick={() => setStockView(v)} className={`rounded-lg border px-2 py-2 text-xs font-bold ${stockView === v ? 'bg-blue-600 text-white' : 'border-slate-200 text-slate-600'}`}>{v === 'all' ? (rtl ? 'الكل' : 'Tous') : v === 'empty' ? (rtl ? 'بلا مخزون' : 'Sans stock') : t.available}</button>)}
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {(['all', 'empty', 'available','low'] as const).map(v => <button key={v} type="button" aria-pressed={stockView === v} onClick={() => setStockView(v)} className={`rounded-lg border px-2 py-2 text-xs font-bold ${stockView === v ? 'bg-blue-600 text-white' : 'border-slate-200 text-slate-600'}`}>{v === 'all' ? (rtl ? 'الكل' : 'Tous') : v === 'empty' ? (rtl ? 'بلا مخزون' : 'Sans stock') : v === 'low' ? (rtl?'مخزون منخفض':'Stock faible') : t.available}</button>)}
         </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2"><label className="flex items-center gap-2 text-xs">{rtl?'حد العرض المنخفض (مؤقت)':'Seuil de consultation (temporaire)'}<input type="number" min={1} max={1000} step={1} value={lowThreshold} onChange={e=>{const v=Number(e.target.value);if(Number.isInteger(v)&&v>=1&&v<=1000)setLowThreshold(v)}} className="w-20 rounded-lg border px-2 py-2"/></label><button type="button" disabled={loading||Boolean(error)} onClick={exportStock} className="rounded-lg border border-blue-500 px-3 py-2 text-xs font-bold text-blue-600 disabled:opacity-50">{rtl?'تصدير المخزون CSV':'Exporter le stock CSV'}</button></div>
+        <p className="mt-2 text-xs text-slate-500">{rtl?'التصدير للبيانات المحملة حسب المرشحات فقط، دون كلمات مرور أو أكواد. الحد للعرض وليس تنبيهًا دائمًا.':'Export des données chargées selon les filtres, sans mots de passe ni codes. Ce seuil est un filtre, pas une alerte permanente.'}</p>
         {!loading && !error && <p className="mt-2 text-xs text-slate-500">{plans.filter(p => Number(byPlan.get(p.id)?.available_count ?? 0) === 0).length} / {plans.length} {rtl ? 'باقة دون عناصر متاحة في المخزون الرقمي (لا يعني عدم توفر الخدمة اليدوية).' : 'plans sans stock numérique disponible (la vente manuelle peut rester possible).'}</p>}
       </section>
 
@@ -779,7 +798,7 @@ export default function AdminDigitalStockPage() {
                             autoComplete="off"
                             value={email}
                             disabled={saving}
-                            onChange={e => setEmail(e.target.value)}
+                            onChange={e => {setSaveAttempted(false);setEmail(e.target.value)}}
                             className="mt-2 w-full rounded-xl border border-slate-200 p-3 font-mono text-sm"
                           />
                         </label>
@@ -793,7 +812,7 @@ export default function AdminDigitalStockPage() {
                               spellCheck={false}
                               value={password}
                               disabled={saving}
-                              onChange={e => setPassword(e.target.value)}
+                              onChange={e => {setSaveAttempted(false);setPassword(e.target.value)}}
                               className="min-w-0 flex-1 rounded-xl border border-slate-200 p-3 font-mono text-sm"
                             />
                             <button
@@ -815,7 +834,7 @@ export default function AdminDigitalStockPage() {
                           spellCheck={false}
                           value={lines}
                           disabled={saving}
-                          onChange={e => setLines(e.target.value)}
+                          onChange={e => {setSaveAttempted(false);setLines(e.target.value)}}
                           placeholder={
                             type === 'link'
                               ? 'https://example.com/activate'
@@ -966,8 +985,10 @@ export default function AdminDigitalStockPage() {
                   disabled={saving}
                   onClick={() => void save()}
                   className={`${buttonBase} flex-1 bg-blue-600 text-white`}
+                  aria-busy={saving}
+                  style={{backgroundColor:saving?'#64748b':saveAttempted&&formError?'#b45309':undefined}}
                 >
-                  {saving ? t.saving : t.save}
+                  {saving ? t.saving : saveAttempted&&formError ? t.retry : t.save}
                 </button>
               )}
               <button

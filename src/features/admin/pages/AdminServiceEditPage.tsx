@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from 'react'
 
@@ -928,6 +929,7 @@ export default function AdminServiceEditPage() {
       value:
         ServiceRow[K],
     ) => {
+      setLegacySave(old=>{const next={...old};delete next['service:'+service?.id];return next})
       setService(
         (
           current,
@@ -942,6 +944,10 @@ export default function AdminServiceEditPage() {
       )
     }
 
+  const [legacySave,setLegacySave]=useState<Record<string,{snapshot:string;status:'success'|'warning'}>>({})
+  const legacySaveLock=useRef(new Set<string>())
+  const saveState=(key:string,value:unknown)=>legacySave[key]?.snapshot===JSON.stringify(value)?legacySave[key].status:'idle'
+  const saveStyle=(state:string,busy:boolean)=>busy?{backgroundColor:'#64748b',opacity:1}:state==='success'?{backgroundColor:'#15803d',opacity:1}:state==='warning'?{backgroundColor:'#b45309',opacity:1}:undefined
   const handleSaveService =
     async () => {
       if (
@@ -967,12 +973,18 @@ export default function AdminServiceEditPage() {
         return
       }
 
+      const key='service:'+service.id
+      if (legacySaveLock.current.has(key)) return
+      legacySaveLock.current.add(key)
+      const snapshot=JSON.stringify(service)
+      setLegacySave(old=>{const next={...old};delete next[key];return next})
       setIsSavingService(
         true,
       )
+      try {
 
       const {
-        error,
+        data, error,
       } =
         await supabase
           .from(
@@ -1006,20 +1018,15 @@ export default function AdminServiceEditPage() {
           )
           .select('id').single()
 
-      setIsSavingService(
-        false,
-      )
-
-      if (
-        error
-      ) {
+      if (error || !data) {
+        setLegacySave(old=>({...old,[key]:{snapshot,status:'warning'}}))
         showToast({
           type:
             'error',
           title:
             'Enregistrement impossible',
           message:
-            error.message,
+            error?.message ?? 'Enregistrement non confirmé',
         })
         return
       }
@@ -1031,6 +1038,14 @@ export default function AdminServiceEditPage() {
           'Service enregistré',
       })
 
+      setLegacySave(old=>({...old,[key]:{snapshot,status:'success'}}))
+      } catch (e) {
+        setLegacySave(old=>({...old,[key]:{snapshot,status:'warning'}}))
+        showToast({type:'error',title:tr('Enregistrement non confirmé','لم يتأكد الحفظ'),message:String((e as {message?:string})?.message??e)})
+      } finally {
+        legacySaveLock.current.delete(key)
+        setIsSavingService (false)
+      }
       // Keep other unsaved fields in the editor.
     }
 
@@ -1161,10 +1176,16 @@ export default function AdminServiceEditPage() {
       if (!group.name.trim() || !group.short_name.trim() || [group.delivery_minutes,group.warranty_days,group.validity_days].some(n=>n!=null&&(!Number.isSafeInteger(n)||n<0))) {
         showToast({type:'error',title:tr('Vérifiez les valeurs du produit','تحقق من بيانات المنتج')}); return
       }
+      const key='group:'+group.id
+      if (legacySaveLock.current.has(key)) return
+      legacySaveLock.current.add(key)
+      const snapshot=JSON.stringify(group)
+      setLegacySave(old=>{const next={...old};delete next[key];return next})
       setSavingGroupId(group.id)
+      try {
 
       const {
-        error,
+        data, error,
       } =
         await supabase
           .from(
@@ -1210,20 +1231,15 @@ export default function AdminServiceEditPage() {
           )
           .select('id').single()
 
-      setSavingGroupId(
-        null,
-      )
-
-      if (
-        error
-      ) {
+      if (error || !data) {
+        setLegacySave(old=>({...old,[key]:{snapshot,status:'warning'}}))
         showToast({
           type:
             'error',
           title:
             'Groupe non enregistré',
           message:
-            error.message,
+            error?.message ?? 'Enregistrement non confirmé',
         })
         return
       }
@@ -1235,6 +1251,14 @@ export default function AdminServiceEditPage() {
           'Groupe enregistré',
       })
 
+      setLegacySave(old=>({...old,[key]:{snapshot,status:'success'}}))
+      } catch (e) {
+        setLegacySave(old=>({...old,[key]:{snapshot,status:'warning'}}))
+        showToast({type:'error',title:tr('Enregistrement non confirmé','لم يتأكد الحفظ'),message:String((e as {message?:string})?.message??e)})
+      } finally {
+        legacySaveLock.current.delete(key)
+        setSavingGroupId(null)
+      }
       // Keep other unsaved fields in the editor.
     }
 
@@ -1244,6 +1268,7 @@ export default function AdminServiceEditPage() {
       patch:
         Partial<GroupWithPlans>,
     ) => {
+      setLegacySave(old=>{const next={...old};delete next['group:'+groupId];return next})
       setGroups(
         (
           current,
@@ -1427,6 +1452,7 @@ export default function AdminServiceEditPage() {
       patch:
         Partial<PlanRow>,
     ) => {
+      setLegacySave(old=>{const next={...old};delete next['plan:'+planId];return next})
       setGroups(
         (
           current,
@@ -1490,10 +1516,16 @@ export default function AdminServiceEditPage() {
       if ((plan.old_price != null && (!Number.isFinite(Number(plan.old_price)) || Number(plan.old_price)<Number(plan.price))) || (plan.duration_value == null) !== !plan.duration_unit || (plan.duration_value != null && (!Number.isSafeInteger(plan.duration_value)||plan.duration_value<=0))) {
         showToast({type:'error',title:tr('Vérifiez la durée et le prix barré','تحقق من المدة والسعر القديم')}); return
       }
+      const key='plan:'+plan.id
+      if (legacySaveLock.current.has(key)) return
+      legacySaveLock.current.add(key)
+      const snapshot=JSON.stringify(plan)
+      setLegacySave(old=>{const next={...old};delete next[key];return next})
       setSavingPlanId(plan.id)
+      try {
 
       const {
-        error,
+        data, error,
       } =
         await supabase
           .from(
@@ -1535,20 +1567,15 @@ export default function AdminServiceEditPage() {
           )
           .select('id').single()
 
-      setSavingPlanId(
-        null,
-      )
-
-      if (
-        error
-      ) {
+      if (error || !data) {
+        setLegacySave(old=>({...old,[key]:{snapshot,status:'warning'}}))
         showToast({
           type:
             'error',
           title:
             'Plan non enregistré',
           message:
-            error.message,
+            error?.message ?? 'Enregistrement non confirmé',
         })
         return
       }
@@ -1560,6 +1587,14 @@ export default function AdminServiceEditPage() {
           'Plan enregistré',
       })
 
+      setLegacySave(old=>({...old,[key]:{snapshot,status:'success'}}))
+      } catch (e) {
+        setLegacySave(old=>({...old,[key]:{snapshot,status:'warning'}}))
+        showToast({type:'error',title:tr('Enregistrement non confirmé','لم يتأكد الحفظ'),message:String((e as {message?:string})?.message??e)})
+      } finally {
+        legacySaveLock.current.delete(key)
+        setSavingPlanId(null)
+      }
       // Keep other unsaved fields in the editor.
     }
 
@@ -1735,9 +1770,8 @@ export default function AdminServiceEditPage() {
             </div>
           </div>
           {detailsTab === 'general' && <button type="button" onClick={() => void handleSaveService()} disabled={isSavingService}
-            className="min-h-11 shrink-0 rounded-xl bg-blue-600 px-5 text-sm font-black text-white hover:bg-blue-700 disabled:opacity-50">
-            {isSavingService ? tr('Enregistrement…','جارٍ الحفظ…') : tr('Enregistrer le service','حفظ الخدمة')}
-          </button>}
+            style={saveStyle(saveState('service:'+service.id,service),isSavingService)} aria-busy={isSavingService} className="min-h-11 shrink-0 rounded-xl bg-blue-600 px-5 text-sm font-black text-white hover:bg-blue-700 disabled:opacity-50">{ isSavingService?tr('Enregistrement…','جارٍ الحفظ…'):saveState('service:'+service.id,service)==='success'?tr('✓ Enregistré','✓ تم الحفظ'):saveState('service:'+service.id,service)==='warning'?tr('Non confirmé','لم يتأكد الحفظ'):tr('Enregistrer','حفظ')}
+</button>}
         </div>
         <div className="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-4" role="tablist" aria-label="Sections du service">
           <button type="button" role="tab" aria-selected={detailsTab === 'general'} onClick={() => setDetailsTab('general')}
@@ -1784,7 +1818,7 @@ export default function AdminServiceEditPage() {
 
       )}
 
-      {detailsTab === 'catalog' && <SmartCatalogV4 service={service} groups={groups} ar={ar} reload={loadService} openLegacy={()=>setDetailsTab('legacy')}/> }
+      {detailsTab === 'catalog' && <SmartCatalogV4 service={service} groups={groups} ar={ar} reload={loadService} onSaved={title=>showToast({type:'success',title})} openLegacy={()=>setDetailsTab('legacy')}/> }
       {detailsTab === 'legacy' && (
       <section className="mt-6">
         <div className="mb-4 flex items-end justify-between gap-4">
@@ -1917,13 +1951,9 @@ export default function AdminServiceEditPage() {
                           savingGroupId ===
                           group.id
                         }
-                        className="h-11 rounded-[12px] bg-slate-950 px-4 text-sm font-black text-white disabled:opacity-50"
-                      >
-                        {savingGroupId ===
-                        group.id
-                          ? 'Enregistrement...'
-                          : 'Enregistrer'}
-                      </button>
+                        style={saveStyle(saveState('group:'+group.id,group),savingGroupId===group.id)} aria-busy={savingGroupId===group.id} className="h-11 rounded-[12px] bg-slate-950 px-4 text-sm font-black text-white disabled:opacity-50"
+                      >{ savingGroupId===group.id?tr('Enregistrement…','جارٍ الحفظ…'):saveState('group:'+group.id,group)==='success'?tr('✓ Enregistré','✓ تم الحفظ'):saveState('group:'+group.id,group)==='warning'?tr('Non confirmé','لم يتأكد الحفظ'):tr('Enregistrer','حفظ')}
+</button>
 
                       <button
                         type="button"
@@ -2006,7 +2036,8 @@ export default function AdminServiceEditPage() {
                       {(['delivery_minutes','warranty_days','validity_days'] as const).map(field=><label key={field} className="text-sm font-bold">{field==='delivery_minutes'?tr('Délai de livraison','مدة التسليم'):field==='warranty_days'?tr('Garantie (jours)','الضمان بالأيام'):tr('Validité (jours)','الصلاحية بالأيام')}{field==='delivery_minutes'?<DeliveryInput value={group[field]} onChange={v=>updateGroup(group.id,{delivery_minutes:v})} ar={ar}/>:<input type="number" min="0" step="1" value={group[field]??''} onChange={e=>updateGroup(group.id,{[field]:e.target.value===''?null:Number(e.target.value)})} className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3"/>}</label>)}
                     </div>
                     <label className="block text-sm font-bold">{tr('Garantie intégrale','الضمان طوال الاشتراك')}<select value={group.warranty_full_subscription==null?'inherit':String(group.warranty_full_subscription)} onChange={e=>updateGroup(group.id,{warranty_full_subscription:e.target.value==='inherit'?null:e.target.value==='true'})} className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3"><option value="inherit">{tr('Hériter','اعتماد الخدمة الأم')}</option><option value="true">{tr('Oui','نعم')}</option><option value="false">{tr('Non','لا')}</option></select></label>
-                    <button type="button" disabled={!!imageBusy || !!savingGroupId} onClick={()=>void handleSaveGroup(group)} className="w-full rounded-xl bg-blue-600 px-4 py-3 font-bold text-white disabled:opacity-50">{tr('Enregistrer le produit','حفظ المنتج')}</button>
+                    <button type="button" disabled={!!imageBusy || !!savingGroupId} onClick={()=>void handleSaveGroup(group)} style={saveStyle(saveState('group:'+group.id,group),savingGroupId===group.id)} aria-busy={savingGroupId===group.id} className="w-full rounded-xl bg-blue-600 px-4 py-3 font-bold text-white disabled:opacity-50">{ savingGroupId===group.id?tr('Enregistrement…','جارٍ الحفظ…'):saveState('group:'+group.id,group)==='success'?tr('✓ Enregistré','✓ تم الحفظ'):saveState('group:'+group.id,group)==='warning'?tr('Non confirmé','لم يتأكد الحفظ'):tr('Enregistrer','حفظ')}
+</button>
                   </div>
                 </details>
 
@@ -2165,13 +2196,9 @@ export default function AdminServiceEditPage() {
                                     savingPlanId ===
                                     plan.id
                                   }
-                                  className="h-11 rounded-[12px] bg-blue-600 px-4 text-sm font-black text-white disabled:opacity-50"
-                                >
-                                  {savingPlanId ===
-                                  plan.id
-                                    ? 'Enregistrement...'
-                                    : 'Enregistrer'}
-                                </button>
+                                  style={saveStyle(saveState('plan:'+plan.id,plan),savingPlanId===plan.id)} aria-busy={savingPlanId===plan.id} className="h-11 rounded-[12px] bg-blue-600 px-4 text-sm font-black text-white disabled:opacity-50"
+                                >{ savingPlanId===plan.id?tr('Enregistrement…','جارٍ الحفظ…'):saveState('plan:'+plan.id,plan)==='success'?tr('✓ Enregistré','✓ تم الحفظ'):saveState('plan:'+plan.id,plan)==='warning'?tr('Non confirmé','لم يتأكد الحفظ'):tr('Enregistrer','حفظ')}
+</button>
 
                                 <button
                                   type="button"
@@ -2782,7 +2809,7 @@ export default function AdminServiceEditPage() {
 }
 
 
-function CommonProductEditor({group,ar,onClose,reload}:{group:GroupWithPlans;ar:boolean;onClose:()=>void;reload:()=>Promise<void>}) {
+function CommonProductEditor({group,ar,onClose,reload,onSaved}:{group:GroupWithPlans;ar:boolean;onClose:()=>void;reload:()=>Promise<void>;onSaved:(title:string)=>void}) {
   const t=(fr:string,a:string)=>ar?a:fr
   const [form,setForm]=useState({name_ar:group.name_ar??'',name_fr:group.name_fr??group.name,short_name_ar:group.short_name_ar??'',short_name_fr:group.short_name_fr??group.short_name,description_ar:group.description_ar??'',description_fr:group.description_fr??group.description??'',instructions_ar:group.instructions_ar??'',instructions_fr:group.instructions_fr??'',description_enabled:group.description_enabled??true,instructions_enabled:group.instructions_enabled??true})
   const [busy,setBusy]=useState(false)
@@ -2796,7 +2823,7 @@ function CommonProductEditor({group,ar,onClose,reload}:{group:GroupWithPlans;ar:
     try{
       const {error,data}=await supabase.from('digital_service_groups').update({name:form.name_fr.trim(),name_ar:form.name_ar.trim(),name_fr:form.name_fr.trim(),short_name:form.short_name_fr.trim()||form.name_fr.trim(),short_name_ar:form.short_name_ar.trim()||form.name_ar.trim(),short_name_fr:form.short_name_fr.trim()||form.name_fr.trim(),description:form.description_fr.trim()||null,description_ar:form.description_ar.trim()||null,description_fr:form.description_fr.trim()||null,instructions_ar:form.instructions_ar.trim()||null,instructions_fr:form.instructions_fr.trim()||null,description_enabled:form.description_enabled,instructions_enabled:form.instructions_enabled}).eq('id',group.id).eq('service_id',group.service_id).select('id').single()
       if(error||!data)throw error??new Error('PRODUCT_SAVE_NOT_CONFIRMED')
-      setSaved(true);setMessage(t('Informations enregistrées.','تم حفظ المعلومات.'));await reload();onClose()
+      setSaved(true);setMessage(t('Informations enregistrées.','تم حفظ المعلومات.'));onSaved(t('Informations enregistrées.','تم حفظ المعلومات.'));await reload();onClose()
     }catch(e){setMessage(String((e as {message?:string})?.message??e))}finally{setBusy(false)}
   }
   return <section className="mt-5 space-y-4 rounded-2xl border p-4" dir={ar?'rtl':'ltr'}>
@@ -2807,14 +2834,14 @@ function CommonProductEditor({group,ar,onClose,reload}:{group:GroupWithPlans;ar:
       {(['description_fr','description_ar','instructions_fr','instructions_ar'] as const).map(key=><label className="block" key={key}>{key==='description_fr'?t('Description FR','الوصف بالفرنسية'):key==='description_ar'?t('Description AR','الوصف بالعربية'):key==='instructions_fr'?t('Instructions FR','التعليمات بالفرنسية'):t('Instructions AR','التعليمات بالعربية')}<textarea rows={5} className={input} dir={key.endsWith('_ar')?'rtl':'ltr'} value={form[key]} onChange={e=>setForm(old=>({...old,[key]:e.target.value}))}/></label>)}
       <label className="flex gap-2"><input type="checkbox" checked={form.description_enabled} onChange={e=>setForm(old=>({...old,description_enabled:e.target.checked}))}/>{t('Afficher la description','إظهار الوصف')}</label>
       <label className="flex gap-2"><input type="checkbox" checked={form.instructions_enabled} onChange={e=>setForm(old=>({...old,instructions_enabled:e.target.checked}))}/>{t('Afficher les instructions','إظهار التعليمات')}</label>
-      <button type="button" onClick={()=>void saveCommon()} disabled={busy||saved} className="w-full rounded-xl bg-blue-600 p-3 font-bold text-white disabled:opacity-50">{busy?t('Enregistrement…','جارٍ الحفظ…'):t('Enregistrer les informations','حفظ المعلومات')}</button>
+      <button type="button" onClick={()=>void saveCommon()} disabled={busy||saved} aria-busy={busy} style={busy?{backgroundColor:'#64748b',opacity:1}:saved?{backgroundColor:'#15803d',opacity:1}:undefined} className="w-full rounded-xl bg-blue-600 p-3 font-bold text-white disabled:opacity-50">{busy?t('Enregistrement…','جارٍ الحفظ…'):saved?t('✓ Enregistré','✓ تم الحفظ'):t('Enregistrer les informations','حفظ المعلومات')}</button>
     </fieldset>{message&&<p role="status" className="break-words text-sm">{message}</p>}
   </section>
 }
 
 type FinanceDraft = {amount:number;currency:string;margin:number;extra_mru:number;rate:number;rounding:number} | null | 'invalid'
 
-function IndependentPlanEditor({group,plan,ar,onClose,reload}:{group:GroupWithPlans;plan?:PlanRow;ar:boolean;onClose:()=>void;reload:()=>Promise<void>}) {
+function IndependentPlanEditor({group,plan,ar,onClose,reload,onSaved}:{group:GroupWithPlans;plan?:PlanRow;ar:boolean;onClose:()=>void;reload:()=>Promise<void>;onSaved:(title:string)=>void}) {
   const t=(f:string,a:string)=>ar?a:f
   const input='mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white'
   const units:Record<string,[string,string]>={minutes:['min','دقيقة'],hours:['h','ساعة'],days:['jour','يوم'],weeks:['semaine','أسبوع'],months:['mois','شهر'],years:['an','سنة']}
@@ -2854,7 +2881,7 @@ function IndependentPlanEditor({group,plan,ar,onClose,reload}:{group:GroupWithPl
       const result=await supabase.rpc('admin_save_independent_plan_v7',{p_group_id:group.id,p_plan_id:plan?.id??null,p_plan:payload,p_plan_key:requestKey,p_sort_order:Math.max(-1,...group.plans.map(p=>Number(p.sort_order)||0))+1,p_cost:finance})
       if(result.error||result.data?.success!==true)throw result.error??new Error('PLAN_SAVE_NOT_CONFIRMED')
       setSaved(true)
-      setMessage(t('Forfait enregistré.','تم حفظ الباقة.'))
+      setMessage(t('Forfait enregistré.','تم حفظ الباقة.'));onSaved(t('Forfait enregistré.','تم حفظ الباقة.'))
       await reload()
       onClose()
     }catch(e){setMessage(String((e as {message?:string})?.message??e))}finally{setBusy(false)}
@@ -2879,14 +2906,14 @@ function IndependentPlanEditor({group,plan,ar,onClose,reload}:{group:GroupWithPl
     <div className="space-y-3 rounded-xl border p-3"><h3 className="font-bold">{t('Contenu spécifique du forfait','محتوى خاص بالباقة')}</h3><p className="text-xs">{t('Laissez vide pour utiliser le contenu par défaut.','اترك الحقل فارغًا لاستخدام المحتوى الافتراضي.')}</p>{(['description_fr','description_ar','instructions_fr','instructions_ar'] as const).map(k=><label key={k} className="block">{k.startsWith('description')?t('Description','الوصف'):t('Instructions','التعليمات')} — {k.endsWith('_ar')?'AR':'FR'}<textarea className={input} rows={3} dir={k.endsWith('_ar')?'rtl':'ltr'} value={content[k]} onChange={e=>setContent(o=>({...o,[k]:e.target.value}))}/></label>)}</div>
     <label className="flex gap-2"><input type="checkbox" checked={active} onChange={e=>setActive(e.target.checked)}/>{t('Publier ce forfait','نشر هذه الباقة')}</label>
     <label className="flex gap-2"><input type="checkbox" checked={popular} onChange={e=>setPopular(e.target.checked)}/>{t('Populaire','شائعة')}</label>
-    <button type="button" disabled={busy||saved} onClick={()=>void savePlan()} className="w-full rounded-xl bg-blue-600 p-3 font-bold text-white disabled:opacity-50">{busy?t('Enregistrement…','جارٍ الحفظ…'):t('Enregistrer le forfait','حفظ الباقة')}</button>
+    <button type="button" disabled={busy||saved} onClick={()=>void savePlan()} aria-busy={busy} style={busy?{backgroundColor:'#64748b',opacity:1}:saved?{backgroundColor:'#15803d',opacity:1}:undefined} className="w-full rounded-xl bg-blue-600 p-3 font-bold text-white disabled:opacity-50">{busy?t('Enregistrement…','جارٍ الحفظ…'):saved?t('✓ Enregistré','✓ تم الحفظ'):t('Enregistrer le forfait','حفظ الباقة')}</button>
     </fieldset>
     {message&&<p role="status" className="break-words text-sm">{message}</p>}
   </section>
 }
 
-function ServiceDefaultsEditor({service,ar,reload}:{service:ServiceRow;ar:boolean;reload:()=>Promise<void>}){
- const [values,setValues]=useState({description_ar:service.description_ar??'',description_fr:service.description_fr??'',instructions_ar:service.instructions_ar??'',instructions_fr:service.instructions_fr??''});const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');const save=async()=>{if(busy)return;setBusy(true);try{const {data,error}=await supabase.from('digital_services').update(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,v.trim()||null]))).eq('id',service.id).select('id').single();if(error||!data)throw error??new Error('SAVE_FAILED');await reload();setMessage(ar?'تم الحفظ':'Enregistré')}catch(e){setMessage(String((e as {message?:string})?.message??e))}finally{setBusy(false)}};return <details className="rounded-xl border p-3"><summary className="cursor-pointer font-bold">{ar?'الوصف والتعليمات الافتراضية للخدمة':'Contenu par défaut du service'}</summary><fieldset disabled={busy} className="mt-3 space-y-3">{(['description_fr','description_ar','instructions_fr','instructions_ar'] as const).map(k=><label className="block text-sm" key={k}>{k.startsWith('description')?(ar?'الوصف':'Description'):(ar?'التعليمات':'Instructions')} — {k.endsWith('_ar')?'AR':'FR'}<textarea dir={k.endsWith('_ar')?'rtl':'ltr'} rows={3} className="mt-1 w-full rounded-xl border p-3 dark:bg-slate-800" value={values[k]} onChange={e=>setValues(o=>({...o,[k]:e.target.value}))}/></label>)}<button type="button" onClick={()=>void save()} className="rounded-xl bg-blue-600 p-3 text-white">{ar?'حفظ الافتراضيات':'Enregistrer les valeurs par défaut'}</button>{message&&<p role="status">{message}</p>}</fieldset></details>
+function ServiceDefaultsEditor({service,ar,reload,onSaved}:{service:ServiceRow;ar:boolean;reload:()=>Promise<void>;onSaved:(title:string)=>void}){
+ const [values,setValues]=useState({description_ar:service.description_ar??'',description_fr:service.description_fr??'',instructions_ar:service.instructions_ar??'',instructions_fr:service.instructions_fr??''});const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');const [savedKey,setSavedKey]=useState('');const currentKey=JSON.stringify(values);const save=async()=>{if(busy||savedKey===currentKey)return;setBusy(true);setSavedKey('');setMessage('');try{const {data,error}=await supabase.from('digital_services').update(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,v.trim()||null]))).eq('id',service.id).select('id').single();if(error||!data)throw error??new Error('SAVE_FAILED');setSavedKey(currentKey);setMessage(ar?'تم الحفظ':'Enregistré');onSaved(ar?'تم الحفظ':'Enregistré');await reload()}catch(e){setMessage(String((e as {message?:string})?.message??e))}finally{setBusy(false)}};return <details className="rounded-xl border p-3"><summary className="cursor-pointer font-bold">{ar?'الوصف والتعليمات الافتراضية للخدمة':'Contenu par défaut du service'}</summary><fieldset disabled={busy} className="mt-3 space-y-3">{(['description_fr','description_ar','instructions_fr','instructions_ar'] as const).map(k=><label className="block text-sm" key={k}>{k.startsWith('description')?(ar?'الوصف':'Description'):(ar?'التعليمات':'Instructions')} — {k.endsWith('_ar')?'AR':'FR'}<textarea dir={k.endsWith('_ar')?'rtl':'ltr'} rows={3} className="mt-1 w-full rounded-xl border p-3 dark:bg-slate-800" value={values[k]} onChange={e=>{setSavedKey('');setValues(o=>({...o,[k]:e.target.value}))}}/></label>)}<button type="button" onClick={()=>void save()} disabled={busy||savedKey===currentKey} className="rounded-xl bg-blue-600 p-3 text-white" style={busy?{backgroundColor:'#64748b'}:savedKey===currentKey?{backgroundColor:'#15803d'}:undefined}>{busy?(ar?'جارٍ الحفظ…':'Enregistrement…'):savedKey===currentKey?(ar?'✓ تم الحفظ':'✓ Enregistré'):ar?'حفظ الافتراضيات':'Enregistrer les valeurs par défaut'}</button>{message&&<p role="status">{message}</p>}</fieldset></details>
 }
 
 function PricingBox({ar,planId,currentPrice,onPrice,onFinance}:{ar:boolean;planId?:string|null;currentPrice:string;onPrice:(price:string)=>void;onFinance:(value:FinanceDraft)=>void}) {
@@ -2912,7 +2939,7 @@ function PricingBox({ar,planId,currentPrice,onPrice,onFinance}:{ar:boolean;planI
  return <div className="mb-4 rounded-xl border p-3 space-y-3"><h4 className="font-black">TEO Smart Pricing</h4><p className="text-xs opacity-75">{settings?`1 USD = ${rate} MRU · ${t('Arrondi','تقريب')}: ${round} MRU`:t('Chargement des paramètres…','جاري تحميل الإعدادات…')}</p>{error&&<p role="alert" className="text-xs text-red-600">{error}</p>}{savedCost!==null&&<p className="text-sm font-semibold">{t('Coût déjà enregistré','التكلفة المسجلة حاليًا')}: {savedCost.toFixed(2)} MRU</p>}<div className="grid grid-cols-2 gap-2"><label>{t('Devise','العملة')}<select className={field} value={currency} onChange={e=>setCurrency(e.target.value)}><option>USD</option><option>MRU</option></select></label><label>{t('Coût d’achat','تكلفة الشراء')}<input className={field} type="number" min="0" step="any" value={cost} onChange={e=>setCost(e.target.value)}/></label><label>{t('Marge %','هامش الربح %')}<input className={field} type="number" min="0" max="99.99" step="any" value={margin} onChange={e=>setMargin(e.target.value)}/></label><label>{t('Frais MRU','مصاريف MRU')}<input className={field} type="number" min="0" step="0.01" value={fees} onChange={e=>setFees(e.target.value)}/></label></div>{valid&&<div className="rounded-lg bg-blue-50 dark:bg-blue-950 p-3"><p>{t('Coût total','إجمالي التكلفة')}: {total.toFixed(2)} MRU</p><p>{t('Bénéfice brut estimé','الربح الإجمالي المتوقع')}: {(price-total).toFixed(2)} MRU</p><strong className="text-xl">{price} MRU</strong></div>}<button type="button" disabled={!valid||!Number.isFinite(price)||price<=0} onClick={()=>{onPrice(String(price));setAppliedKey(priceKey)}} className={`w-full rounded-xl p-3 font-bold text-white transition-colors disabled:opacity-50 ${applied?'bg-emerald-600':'bg-blue-600'}`} style={applied?{backgroundColor:'#15803d'}:undefined}>{applied?t('✓ Prix appliqué','✓ تم تطبيق السعر'):t('Appliquer le prix','اعتماد السعر')}</button>{applied&&<p role="status" className="text-sm font-bold text-emerald-500">{t('Prix appliqué au formulaire. Enregistrez le forfait pour confirmer.','تم تطبيق السعر على النموذج. احفظ الباقة لتأكيد التعديل.')}</p>}<p className="text-xs opacity-75">{t('Le coût saisi sera enregistré avec le forfait. Laissez le coût vide pour conserver le coût existant. Le prix actuel ne change que sur votre action.','تُحفظ التكلفة المدخلة مع الباقة. اتركها فارغة للإبقاء على التكلفة السابقة. لا يتغير السعر الحالي إلا باختيارك.')}</p></div>
 }
 
-function SmartCatalogV4({service,groups,ar,reload,openLegacy}: {service:ServiceRow;groups:GroupWithPlans[];ar:boolean;reload:()=>Promise<void>;openLegacy:()=>void}) {
+function SmartCatalogV4({service,groups,ar,reload,openLegacy,onSaved}: {service:ServiceRow;groups:GroupWithPlans[];ar:boolean;reload:()=>Promise<void>;openLegacy:()=>void;onSaved:(title:string)=>void}) {
   const t=(fr:string,arabic:string)=>ar?arabic:fr
   const input='mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500 dark:border-slate-600 dark:bg-slate-800 dark:text-white'
   const panel='rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900'
@@ -2950,12 +2977,12 @@ function SmartCatalogV4({service,groups,ar,reload,openLegacy}: {service:ServiceR
       const validity=draft.validity
       const result=await supabase.rpc('admin_save_catalog_product_v7',{p_cost:finance,p_service_id:service.id,p_group_id:draft.groupId,p_plan_id:draft.planId,p_product:{name_fr:draft.name_fr.trim(),name_ar:draft.name_ar.trim(),image_url:url,description_ar:draft.description_ar,description_fr:draft.description_fr,instructions_ar:draft.instructions_ar,instructions_fr:draft.instructions_fr,description_enabled:draft.description_enabled,instructions_enabled:draft.instructions_enabled,availability:draft.availability,fulfillment:draft.fulfillment,active:draft.active},p_plan:{label_fr:labelFr,label_ar:labelAr,price:Number(draft.price),old_price:draft.old_price===''?null:Number(draft.old_price),duration_value:u?n:null,duration_unit:u?draft.unit:null,delivery_minutes:draft.delivery,warranty_days:draft.warranty==='custom'?Number(draft.warrantyDays):draft.warranty==='none'?0:null,warranty_full_subscription:draft.warranty==='full',validity_days:validity,popular:draft.popular}})
       if(result.error||result.data?.success!==true)throw result.error??new Error('PLAN_SAVE_NOT_CONFIRMED')
-      setDraft(null);setMessage(t('Produit enregistré.','تم حفظ المنتج.'));await reload()
+      setDraft(null);setMessage(t('Produit enregistré.','تم حفظ المنتج.'));onSaved(t('Produit enregistré.','تم حفظ المنتج.'));await reload()
     }catch(e){setMessage(e instanceof Error?e.message:String((e as {message?:string})?.message??e))}finally{setBusy(false)}
   }
   const kinds: [FulfillmentType|'snapchat_gift',string,string][]=[['account_credentials','Compte prêt','حساب جاهز'],['activation_code','Code','كود تفعيل'],['activation_link','Lien','رابط تفعيل'],['activation_code_or_link','Code ou lien','كود أو رابط'],['automatic_chat','Discussion Admin','محادثة الإدارة'],['customer_email','Activation par e-mail','تفعيل بالبريد'],['player_id_verification','Player ID','معرف اللاعب'],...(service.slug==='snapchat-plus'?[['snapchat_gift','Activation par cadeau','تفعيل عن طريق هدية'] as ['snapchat_gift',string,string]]:[]),['coming_soon','Bientôt','قريبًا']]
-  if(commonEditor){const g=groups.find(x=>x.id===commonEditor);if(g)return <CommonProductEditor key={g.id} group={g} ar={ar} reload={reload} onClose={()=>setCommonEditor(null)}/> }
-  if(planEditor){const g=groups.find(x=>x.id===planEditor.groupId);if(g&&(!planEditor.planId||g.plans.some(p=>p.id===planEditor.planId)))return <IndependentPlanEditor key={`${g.id}:${planEditor.planId??'new'}`} group={g} plan={g.plans.find(p=>p.id===planEditor.planId)} ar={ar} reload={reload} onClose={()=>setPlanEditor(null)}/> }
+  if(commonEditor){const g=groups.find(x=>x.id===commonEditor);if(g)return <CommonProductEditor key={g.id} group={g} ar={ar} reload={reload} onSaved={onSaved} onClose={()=>setCommonEditor(null)}/> }
+  if(planEditor){const g=groups.find(x=>x.id===planEditor.groupId);if(g&&(!planEditor.planId||g.plans.some(p=>p.id===planEditor.planId)))return <IndependentPlanEditor key={`${g.id}:${planEditor.planId??'new'}`} group={g} plan={g.plans.find(p=>p.id===planEditor.planId)} ar={ar} reload={reload} onSaved={onSaved} onClose={()=>setPlanEditor(null)}/> }
   if(draft)return <section className="mt-5 space-y-4" dir={ar?'rtl':'ltr'}><div className="flex items-center justify-between"><h2 className="text-xl font-black">{draft.groupId?t('Modifier le produit','تعديل المنتج'):t('Nouveau forfait indépendant','باقة مستقلة جديدة')}</h2><button disabled={busy} onClick={()=>{setDraft(null);setMessage('')}} className="text-sm font-bold text-blue-600">{t('Annuler','إلغاء')}</button></div><fieldset disabled={busy} className="space-y-4"><div className={panel}><p className="mb-3 text-sm font-bold text-blue-600">{t('Couverture automatique — aucune image nécessaire','غلاف تلقائي — لا حاجة لصورة')}</p><div className="mt-4 grid gap-3 sm:grid-cols-2"><label className="text-sm font-bold">{t('Nom français','الاسم بالفرنسية')}<input className={input} dir="ltr" value={draft.name_fr} onChange={e=>setDraft({...draft,name_fr:e.target.value})}/></label><label className="text-sm font-bold">{t('Nom arabe','الاسم بالعربية')}<input className={input} dir="rtl" value={draft.name_ar} onChange={e=>setDraft({...draft,name_ar:e.target.value})}/></label></div></div>
   <div className={panel}><h3 className="font-black mb-3">{t('Prix et durée','السعر والمدة')}</h3><PricingBox ar={ar} planId={draft.planId} currentPrice={draft.price} onFinance={setFinance} onPrice={price=>setDraft(d=>d?{...d,price}:d)}/><div className="grid grid-cols-2 gap-3"><label>{t('Prix (MRU)','السعر (MRU)')}<input type="number" min="0" className={input} value={draft.price} onChange={e=>setDraft({...draft,price:e.target.value})}/></label><label>{t('Ancien prix (facultatif)','السعر القديم (اختياري)')}<input type="number" min="0" className={input} value={draft.old_price} onChange={e=>setDraft({...draft,old_price:e.target.value})}/></label><label>{t('Durée','المدة')}<input type="number" min="1" disabled={!draft.unit} className={input} value={draft.duration} onChange={e=>setDraft({...draft,duration:e.target.value,validity:null})}/></label><label>{t('Unité','الوحدة')}<select className={input} value={draft.unit} onChange={e=>setDraft({...draft,unit:e.target.value,validity:null})}><option value="">{t('Sans durée / existante','بدون مدة / المدة القديمة')}</option><option value="minutes">{t('Minutes','دقائق')}</option><option value="hours">{t('Heures','ساعات')}</option><option value="days">{t('Jours','أيام')}</option><option value="weeks">{t('Semaines','أسابيع')}</option><option value="months">{t('Mois','أشهر')}</option><option value="years">{t('Années','سنوات')}</option></select></label></div></div>
   <div className={panel}><h3 className="font-black mb-3">{t('Livraison et garantie','التسليم والضمان')}</h3><div className="grid gap-3 sm:grid-cols-2"><label>{t('Le client reçoit','يستلم الزبون')}<select className={input} value={draft.fulfillment.giftActivation==='snapchat'?'snapchat_gift':String(draft.fulfillment.type??'account_credentials')} onChange={e=>{const v=e.target.value;setDraft(v==='snapchat_gift'?{...draft,fulfillment:{...defaultFulfillment('automatic_chat'),giftActivation:'snapchat',customerFields:[{id:'snapchat-username',label:'Nom d’utilisateur Snapchat',type:'text',required:true},{id:'snapchat-no-active',label:'Je confirme que mon compte ne possède aucun abonnement Snapchat+ actif.',type:'checkbox',required:true}]},warranty:'full',instructions_enabled:true,instructions_ar:"📋 طريقة التفعيل\n\n1️⃣ تأكد من عدم وجود اشتراك Snapchat+ نشط.\n2️⃣ أدخل اسم المستخدم الصحيح لحسابك.\n3️⃣ ارفع لقطة شاشة واضحة لملفك الشخصي.\n4️⃣ أتمم عملية الدفع.\n5️⃣ اقبل طلب الصداقة المرسل من حسابنا على Snapchat.\n6️⃣ استلم هدية الاشتراك وقم بتفعيلها.\n7️⃣ أكد استلام طلبك على موقع TEO STORE.\n\n⚠️ لا تحذف حسابنا من قائمة الأصدقاء قبل اكتمال التفعيل، ولا تشترك في Snapchat+ أثناء تجهيز طلبك.\n\n🔐 لا ترسل كلمة المرور أو رمز التحقق.",instructions_fr:"📋 Procédure d’activation\n\n1️⃣ Assurez-vous de ne pas avoir d’abonnement Snapchat+ actif.\n2️⃣ Saisissez votre nom d’utilisateur exact.\n3️⃣ Importez une capture claire de votre profil.\n4️⃣ Effectuez le paiement.\n5️⃣ Acceptez la demande d’ajout de notre compte Snapchat.\n6️⃣ Recevez et activez votre abonnement cadeau.\n7️⃣ Confirmez la réception sur TEO STORE.\n\n⚠️ Ne supprimez pas notre compte de vos amis avant la fin de l’activation et ne souscrivez pas à Snapchat+ pendant le traitement de votre commande.\n\n🔐 Ne communiquez jamais votre mot de passe ni votre code de vérification."}:{...draft,fulfillment:defaultFulfillment(v as FulfillmentType)})}}>{kinds.map(([v,f,a])=><option key={v} value={v}>{t(f,a)}</option>)}</select></label>{draft.fulfillment.giftActivation==='snapchat'&&<div className="rounded-xl border border-amber-400/40 p-3 text-xs sm:col-span-2">🎁 {t('Nom d’utilisateur, capture du profil et confirmation obligatoires. Demande d’ajout manuelle puis envoi du cadeau. Aucun mot de passe.','اسم المستخدم وصورة الحساب والتأكيد إلزامية. إرسال طلب الصداقة ثم الهدية يدويًا. لا كلمة مرور.')}</div>}<div>{t('Délai de livraison','مدة التسليم')}<DeliveryInput ar={ar} value={draft.delivery} onChange={v=>setDraft({...draft,delivery:v})}/></div><label>{t('Validité technique en jours (facultatif)','الصلاحية التقنية بالأيام (اختياري)')}<input type="number" min="1" step="1" className={input} value={draft.validity??''} onChange={e=>setDraft({...draft,validity:e.target.value===''?null:Number(e.target.value)})}/></label><label>{t('Garantie','الضمان')}<select className={input} value={draft.warranty} onChange={e=>setDraft({...draft,warranty:e.target.value})}><option value="unset">{t('Non définie','غير محدد')}</option><option value="full">{t('Tout l’abonnement','طوال الاشتراك')}</option><option value="custom">{t('Durée personnalisée','مدة محددة')}</option><option value="none">{t('Sans garantie','بدون ضمان')}</option></select></label>{draft.warranty==='custom'&&<label>{t('Jours de garantie','أيام الضمان')}<input type="number" min="1" className={input} value={draft.warrantyDays} onChange={e=>setDraft({...draft,warrantyDays:e.target.value})}/></label>}</div><p className="mt-3 text-xs text-slate-500">{t('Le mode manuel ou automatique reste dans la gestion du stock.','التسليم اليدوي أو التلقائي يبقى في إدارة المخزون.')}</p></div>
@@ -2966,7 +2993,7 @@ function SmartCatalogV4({service,groups,ar,reload,openLegacy}: {service:ServiceR
   return <section className="mt-5 space-y-3" dir={ar?'rtl':'ltr'}>
     <div className="grid grid-cols-3 gap-2 text-center">{[[t('Forfaits','الباقات'),rows.length],[t('Publiés','منشورة'),published],[t('Masqués','مخفية'),rows.length-published]].map(([label,count])=><div key={label} className={panel}><p className="text-xs opacity-70">{label}</p><strong className="text-xl">{count}</strong></div>)}</div>
     <button type="button" className={btn+' w-full'} onClick={()=>start()}>{t('+ Ajouter un forfait','+ إضافة باقة')}</button>
-    <ServiceDefaultsEditor key={service.id} service={service} ar={ar} reload={reload}/>
+    <ServiceDefaultsEditor key={service.id} service={service} ar={ar} reload={reload} onSaved={onSaved}/>
     <input className={input} placeholder={t('Rechercher un forfait…','ابحث عن باقة…')} value={query} onChange={e=>setQuery(e.target.value)}/>
     {message&&<p role="status" className="text-sm break-words">{message}</p>}
     {rows.filter(({g,p})=>`${g.name} ${g.name_ar??''} ${g.name_fr??''} ${p.label} ${p.label_ar??''} ${p.label_fr??''}`.toLowerCase().includes(query.toLowerCase())).map(({g,p})=><article key={p.id} className={panel}>

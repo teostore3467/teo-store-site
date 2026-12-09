@@ -1,11 +1,13 @@
 import { Component, Suspense, type ReactNode } from 'react'
 import { useLocation, Link } from 'react-router-dom'
+import { recordDiagnostic } from '../../lib/teoDiagnostics'
 import { useLanguage } from '../../i18n/LanguageContext'
 
 type Props = { children: ReactNode; ar: boolean; path: string }
 class RouteErrorBoundary extends Component<Props, { failed: boolean }> {
   state = { failed: false }
   static getDerivedStateFromError() { return { failed: true } }
+  componentDidCatch() { recordDiagnostic('route') }
   componentDidUpdate(previous: Props) {
     if (this.state.failed && previous.path !== this.props.path) this.setState({ failed: false })
   }

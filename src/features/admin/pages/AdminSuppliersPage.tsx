@@ -71,8 +71,8 @@ export default function AdminSuppliersPage() {
         const occupied = new Set((used ?? []).map(row => row.slot))
         const slot = Array.from({ length: 60 }, (_, i) => i + 1).find(i => !occupied.has(i))
         if (slot === undefined) { report('بلغت الحد الأقصى: 60 موردًا.', 'Limite atteinte : 60 fournisseurs.', true); return }
-        const { error } = await supabase.from(table).insert({ ...value, slot })
-        if (error) throw error
+        const { data, error } = await supabase.from(table).insert({ ...value, slot }).select('id').single()
+        if (error || !data) throw error ?? new Error('SAVE_NOT_CONFIRMED')
       }
       setDraft(null); setEditId(null); report('تم حفظ المورد.', 'Fournisseur enregistré.'); await load()
     } catch { report('تعذر الحفظ. حدّث القائمة وحاول مجددًا.', 'Enregistrement impossible. Actualisez la liste et réessayez.', true) }
@@ -112,7 +112,7 @@ export default function AdminSuppliersPage() {
         <label className="flex items-center gap-2 self-end py-3 text-sm"><input type="checkbox" checked={draft.active} onChange={e => setDraft({ ...draft, active: e.target.checked })}/>{t('مورد نشط', 'Fournisseur actif')}</label>
         <label className="space-y-1 text-sm sm:col-span-2">{t('ملاحظات خاصة (اختياري)', 'Notes privées (facultatif)')}<textarea className={field} style={panel} maxLength={1000} rows={3} value={draft.note} onChange={e => setDraft({ ...draft, note: e.target.value })}/></label>
       </fieldset>
-      <div className="flex flex-wrap gap-2"><button type="submit" disabled={busy || loading || failed} className="rounded-xl bg-blue-600 px-4 py-2 font-bold text-white active:scale-95 disabled:opacity-50">{busy ? t('جارٍ الحفظ…', 'Enregistrement…') : t('حفظ', 'Enregistrer')}</button><button type="button" disabled={busy} className="rounded-xl border px-4 py-2" onClick={() => { setDraft(null); setEditId(null) }}>{t('إلغاء', 'Annuler')}</button></div>
+      <div className="flex flex-wrap gap-2"><button type="submit" disabled={busy || loading || failed} aria-busy={busy} style={busy?{backgroundColor:'#64748b',opacity:1}:undefined} className="rounded-xl bg-blue-600 px-4 py-2 font-bold text-white active:scale-95 disabled:opacity-50">{busy ? t('جارٍ الحفظ…', 'Enregistrement…') : t('حفظ', 'Enregistrer')}</button><button type="button" disabled={busy} className="rounded-xl border px-4 py-2" onClick={() => { setDraft(null); setEditId(null) }}>{t('إلغاء', 'Annuler')}</button></div>
     </form>}
     <div className="flex items-center gap-2"><input aria-label={t('بحث عن مورد', 'Rechercher un fournisseur')} className={field} style={panel} value={search} onChange={e => setSearch(e.target.value)} placeholder={t('بحث عن مورد…', 'Rechercher un fournisseur…')}/><button type="button" title={t('تحديث', 'Actualiser')} aria-label={t('تحديث', 'Actualiser')} disabled={busy || loading} onClick={() => void load()} className="rounded-xl border p-3 disabled:opacity-50"><RefreshCw size={18}/></button></div>
     <div className="grid grid-cols-2 gap-2"><select aria-label={t('نوع المورد','Type de fournisseur')} className={field} style={panel} value={kind} onChange={e => setKind(e.target.value as typeof kind)}><option value="all">{t('كل الأنواع','Tous les types')}</option><option value="website">Web</option><option value="telegram">Telegram</option></select><select aria-label={t('حالة المورد','État du fournisseur')} className={field} style={panel} value={visibility} onChange={e => setVisibility(e.target.value as typeof visibility)}><option value="all">{t('كل الحالات','Tous les états')}</option><option value="active">{t('نشط','Actif')}</option><option value="inactive">{t('مخفي','Masqué')}</option></select></div>

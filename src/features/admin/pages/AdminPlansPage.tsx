@@ -40,10 +40,14 @@ export default function AdminPlansPage() {
   const [visibility, setVisibility] = useState<'all' | 'active' | 'inactive'>('all')
   const [loading, setLoading] = useState(true)
   const [savingId, setSavingId] = useState<string | null>(null)
+  const [teoSaveResults,setTeoSaveResults]=useState<Record<string,'success'|'error'>>({})
+  const [batchResult,setBatchResult]=useState<'idle'|'success'|'warning'>('idle')
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
 
   const load = useCallback(async () => {
+    setTeoSaveResults({})
+    setBatchResult('idle')
     setLoading(true)
     setLoadFailed(false)
     try {
@@ -70,7 +74,7 @@ export default function AdminPlansPage() {
   }, [])
 
   useEffect(() => { void load() }, [load])
-  const update = (id: string, patch: Partial<Plan>) => { if (!lock.current) setPlans(current => current.map(p => p.id === id ? { ...p, ...patch } : p)) }
+  const update = (id: string, patch: Partial<Plan>) => { if (lock.current) return; setBatchResult('idle');setTeoSaveResults(prev=>{const next={...prev};delete next[id];return next});setPlans(current => current.map(p => p.id === id ? { ...p, ...patch } : p)) }
   const dirtyPlans = useMemo(() => plans.filter(p => original[p.id] && editKeys.some(k => p[k] !== original[p.id][k])), [plans, original])
   const dirtyIds = useMemo(() => new Set(dirtyPlans.map(p => p.id)), [dirtyPlans])
   const changed = (p: Plan) => dirtyIds.has(p.id)
@@ -81,14 +85,20 @@ export default function AdminPlansPage() {
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirtyPlans.length])
-  const saveMany = async (targets: Plan[]) => {
+  const saveMany = async (targets: Plan[], batch = false) => {
     if (lock.current || loading || loadFailed || !targets.length) return
     if (targets.some(p => !valid(p) || !original[p.id])) {
       setNotice({ kind: 'error', text: t('Vérifiez les noms, les prix MRU positifs et les ordres entiers.', 'تحقق من الأسماء والأسعار الموجبة بالأوقية والترتيب الصحيح.') }); return
     }
     if (!window.confirm(t(`Enregistrer ${targets.length} modification(s) dans le catalogue réel ?`, `حفظ ${targets.length} تعديلًا في الكتالوج الفعلي؟`))) return
     lock.current = true
-    setSavingId(targets.length === 1 ? targets[0].id : 'all')
+    setBatchResult('idle')
+    setSavingId(batch || targets.length !== 1 ? 'all' : targets[0].id)
+    setTeoSaveResults(previous=>{
+      const next={...previous}
+      for(const p of targets) delete next[p.id]
+      return next
+    })
     setNotice(null)
     let saved = 0
     const failures: string[] = []
@@ -103,11 +113,19 @@ export default function AdminPlansPage() {
             .select('id,label,price,currency,availability,popular,active,sort_order').single()
           if (error || !data) throw error ?? new Error('No updated row')
           const actual = { ...p, ...data } as Plan
+          const wanted=fields(p)
+          if(actual.id!==p.id||actual.currency!==p.currency||actual.label!==wanted.label||Number(actual.price)!==wanted.price||actual.availability!==wanted.availability||actual.popular!==wanted.popular||actual.active!==wanted.active||Number(actual.sort_order)!==wanted.sort_order) throw new Error('SAVE_NOT_CONFIRMED')
           setOriginal(prev => ({ ...prev, [p.id]: actual }))
           setPlans(prev => prev.map(row => row.id === p.id ? actual : row))
           saved++
-        } catch { failures.push(p.label) }
+          setTeoSaveResults(previous=>({...previous,[p.id]:'success'}))
+        } catch {
+          failures.push(p.label)
+          setTeoSaveResults(previous=>({...previous,[p.id]:'error'}))
+        }
       }
+      if(batch)setBatchResult(failures.length?'warning':'success')
+      if(!failures.length)setOnlyDirty(false)
       setNotice({ kind: failures.length ? 'error' : 'success', text: failures.length ? t(`${saved} enregistré(s), ${failures.length} non confirmé(s) : ${failures.join(', ')}. Vérifiez avant de réessayer.`, `تم تأكيد حفظ ${saved}، ولم يتأكد حفظ ${failures.length}: ${failures.join('، ')}. تحقق قبل إعادة المحاولة.`) : t(`${saved} modification(s) enregistrée(s) et vérifiée(s).`, `تم حفظ ${saved} تعديل والتحقق من الصفوف المعادة.`) })
     } finally { lock.current = false; setSavingId(null) }
   }
@@ -123,7 +141,7 @@ export default function AdminPlansPage() {
     if (next.some(p => ids.has(p.id) && !valid(p))) {
       setNotice({ kind: 'error', text: t('Prix ou plan invalide. Aucun brouillon modifié.', 'سعر أو باقة غير صالحة. لم تتغير المسودات.') }); return
     }
-    setPlans(next); setSelected([]); setBulkPercent(''); setBulkActive(''); setBulkAvailability(''); setOnlyDirty(true); setLimit(20)
+    setBatchResult('idle');setTeoSaveResults(prev=>Object.fromEntries(Object.entries(prev).filter(([id])=>!ids.has(id))));setPlans(next); setSelected([]); setBulkPercent(''); setBulkActive(''); setBulkAvailability(''); setOnlyDirty(true); setLimit(20)
     setNotice({ kind: 'success', text: t('Brouillons modifiés uniquement. Vérifiez les prix avant de confirmer.', 'تم تعديل المسودات فقط. راجع الأسعار قبل الحفظ.') })
   }
   const filtered = useMemo(() => plans.filter(p => {
@@ -180,9 +198,9 @@ export default function AdminPlansPage() {
         </div>
         <button type="button" disabled={loadFailed} onClick={stageBulk} className="rounded-xl bg-blue-600 px-4 py-2 text-white text-sm font-bold">{t('Préparer les modifications','إعداد التعديلات')} ({selected.length})</button>
       </div>}
-      {dirtyPlans.length > 0 && <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3">
-        <button type="button" disabled={loadFailed} onClick={() => void saveMany(dirtyPlans)} className="rounded-xl bg-blue-600 px-4 py-2 text-white text-sm font-bold">{t('Enregistrer les brouillons','حفظ المسودات')} ({dirtyPlans.length})</button>
-        <button type="button" onClick={() => { if (window.confirm(t('Annuler tous les brouillons ?', 'إلغاء كل المسودات؟'))) setPlans(prev => prev.map(p => original[p.id] ?? p)) }} className="rounded-xl border px-3 py-2 text-sm">{t('Tout annuler','إلغاء الكل')}</button>
+      {(dirtyPlans.length > 0 || batchResult==='success') && <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3">
+        <button type="button" disabled={loadFailed||busy||!dirtyPlans.length} onClick={()=>void saveMany(dirtyPlans,true)} aria-busy={savingId==='all'} className="rounded-xl bg-blue-600 px-4 py-2 text-white text-sm font-bold" style={savingId==='all'?{backgroundColor:'#64748b'}:!dirtyPlans.length&&batchResult==='success'?{backgroundColor:'#15803d',opacity:1}:batchResult==='warning'?{backgroundColor:'#b45309'}:undefined}>{savingId==='all'?t('Enregistrement…','جارٍ الحفظ…'):!dirtyPlans.length&&batchResult==='success'?t('✓ Enregistré','✓ تم الحفظ'):batchResult==='warning'?t('Vérifier les modifications','راجع التعديلات'):t('Enregistrer les brouillons','حفظ المسودات')} {dirtyPlans.length>0&&`(${dirtyPlans.length})`}</button>
+        <button type="button" onClick={() => { if (window.confirm(t('Annuler tous les brouillons ?', 'إلغاء كل المسودات؟'))) {setBatchResult('idle');setTeoSaveResults({});setPlans(prev => prev.map(p => original[p.id] ?? p))} }} className="rounded-xl border px-3 py-2 text-sm">{t('Tout annuler','إلغاء الكل')}</button>
         <p className="w-full text-xs text-slate-500">{t('Les modifications de prix affectent le catalogue après confirmation. Le lot peut réussir partiellement.','تؤثر تغييرات السعر في الكتالوج بعد التأكيد. قد ينجح الحفظ الجماعي جزئيًا.')}</p>
       </div>}
     </section>
@@ -191,6 +209,7 @@ export default function AdminPlansPage() {
         const service = p.digital_service_groups?.digital_services
         const isExpanded = expandedId === p.id
         const dirty = changed(p)
+        const teoRowStatus=savingId===p.id||(savingId==='all'&&dirty)?'saving':!dirty&&teoSaveResults[p.id]==='success'?'success':dirty&&teoSaveResults[p.id]==='error'?'error':'idle'
         return <article key={p.id} className={`overflow-hidden rounded-2xl border bg-white shadow-sm ${dirty ? 'border-amber-300' : 'border-slate-200'}`}>
           <div className="flex flex-wrap items-center gap-3 p-3 sm:p-4">
             <input type="checkbox" aria-label={t(`Sélectionner ${p.label}`, `تحديد ${p.label}`)} checked={selected.includes(p.id)} onChange={() => toggleSelected(p.id)}/>
@@ -216,7 +235,7 @@ export default function AdminPlansPage() {
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
               {service?.slug ? <Link to={`/admin/services/${service.slug}`} className="text-sm font-bold text-blue-600 hover:underline">Gérer le service →</Link> : <span/>}
               <div className="flex gap-2"><button type="button" onClick={() => { const before = original[p.id]; if (before) update(p.id, before) }} disabled={!dirty} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-600 disabled:opacity-40">Annuler</button>
-                <button type="button" onClick={() => void saveMany([p])} disabled={!dirty || busy || loadFailed} className="rounded-xl bg-blue-600 px-5 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-40">{savingId === p.id ? 'Enregistrement...' : 'Enregistrer'}</button></div>
+                <button type="button" onClick={() => void saveMany([p])} disabled={!dirty || busy || loadFailed} aria-busy={teoRowStatus==='saving'} className="rounded-xl bg-blue-600 px-5 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-40" style={teoRowStatus==='idle'?undefined:{backgroundColor:teoRowStatus==='success'?'#15803d':teoRowStatus==='saving'?'#64748b':'#b45309',opacity:1}}>{teoRowStatus==='saving'?t('Enregistrement…','جارٍ الحفظ…'):teoRowStatus==='success'?t('✓ Enregistré','✓ تم الحفظ'):teoRowStatus==='error'?t('Non confirmé','لم يتأكد الحفظ'):t('Enregistrer','حفظ')}</button></div>
             </div>
           </div>}
         </article>
