@@ -1,0 +1,55 @@
+/* TEO product rating and customer reviews / FR + AR */
+.teo-pd .teo-review-rating-button{display:flex;align-items:center;flex-wrap:wrap;gap:4px 7px;min-height:32px;margin-top:3px;padding:4px 0;background:none;border:0;color:inherit;text-align:start;max-width:100%;cursor:pointer}
+.teo-review-stars{display:inline-flex;align-items:center;gap:3px;flex:none}
+.teo-review-stars svg{flex:none}
+.teo-review-gold{color:#e9a921}
+.teo-review-gray{color:#b3bdcb}
+html[data-teo-theme="dark"] .teo-review-gold{color:#fbc044}
+html[data-teo-theme="dark"] .teo-review-gray{color:#d4dbe6}
+.teo-pd .teo-review-rating-button strong{font-size:13px;font-weight:800;white-space:nowrap}
+.teo-pd .teo-review-count{color:var(--pd-muted);font-size:11px;font-weight:550;white-space:nowrap}
+.teo-pd .teo-review-row{display:flex;align-items:center;gap:9px;width:100%;min-width:0;min-height:54px;text-align:start;border-radius:13px;border:1px solid var(--pd-line);background:var(--pd-surface);color:inherit;padding:11px 13px;cursor:pointer}
+.teo-pd .teo-review-row strong{flex:1;min-width:0;font-size:14px;font-weight:720;line-height:1.25}
+.teo-review-row-icon{color:var(--pd-link);flex:none}
+.teo-review-row-chevron{color:var(--pd-muted);flex:none}
+.teo-pd .teo-pd-option{min-height:57px;gap:11px;padding:10px 12px;border-radius:12px}
+.teo-pd .teo-pd-option-radio{width:21px;height:21px}
+.teo-pd .teo-pd-option[aria-pressed="true"]{border-color:var(--pd-link);box-shadow:inset 0 0 0 1px var(--pd-link)}
+.teo-pd .teo-pd-option-price{font-size:15px;line-height:1.25}
+.teo-pd .teo-pd-option-price del{font-size:11px;margin-bottom:2px}
+.teo-pd .teo-pd-option-price .text-base{font-size:15px}
+.teo-review-drawer{
+  --rv-surface:var(--color-surface,#fff);--rv-text:var(--color-text,#172033);--rv-muted:var(--color-text-secondary,#64748b);
+  --rv-line:var(--color-border,#dbe2eb);--rv-soft:var(--teo-panel-soft,#f2f6fb);--rv-link:#155bd1;
+  position:fixed;inset:0;inset-inline-start:auto;margin:0;padding:0;width:min(94vw,420px);max-width:none;height:100%;height:100dvh;max-height:none;
+  color:var(--rv-text);background:var(--rv-surface);border:0;border-inline-start:1px solid var(--rv-line);box-shadow:0 0 40px #0004;overflow:hidden;
+  animation:teo-review-enter .22s ease-out;
+}
+html[data-teo-theme="dark"] .teo-review-drawer{--rv-surface:var(--color-surface,#111b2d);--rv-text:var(--color-text,#e2e8f0);--rv-muted:#aab9ce;--rv-line:var(--color-border,#344256);--rv-soft:var(--teo-panel-soft,#1a293d);--rv-link:#9ec5ff}
+.teo-review-drawer[dir="rtl"]{animation-name:teo-review-enter-rtl}
+.teo-review-drawer::backdrop{background:#02061791}
+@keyframes teo-review-enter{from{transform:translateX(100%)}to{transform:translateX(0)}}
+@keyframes teo-review-enter-rtl{from{transform:translateX(-100%)}to{transform:translateX(0)}}
+.teo-review-sheet{display:flex;flex-direction:column;height:100%;min-height:0}
+.teo-review-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(12px + env(safe-area-inset-top,0px)) 17px 12px;border-bottom:1px solid var(--rv-line);flex:none;background:var(--rv-surface);position:static}
+.teo-review-header h2{margin:0;font-size:17px;font-weight:800;line-height:1.35;overflow-wrap:anywhere}
+.teo-review-header button{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:50%;border:0;background:var(--rv-soft);color:var(--rv-text);cursor:pointer}
+.teo-review-header button:focus-visible{outline:2px solid var(--rv-link);outline-offset:2px}
+.teo-review-scroll{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px))}
+.teo-review-summary{display:flex;flex-direction:column;align-items:center;gap:7px;background:var(--rv-soft);border:1px solid var(--rv-line);border-radius:15px;padding:20px 10px 16px}
+.teo-review-score{font-size:36px;font-weight:850;line-height:1;letter-spacing:-.04em}
+.teo-review-score>span{font-size:17px;color:var(--rv-muted);font-weight:600;letter-spacing:0;margin-inline-start:2px}
+.teo-review-summary>.teo-review-count{color:var(--rv-muted);font-size:13px}
+.teo-review-list{display:grid;gap:0;margin-top:8px}
+.teo-review-item{padding:16px 0;border-bottom:1px solid var(--rv-line);min-width:0;overflow-wrap:anywhere}
+.teo-review-item:last-child{border-bottom:0}
+.teo-review-item-head{display:flex;align-items:flex-start;gap:8px;min-width:0}
+.teo-review-avatar{display:grid;place-items:center;flex:none;background:var(--rv-soft);color:var(--rv-link);width:34px;height:34px;border-radius:50%}
+.teo-review-item-person{flex:1;min-width:0}
+.teo-review-item-person strong{display:block;font-size:12px;font-weight:700;line-height:1.4}
+.teo-review-item-person time{display:block;font-size:11px;color:var(--rv-muted);line-height:1.4;margin-top:3px}
+.teo-review-item-rating{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:none}
+.teo-review-item-rating>span:last-child{font-size:10px;font-weight:650;color:var(--rv-muted)}
+.teo-review-item p{font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;margin:9px 0 0}
+@media(max-width:360px){.teo-pd .teo-review-rating-button{gap:3px 5px}.teo-pd .teo-review-rating-button .teo-review-stars{gap:2px}.teo-pd .teo-review-rating-button .teo-review-stars svg{width:14px;height:14px}.teo-review-scroll{padding-inline:12px}.teo-review-item-head{gap:6px}}
+@media(prefers-reduced-motion:reduce){.teo-review-drawer,.teo-review-drawer[dir="rtl"]{animation:none}}

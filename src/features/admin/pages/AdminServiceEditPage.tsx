@@ -1,3 +1,10 @@
+// TEO_FINAL_EXPERIENCE_V1
+import { socialPresets } from '../../digital-commerce/utils/socialOrderFields'
+import {invalidatePublicCatalog} from '../../digital-commerce/utils/useLiveCatalog'
+import {isRetiredService} from '../../home/pages/premiumCatalog'
+import CategoryPicker from '../../home/pages/CategoryPicker'
+import {secureUuid} from '../../../lib/secureUuid'
+import AdminPlanImage from '../components/AdminPlanImage'
 import {
   useCallback,
   useEffect,
@@ -8,8 +15,10 @@ import {
 import {
   Link,
   useParams,
+  useSearchParams,
 } from 'react-router-dom'
 
+import { invalidateServiceLogo } from '../../digital-commerce/components/ServiceLogo'
 import { useLanguage } from '../../../i18n/LanguageContext'
 
 import {
@@ -485,53 +494,55 @@ export default function AdminServiceEditPage() {
     >(null)
 
   type LogoPaths = {logo_path:string;logo_light_path:string|null;logo_dark_path:string|null}
-  const [serviceLogo, setServiceLogo] = useState<LogoPaths | null>(null)
-  const [logoBusy, setLogoBusy] = useState(false)
-  const [logoLoadingError, setLogoLoadingError] = useState<string | null>(null)
-  const refreshLogo = useCallback(async (slug: string) => {
-    setServiceLogo(null)
-    const {data,error}=await supabase.from('service_logos').select('*').eq('service_slug',slug).maybeSingle()
+  type LogoMode = 'light' | 'dark'
+  const [logoRecord,setLogoRecord] = useState<{slug:string;paths:LogoPaths|null}|null>(null)
+  const serviceLogo=logoRecord?.slug===service?.slug?logoRecord?.paths:null
+  const [logoBusy,setLogoBusy]=useState(false)
+  const [logoLoadingError,setLogoLoadingError]=useState<string|null>(null)
+  const [logoArchiveMode,setLogoArchiveMode]=useState<LogoMode>('dark')
+  const refreshLogo=useCallback(async(slug:string)=>{
+    const {data,error}=await supabase.from('service_logos').select('logo_path,logo_light_path,logo_dark_path').eq('service_slug',slug).maybeSingle()
     setLogoLoadingError(error?.message??null)
-    if(!error) setServiceLogo(data as LogoPaths|null)
+    if(!error)setLogoRecord({slug,paths:data as LogoPaths|null})
   },[])
-  const uploadServiceLogo = async (file?:File) => {
+  const persistLogo=async(slug:string,mode:LogoMode,path:string|null)=>{
+    const field=mode==='light'?'logo_light_path':'logo_dark_path'
+    const {data:existing,error:readError}=await supabase.from('service_logos').select('logo_path,logo_light_path,logo_dark_path').eq('service_slug',slug).maybeSingle()
+    if(readError)throw readError
+    // Preserve the other variant, canonical icon and all stored image files.
+    const {error}=existing
+      ?await supabase.from('service_logos').update({[field]:path,updated_at:new Date().toISOString()}).eq('service_slug',slug).select('service_slug').single()
+      :path?await supabase.from('service_logos').insert({service_slug:slug,logo_path:path,[field]:path}):{error:null}
+    if(error)throw error
+    invalidateServiceLogo(slug)
+    await refreshLogo(slug)
+  }
+  const logoError=(error:unknown)=>showToast({type:'error',title:tr('Logo non enregistré','تعذر حفظ الشعار'),message:String((error as {message?:string})?.message??error)})
+  const uploadServiceLogo=async(mode:LogoMode,file?:File)=>{
     if(!service||!file||logoBusy)return
     if(!LOGO_TYPES.includes(file.type)||file.size>3*1024*1024){showToast({type:'error',title:tr('Fichier non accepté','ملف غير مقبول'),message:'PNG / JPG / WEBP · 3 MB'});return}
     setLogoBusy(true)
     const slug=service.slug
     const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg'
-    const path=`${slug}/logo-${crypto.randomUUID()}.${ext}`
-    try {
-      const {data:existing,error:readError}=await supabase.from('service_logos').select('logo_path').eq('service_slug',slug).maybeSingle()
-      if(readError)throw readError
-      const {error:uploadError}=await supabase.storage.from(LOGO_BUCKET).upload(path,file,{contentType:file.type,upsert:false})
-      if(uploadError)throw uploadError
-      const {error}=existing ? await supabase.from('service_logos').update({logo_path:path,updated_at:new Date().toISOString()}).eq('service_slug',slug).select('service_slug').single() : await supabase.from('service_logos').insert({service_slug:slug,logo_path:path})
+    const path=`${slug}/logo-${mode}-${Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')}.${ext}`
+    try{
+      const {error}=await supabase.storage.from(LOGO_BUCKET).upload(path,file,{contentType:file.type,upsert:false})
       if(error)throw error
-      await refreshLogo(slug)
+      await persistLogo(slug,mode,path)
       showToast({type:'success',title:tr('Logo enregistré','تم حفظ الشعار')})
-    } catch(error){showToast({type:'error',title:tr('Logo non enregistré','تعذر حفظ الشعار'),message:typeof error==='object'&&error!==null&&'message' in error?String(error.message):String(error)})}
-    finally{setLogoBusy(false)}
+    }catch(e){logoError(e)}finally{setLogoBusy(false)}
   }
-  const restoreServiceLogo = async (path:string) => {
+  const restoreServiceLogo=async(path:string)=>{
     if(!service||logoBusy||!path.startsWith(service.slug+'/'))return
     setLogoBusy(true)
-    try {
-      const {error}=await supabase.from('service_logos').upsert({service_slug:service.slug,logo_path:path,updated_at:new Date().toISOString()},{onConflict:'service_slug'}).select('service_slug').single()
-      if(error)throw error
-      await refreshLogo(service.slug)
-      showToast({type:'success',title:tr('Logo enregistré','تم حفظ الشعار')})
-    } catch(e){showToast({type:'error',title:tr('Logo non enregistré','تعذر حفظ الشعار'),message:String((e as {message?:string})?.message??e)})}finally{setLogoBusy(false)}
+    try{await persistLogo(service.slug,logoArchiveMode,path);showToast({type:'success',title:tr('Logo enregistré','تم حفظ الشعار')})}
+    catch(e){logoError(e)}finally{setLogoBusy(false)}
   }
-  const removeServiceLogo = async () => {
-    if(!service||logoBusy||!window.confirm(tr('Retirer le logo affiché ? Le fichier restera dans le stockage.','إزالة الشعار من العرض؟ سيبقى الملف محفوظاً في التخزين.')))return
+  const removeServiceLogo=async(mode:LogoMode)=>{
+    if(!service||logoBusy||!window.confirm(tr('Retirer cette variante ? Le logo commun et les fichiers seront conservés.','إزالة هذه النسخة؟ سيبقى الشعار المشترك والملفات محفوظة.')))return
     setLogoBusy(true)
-    try {
-      const {error}=await supabase.from('service_logos').delete().eq('service_slug',service.slug).select('service_slug').single()
-      if(error)throw error
-      await refreshLogo(service.slug)
-      showToast({type:'success',title:tr('Logo retiré du catalogue','تمت إزالة الشعار من العرض')})
-    }catch(e){showToast({type:'error',title:tr('Suppression impossible','تعذرت الإزالة'),message:String((e as {message?:string})?.message??e)})}finally{setLogoBusy(false)}
+    try{await persistLogo(service.slug,mode,null);showToast({type:'success',title:tr('Variante retirée','تمت إزالة النسخة')})}
+    catch(e){logoError(e)}finally{setLogoBusy(false)}
   }
   const [
     groups,
@@ -631,6 +642,8 @@ export default function AdminServiceEditPage() {
       string | null
     >(null)
 
+  const [deleting,setDeleting]=useState(false)
+  const deleteLock=useRef(false)
   const [
     deleteTarget,
     setDeleteTarget,
@@ -727,7 +740,7 @@ export default function AdminServiceEditPage() {
 
         if (
           serviceError ||
-          !serviceData
+          !serviceData || isRetiredService(serviceData as ServiceRow)
         ) {
           setService(
             null,
@@ -921,7 +934,17 @@ export default function AdminServiceEditPage() {
     loadService,
   ])
 
-  const [detailsTab, setDetailsTab] = useState<'general' | 'catalog' | 'legacy'>('catalog')
+  const [detailsParams, setDetailsParams] = useSearchParams()
+  const requestedTab = detailsParams.get('tab')
+  const detailsTab = requestedTab === 'general' || requestedTab === 'legacy' ? requestedTab : 'catalog'
+  const setDetailsTab = (tab: 'general' | 'catalog' | 'legacy') => {
+    setDetailsParams(previous => {
+      const next = new URLSearchParams(previous)
+      if (tab === 'catalog') next.delete('tab')
+      else next.set('tab', tab)
+      return next
+    }, {replace: true})
+  }
 
   const updateServiceField =
     <K extends keyof ServiceRow>(
@@ -1058,7 +1081,7 @@ export default function AdminServiceEditPage() {
       }
 
       const groupKey =
-        (newGroup.groupKey.trim() || newGroup.name.trim() || crypto.randomUUID())
+        (newGroup.groupKey.trim() || newGroup.name.trim() || secureUuid())
           .trim()
           .toLowerCase()
           .replace(
@@ -1068,7 +1091,7 @@ export default function AdminServiceEditPage() {
           .replace(
             /^-+|-+$/g,
             '',
-          ) || `offer-${crypto.randomUUID()}`
+          ) || `offer-${secureUuid()}`
 
       if (
         !groupKey ||
@@ -1296,7 +1319,7 @@ export default function AdminServiceEditPage() {
     }
     setImageBusy(groupId)
     const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
-    const path = `${service.slug}/offers/${groupId}/${crypto.randomUUID()}.${ext}`
+    const path = `${service.slug}/offers/${groupId}/${secureUuid()}.${ext}`
     try {
       const uploaded = await supabase.storage.from(LOGO_BUCKET).upload(path, file, {contentType:file.type,upsert:false})
       if (uploaded.error) throw uploaded.error
@@ -1598,60 +1621,32 @@ export default function AdminServiceEditPage() {
       // Keep other unsaved fields in the editor.
     }
 
-  const handleDelete =
-    async () => {
-      if (
-        !deleteTarget
-      ) {
-        return
+  const handleDelete = async (deactivate=false) => {
+    if(!deleteTarget||deleteLock.current)return
+    const target=deleteTarget
+    if(deactivate&&!window.confirm(tr('Masquer cet élément du catalogue sans supprimer son historique ?','إخفاء هذا العنصر من المتجر مع الحفاظ على سجله؟')))return
+    deleteLock.current=true
+    setDeleting(true)
+    try{
+      if(deactivate){
+        const table=target.type==='group'?'digital_service_groups':'digital_service_plans'
+        const {data,error}=await supabase.from(table).update({active:false}).eq('id',target.id).select('id').single()
+        if(error)throw error
+        if(data?.id!==target.id)throw Error('DEACTIVATION_NOT_CONFIRMED')
+      }else{
+        const {data,error}=await supabase.rpc('teo_admin_delete_catalog_item_v2',{p_kind:target.type,p_id:target.id})
+        if(error)throw error
+        if(data?.deleted!==true||data.target_id!==target.id)throw Error('DELETE_NOT_CONFIRMED')
       }
-
-      const table =
-        deleteTarget.type ===
-        'group'
-          ? 'digital_service_groups'
-          : 'digital_service_plans'
-
-      const {
-        error,
-      } =
-        await supabase
-          .from(
-            table,
-          )
-          .delete()
-          .eq(
-            'id',
-            deleteTarget.id,
-          )
-
-      if (
-        error
-      ) {
-        showToast({
-          type:
-            'error',
-          title:
-            'Suppression impossible',
-          message:
-            error.message,
-        })
-        return
-      }
-
-      setDeleteTarget(
-        null,
-      )
-
+      invalidatePublicCatalog()
+      setDeleteTarget(null)
       await loadService()
-
-      showToast({
-        type:
-          'success',
-        title:
-          'Élément supprimé',
-      })
-    }
+      showToast({type:'success',title:deactivate?tr('Élément désactivé','تم إخفاء العنصر'):tr('Élément supprimé','تم حذف العنصر')})
+    }catch(e){
+      const message=e instanceof Error?e.message:String((e as {message?:string})?.message??e)
+      showToast({type:'error',title:tr('Suppression impossible','تعذرت العملية'),message:message.includes('CATALOG_ITEM_HAS_ORDER_HISTORY')?tr('Cet élément possède un historique de commandes. Utilisez Désactiver.','لهذا العنصر سجل طلبات. استخدم إلغاء التفعيل.'):message})
+    }finally{deleteLock.current=false;setDeleting(false)}
+  }
 
   if (
     isLoading
@@ -1788,16 +1783,28 @@ export default function AdminServiceEditPage() {
       {detailsTab === 'general' && (
       <div className="mt-6 grid gap-5 xl:grid-cols-[1fr_300px] xl:items-start">
         <div className="xl:col-span-2 rounded-2xl border border-slate-200 bg-white p-5" dir={ar?'rtl':'ltr'}>
-          <h2 className="font-black text-slate-950">{tr('Logo du service parent','شعار الخدمة الأم')}</h2>
-          <p className="mt-1 text-sm text-slate-500">{tr('Un seul PNG transparent carré, sans marges internes. Max. 3 Mo.','صورة PNG شفافة مربعة واحدة دون فراغات داخلية. الحد الأقصى 3 MB.')}</p>
-          {logoLoadingError&&<p className="mt-2 text-sm text-rose-600">{logoLoadingError}</p>}
-          <div className="mt-4 max-w-48">
-            <div className="aspect-square overflow-hidden rounded-xl bg-[#192638] text-white">{serviceLogo?.logo_path||serviceLogo?.logo_dark_path||serviceLogo?.logo_light_path?<img alt="" src={supabase.storage.from(LOGO_BUCKET).getPublicUrl(serviceLogo?.logo_path||serviceLogo?.logo_dark_path||serviceLogo?.logo_light_path||'').data.publicUrl} className="block h-full w-full object-cover"/>:<span className="flex h-full items-center justify-center text-sm">{tr('Non défini','غير محدد')}</span>}</div>
-            <label className="mt-3 inline-block cursor-pointer rounded-lg bg-blue-600 px-3 py-2 text-sm font-bold text-white">{logoBusy?tr('Traitement…','جارٍ المعالجة…'):tr('Ajouter / remplacer','إضافة / استبدال')}<input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" disabled={logoBusy} onChange={e=>{void uploadServiceLogo(e.target.files?.[0]);e.currentTarget.value=''}}/></label>
-            {serviceLogo&&<div className="mt-2 flex flex-wrap gap-2">{Array.from(new Set([serviceLogo.logo_path,serviceLogo.logo_dark_path,serviceLogo.logo_light_path].filter((p):p is string=>!!p))).map((p,i)=><button type="button" key={p} disabled={logoBusy} className="rounded-lg border px-3 py-2 text-sm" onClick={()=>void downloadCatalogImage(supabase.storage.from(LOGO_BUCKET).getPublicUrl(p).data.publicUrl).catch(e=>showToast({type:'error',title:tr('Téléchargement impossible','تعذر التنزيل'),message:String(e)}))}>{tr('Télécharger','تنزيل')} {i+1}</button>)}<button type="button" disabled={logoBusy} className="rounded-lg border px-3 py-2 text-sm text-rose-600" onClick={()=>void removeServiceLogo()}>{tr('Retirer','إزالة')}</button></div>}
+          <h2 className="font-black text-slate-950">{tr('Logos du service','شعارات الخدمة')}</h2>
+          <p className="mt-1 text-sm text-slate-500">{tr('Deux PNG transparents recommandés · max. 3 Mo par image.','صورتان بخلفية شفافة مفضلتان · 3 MB لكل صورة.')}</p>
+          {logoLoadingError&&<p role="alert" className="mt-2 text-sm text-rose-600">{logoLoadingError}</p>}
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            {(['light','dark'] as const).map(mode=>{
+              const explicit=mode==='light'?serviceLogo?.logo_light_path:serviceLogo?.logo_dark_path
+              const path=explicit||serviceLogo?.logo_path||(mode==='light'?serviceLogo?.logo_dark_path:serviceLogo?.logo_light_path)
+              const url=path?supabase.storage.from(LOGO_BUCKET).getPublicUrl(path).data.publicUrl:null
+              return <div key={mode} className="min-w-0 rounded-xl border border-slate-200 p-3">
+                <h3 className="text-sm font-bold">{mode==='light'?tr('Mode clair · noir','نهاري · أسود'):tr('Mode sombre · blanc','ليلي · أبيض')}</h3>
+                <div className="my-2 flex aspect-square max-h-40 items-center justify-center overflow-hidden rounded-lg" style={{background:mode==='light'?'#e9edf4':'#172437',color:mode==='light'?'#172033':'#fff'}}>{url?<img alt="" src={url} className="h-full w-full object-contain p-4"/>:<span className="text-xs">{tr('Non défini','غير محدد')}</span>}</div>
+                {!explicit&&path&&<p className="mb-2 text-xs text-slate-500">{tr('Logo de secours','شعار احتياطي')}</p>}
+                <label className="block cursor-pointer rounded-lg bg-blue-600 px-2 py-3 text-center text-xs font-bold text-white">{logoBusy?tr('Traitement…','جارٍ المعالجة…'):tr('Ajouter / remplacer','إضافة / استبدال')}<input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" disabled={logoBusy} onChange={e=>{void uploadServiceLogo(mode,e.target.files?.[0]);e.currentTarget.value=''}}/></label>
+                <div className="mt-2 flex flex-wrap gap-2">{url&&<button type="button" className="text-xs font-semibold text-blue-600" onClick={()=>void downloadCatalogImage(url).catch(logoError)}>{tr('Télécharger','تنزيل')}</button>}{explicit&&<button type="button" disabled={logoBusy} className="text-xs font-semibold text-rose-600" onClick={()=>void removeServiceLogo(mode)}>{tr('Retirer','إزالة')}</button>}</div>
+              </div>
+            })}
           </div>
-          <CatalogImageArchive slug={service.slug} ar={ar} disabled={logoBusy} onChoose={path=>void restoreServiceLogo(path)}/>
-          <p className="mt-3 text-xs text-slate-500">{tr('Même image dans les deux thèmes. Les anciennes variantes restent conservées.','نفس الصورة في الوضعين. تبقى النسخ القديمة محفوظة.')}</p>
+          <details className="mt-3 rounded-xl border p-3">
+            <summary className="cursor-pointer text-sm font-bold">{tr('Réutiliser une image enregistrée','استخدام صورة محفوظة')}</summary>
+            <label className="mt-3 block text-xs font-bold">{tr('Appliquer au mode','تطبيق على الوضع')}<select value={logoArchiveMode} onChange={e=>setLogoArchiveMode(e.target.value as LogoMode)} className="mt-1 w-full rounded-lg border p-2"><option value="dark">{tr('Sombre','الليلي')}</option><option value="light">{tr('Clair','النهاري')}</option></select></label>
+            <CatalogImageArchive slug={service.slug} ar={ar} disabled={logoBusy} onChoose={path=>void restoreServiceLogo(path)}/>
+          </details>
         </div>
         <section className="xl:col-span-2 rounded-2xl border border-slate-200 bg-white p-5" dir={ar?'rtl':'ltr'}>
           <h2 className="text-lg font-black text-slate-950">{tr('Informations du service','معلومات الخدمة')}</h2>
@@ -1805,7 +1812,7 @@ export default function AdminServiceEditPage() {
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-bold">{tr('Nom français','الاسم بالفرنسية')}<input dir="ltr" value={service.name_fr ?? service.name} onChange={e=>{const v=e.target.value;setService(prev=>prev?{...prev,name_fr:v,name:v}:prev)}} className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3"/></label>
             <label className="text-sm font-bold">{tr('Nom arabe','الاسم بالعربية')}<input dir="rtl" value={service.name_ar ?? ''} onChange={e=>updateServiceField('name_ar',e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3"/></label>
-            <label className="text-sm font-bold">{tr('Catégorie','التصنيف')}<input value={service.category} onChange={e=>updateServiceField('category',e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3"/></label>
+            <label className="text-sm font-bold">{tr('Catégorie','التصنيف')}<CategoryPicker service={service} value={service.category} onChange={value=>updateServiceField('category',value)} arabic={language==='ar'} className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3"/></label>
             <label className="text-sm font-bold">{tr('Ordre','الترتيب')}<input type="number" min="0" value={service.sort_order} onChange={e=>updateServiceField('sort_order',Number(e.target.value))} className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3"/></label>
             <label className="text-sm font-bold">{tr('Disponibilité','التوفر')}<select value={service.availability} onChange={e=>updateServiceField('availability',e.target.value as AvailabilityStatus)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3"><option value="available">{tr('Disponible','متوفر')}</option><option value="out_of_stock">{tr('Indisponible','غير متوفر')}</option><option value="coming_soon">{tr('Bientôt','قريبًا')}</option></select></label>
             <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={service.active} onChange={e=>updateServiceField('active',e.target.checked)}/>{tr('Afficher dans le catalogue','إظهار في الكتالوج')}</label>
@@ -2767,20 +2774,24 @@ export default function AdminServiceEditPage() {
         <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-[24px] bg-white p-5 shadow-2xl">
             <h3 className="text-lg font-black text-slate-950">
-              Confirmer la suppression
+              {tr("Confirmer la suppression","تأكيد الحذف")}
             </h3>
 
             <p className="mt-2 text-sm leading-6 text-slate-500">
-              Vous allez supprimer « {deleteTarget.name} ».
+              {tr("Vous allez supprimer","سيتم حذف")} « {deleteTarget.name} ».
               {deleteTarget.type ===
               'group'
-                ? ' Tous les plans de ce groupe seront également supprimés.'
+                ? tr(' Tous les plans de ce groupe seront également supprimés.',' سيتم حذف جميع باقات هذه المجموعة أيضًا.')
                 : ''}
             </p>
 
-            <div className="mt-6 grid grid-cols-2 gap-2">
+            <p className="mt-3 text-sm text-slate-500">{tr('Les liens de coupons sont retirés automatiquement. Si un historique ou une protection bloque la suppression, aucune modification n’est conservée.','يتم فك ارتباط الكوبونات تلقائيًا. إذا منع سجل الطلبات أو إحدى الحمايات الحذف فلن يتم حفظ أي تعديل.')}</p>
+            <Link className="mt-3 block text-sm font-semibold text-blue-600 underline" to={'/admin/pro?section=coupons&'+deleteTarget.type+'='+encodeURIComponent(deleteTarget.id)}>{tr('Voir les coupons liés','عرض الكوبونات المرتبطة')}</Link>
+            <button type="button" disabled={deleting} onClick={()=>void handleDelete(true)} className="mt-4 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold">{tr('Désactiver sans supprimer','إخفاء دون حذف')}</button>
+            <div className="mt-3 grid grid-cols-2 gap-2">
               <button
                 type="button"
+                disabled={deleting}
                 onClick={() =>
                   setDeleteTarget(
                     null,
@@ -2793,12 +2804,13 @@ export default function AdminServiceEditPage() {
 
               <button
                 type="button"
+                disabled={deleting}
                 onClick={() =>
                   void handleDelete()
                 }
                 className="h-11 rounded-[12px] bg-rose-600 text-sm font-black text-white hover:bg-rose-700"
               >
-                Supprimer
+                {deleting?tr('Traitement…','جارٍ المعالجة…'):tr('Supprimer','حذف')}
               </button>
             </div>
           </div>
@@ -2841,7 +2853,7 @@ function CommonProductEditor({group,ar,onClose,reload,onSaved}:{group:GroupWithP
 
 type FinanceDraft = {amount:number;currency:string;margin:number;extra_mru:number;rate:number;rounding:number} | null | 'invalid'
 
-function IndependentPlanEditor({group,plan,ar,onClose,reload,onSaved}:{group:GroupWithPlans;plan?:PlanRow;ar:boolean;onClose:()=>void;reload:()=>Promise<void>;onSaved:(title:string)=>void}) {
+function IndependentPlanEditor({group,plan,serviceSlug,ar,onClose,reload,onSaved}:{serviceSlug:string;group:GroupWithPlans;plan?:PlanRow;ar:boolean;onClose:()=>void;reload:()=>Promise<void>;onSaved:(title:string)=>void}) {
   const t=(f:string,a:string)=>ar?a:f
   const input='mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white'
   const units:Record<string,[string,string]>={minutes:['min','دقيقة'],hours:['h','ساعة'],days:['jour','يوم'],weeks:['semaine','أسبوع'],months:['mois','شهر'],years:['an','سنة']}
@@ -2863,7 +2875,7 @@ function IndependentPlanEditor({group,plan,ar,onClose,reload,onSaved}:{group:Gro
   const [busy,setBusy]=useState(false)
   const [message,setMessage]=useState('')
   const [saved,setSaved]=useState(false)
-  const [requestKey]=useState(()=>`plan-${crypto.randomUUID()}`)
+  const [requestKey]=useState(()=>`plan-${secureUuid()}`)
   const count=Number(duration), amount=Number(price), previous=oldPrice.trim()===''?null:Number(oldPrice)
   const validDays=validity.trim()===''?null:Number(validity)
   const days=warranty==='custom'?Number(warrantyDays):warranty==='none'?0:null
@@ -2881,6 +2893,7 @@ function IndependentPlanEditor({group,plan,ar,onClose,reload,onSaved}:{group:Gro
       const result=await supabase.rpc('admin_save_independent_plan_v7',{p_group_id:group.id,p_plan_id:plan?.id??null,p_plan:payload,p_plan_key:requestKey,p_sort_order:Math.max(-1,...group.plans.map(p=>Number(p.sort_order)||0))+1,p_cost:finance})
       if(result.error||result.data?.success!==true)throw result.error??new Error('PLAN_SAVE_NOT_CONFIRMED')
       setSaved(true)
+      invalidatePublicCatalog()
       setMessage(t('Forfait enregistré.','تم حفظ الباقة.'));onSaved(t('Forfait enregistré.','تم حفظ الباقة.'))
       await reload()
       onClose()
@@ -2889,6 +2902,7 @@ function IndependentPlanEditor({group,plan,ar,onClose,reload,onSaved}:{group:Gro
   return <section className="mt-5 space-y-4 rounded-2xl border p-4" dir={ar?'rtl':'ltr'}>
     <div className="flex items-center justify-between gap-2"><div><h2 className="font-black text-xl">{plan?t('Modifier le forfait','تعديل الباقة'):t('Ajouter un forfait','إضافة باقة')}</h2><p className="text-sm">{(ar?group.name_ar:group.name_fr)||group.name}</p></div><button disabled={busy} onClick={onClose} className="text-sm font-bold text-blue-600">{t('Retour','رجوع')}</button></div>
     <p className="rounded-xl bg-blue-50 p-3 text-sm text-blue-900 dark:bg-blue-950 dark:text-blue-200">{t('Les informations propres au forfait priment sur les valeurs par défaut.','تُستخدم معلومات الباقة الخاصة أولاً، ثم المعلومات الافتراضية.')}</p>
+    {plan&&<AdminPlanImage key={plan.id} planId={plan.id} groupId={group.id} slug={serviceSlug} ar={ar}/>}
     <fieldset disabled={busy||saved} className="space-y-4"><PricingBox ar={ar} planId={plan?.id} currentPrice={price} onPrice={setPrice} onFinance={setFinance}/>
     <div className="grid gap-3 sm:grid-cols-2">
       <label>{t('Durée','المدة')}<input className={input} type="number" min="1" step="1" disabled={!unit} value={duration} onChange={e=>{setDuration(e.target.value);setValidity('');setLabelAr('');setLabelFr('')}}/></label>
@@ -2980,12 +2994,12 @@ function SmartCatalogV4({service,groups,ar,reload,openLegacy,onSaved}: {service:
       setDraft(null);setMessage(t('Produit enregistré.','تم حفظ المنتج.'));onSaved(t('Produit enregistré.','تم حفظ المنتج.'));await reload()
     }catch(e){setMessage(e instanceof Error?e.message:String((e as {message?:string})?.message??e))}finally{setBusy(false)}
   }
-  const kinds: [FulfillmentType|'snapchat_gift',string,string][]=[['account_credentials','Compte prêt','حساب جاهز'],['activation_code','Code','كود تفعيل'],['activation_link','Lien','رابط تفعيل'],['activation_code_or_link','Code ou lien','كود أو رابط'],['automatic_chat','Discussion Admin','محادثة الإدارة'],['customer_email','Activation par e-mail','تفعيل بالبريد'],['player_id_verification','Player ID','معرف اللاعب'],...(service.slug==='snapchat-plus'?[['snapchat_gift','Activation par cadeau','تفعيل عن طريق هدية'] as ['snapchat_gift',string,string]]:[]),['coming_soon','Bientôt','قريبًا']]
+  const kinds: [FulfillmentType|'snapchat_gift'|typeof socialPresets[number]['id'],string,string][]=[['account_credentials','Compte prêt','حساب جاهز'],['activation_code','Code','كود تفعيل'],['activation_link','Lien','رابط تفعيل'],['activation_code_or_link','Code ou lien','كود أو رابط'],['automatic_chat','Discussion Admin','محادثة الإدارة'],['customer_email','Activation par e-mail','تفعيل بالبريد'],['player_id_verification','Player ID','معرف اللاعب'],...(service.slug==='snapchat-plus'?[['snapchat_gift','Activation par cadeau','تفعيل عن طريق هدية'] as ['snapchat_gift',string,string]]:[]),...socialPresets.map(p=>[p.id,p.fr,p.ar] as [typeof socialPresets[number]['id'],string,string]),['coming_soon','Bientôt','قريبًا']]
   if(commonEditor){const g=groups.find(x=>x.id===commonEditor);if(g)return <CommonProductEditor key={g.id} group={g} ar={ar} reload={reload} onSaved={onSaved} onClose={()=>setCommonEditor(null)}/> }
-  if(planEditor){const g=groups.find(x=>x.id===planEditor.groupId);if(g&&(!planEditor.planId||g.plans.some(p=>p.id===planEditor.planId)))return <IndependentPlanEditor key={`${g.id}:${planEditor.planId??'new'}`} group={g} plan={g.plans.find(p=>p.id===planEditor.planId)} ar={ar} reload={reload} onSaved={onSaved} onClose={()=>setPlanEditor(null)}/> }
+  if(planEditor){const g=groups.find(x=>x.id===planEditor.groupId);if(g&&(!planEditor.planId||g.plans.some(p=>p.id===planEditor.planId)))return <IndependentPlanEditor key={`${g.id}:${planEditor.planId??'new'}`} group={g} plan={g.plans.find(p=>p.id===planEditor.planId)} serviceSlug={service.slug} ar={ar} reload={reload} onSaved={onSaved} onClose={()=>setPlanEditor(null)}/> }
   if(draft)return <section className="mt-5 space-y-4" dir={ar?'rtl':'ltr'}><div className="flex items-center justify-between"><h2 className="text-xl font-black">{draft.groupId?t('Modifier le produit','تعديل المنتج'):t('Nouveau forfait indépendant','باقة مستقلة جديدة')}</h2><button disabled={busy} onClick={()=>{setDraft(null);setMessage('')}} className="text-sm font-bold text-blue-600">{t('Annuler','إلغاء')}</button></div><fieldset disabled={busy} className="space-y-4"><div className={panel}><p className="mb-3 text-sm font-bold text-blue-600">{t('Couverture automatique — aucune image nécessaire','غلاف تلقائي — لا حاجة لصورة')}</p><div className="mt-4 grid gap-3 sm:grid-cols-2"><label className="text-sm font-bold">{t('Nom français','الاسم بالفرنسية')}<input className={input} dir="ltr" value={draft.name_fr} onChange={e=>setDraft({...draft,name_fr:e.target.value})}/></label><label className="text-sm font-bold">{t('Nom arabe','الاسم بالعربية')}<input className={input} dir="rtl" value={draft.name_ar} onChange={e=>setDraft({...draft,name_ar:e.target.value})}/></label></div></div>
   <div className={panel}><h3 className="font-black mb-3">{t('Prix et durée','السعر والمدة')}</h3><PricingBox ar={ar} planId={draft.planId} currentPrice={draft.price} onFinance={setFinance} onPrice={price=>setDraft(d=>d?{...d,price}:d)}/><div className="grid grid-cols-2 gap-3"><label>{t('Prix (MRU)','السعر (MRU)')}<input type="number" min="0" className={input} value={draft.price} onChange={e=>setDraft({...draft,price:e.target.value})}/></label><label>{t('Ancien prix (facultatif)','السعر القديم (اختياري)')}<input type="number" min="0" className={input} value={draft.old_price} onChange={e=>setDraft({...draft,old_price:e.target.value})}/></label><label>{t('Durée','المدة')}<input type="number" min="1" disabled={!draft.unit} className={input} value={draft.duration} onChange={e=>setDraft({...draft,duration:e.target.value,validity:null})}/></label><label>{t('Unité','الوحدة')}<select className={input} value={draft.unit} onChange={e=>setDraft({...draft,unit:e.target.value,validity:null})}><option value="">{t('Sans durée / existante','بدون مدة / المدة القديمة')}</option><option value="minutes">{t('Minutes','دقائق')}</option><option value="hours">{t('Heures','ساعات')}</option><option value="days">{t('Jours','أيام')}</option><option value="weeks">{t('Semaines','أسابيع')}</option><option value="months">{t('Mois','أشهر')}</option><option value="years">{t('Années','سنوات')}</option></select></label></div></div>
-  <div className={panel}><h3 className="font-black mb-3">{t('Livraison et garantie','التسليم والضمان')}</h3><div className="grid gap-3 sm:grid-cols-2"><label>{t('Le client reçoit','يستلم الزبون')}<select className={input} value={draft.fulfillment.giftActivation==='snapchat'?'snapchat_gift':String(draft.fulfillment.type??'account_credentials')} onChange={e=>{const v=e.target.value;setDraft(v==='snapchat_gift'?{...draft,fulfillment:{...defaultFulfillment('automatic_chat'),giftActivation:'snapchat',customerFields:[{id:'snapchat-username',label:'Nom d’utilisateur Snapchat',type:'text',required:true},{id:'snapchat-no-active',label:'Je confirme que mon compte ne possède aucun abonnement Snapchat+ actif.',type:'checkbox',required:true}]},warranty:'full',instructions_enabled:true,instructions_ar:"📋 طريقة التفعيل\n\n1️⃣ تأكد من عدم وجود اشتراك Snapchat+ نشط.\n2️⃣ أدخل اسم المستخدم الصحيح لحسابك.\n3️⃣ ارفع لقطة شاشة واضحة لملفك الشخصي.\n4️⃣ أتمم عملية الدفع.\n5️⃣ اقبل طلب الصداقة المرسل من حسابنا على Snapchat.\n6️⃣ استلم هدية الاشتراك وقم بتفعيلها.\n7️⃣ أكد استلام طلبك على موقع TEO STORE.\n\n⚠️ لا تحذف حسابنا من قائمة الأصدقاء قبل اكتمال التفعيل، ولا تشترك في Snapchat+ أثناء تجهيز طلبك.\n\n🔐 لا ترسل كلمة المرور أو رمز التحقق.",instructions_fr:"📋 Procédure d’activation\n\n1️⃣ Assurez-vous de ne pas avoir d’abonnement Snapchat+ actif.\n2️⃣ Saisissez votre nom d’utilisateur exact.\n3️⃣ Importez une capture claire de votre profil.\n4️⃣ Effectuez le paiement.\n5️⃣ Acceptez la demande d’ajout de notre compte Snapchat.\n6️⃣ Recevez et activez votre abonnement cadeau.\n7️⃣ Confirmez la réception sur TEO STORE.\n\n⚠️ Ne supprimez pas notre compte de vos amis avant la fin de l’activation et ne souscrivez pas à Snapchat+ pendant le traitement de votre commande.\n\n🔐 Ne communiquez jamais votre mot de passe ni votre code de vérification."}:{...draft,fulfillment:defaultFulfillment(v as FulfillmentType)})}}>{kinds.map(([v,f,a])=><option key={v} value={v}>{t(f,a)}</option>)}</select></label>{draft.fulfillment.giftActivation==='snapchat'&&<div className="rounded-xl border border-amber-400/40 p-3 text-xs sm:col-span-2">🎁 {t('Nom d’utilisateur, capture du profil et confirmation obligatoires. Demande d’ajout manuelle puis envoi du cadeau. Aucun mot de passe.','اسم المستخدم وصورة الحساب والتأكيد إلزامية. إرسال طلب الصداقة ثم الهدية يدويًا. لا كلمة مرور.')}</div>}<div>{t('Délai de livraison','مدة التسليم')}<DeliveryInput ar={ar} value={draft.delivery} onChange={v=>setDraft({...draft,delivery:v})}/></div><label>{t('Validité technique en jours (facultatif)','الصلاحية التقنية بالأيام (اختياري)')}<input type="number" min="1" step="1" className={input} value={draft.validity??''} onChange={e=>setDraft({...draft,validity:e.target.value===''?null:Number(e.target.value)})}/></label><label>{t('Garantie','الضمان')}<select className={input} value={draft.warranty} onChange={e=>setDraft({...draft,warranty:e.target.value})}><option value="unset">{t('Non définie','غير محدد')}</option><option value="full">{t('Tout l’abonnement','طوال الاشتراك')}</option><option value="custom">{t('Durée personnalisée','مدة محددة')}</option><option value="none">{t('Sans garantie','بدون ضمان')}</option></select></label>{draft.warranty==='custom'&&<label>{t('Jours de garantie','أيام الضمان')}<input type="number" min="1" className={input} value={draft.warrantyDays} onChange={e=>setDraft({...draft,warrantyDays:e.target.value})}/></label>}</div><p className="mt-3 text-xs text-slate-500">{t('Le mode manuel ou automatique reste dans la gestion du stock.','التسليم اليدوي أو التلقائي يبقى في إدارة المخزون.')}</p></div>
+  <div className={panel}><h3 className="font-black mb-3">{t('Livraison et garantie','التسليم والضمان')}</h3><div className="grid gap-3 sm:grid-cols-2"><label>{t('Le client reçoit','يستلم الزبون')}<select className={input} value={draft.fulfillment.giftActivation==='snapchat'?'snapchat_gift':socialPresets.find(p=>p.type===draft.fulfillment.type&&Array.isArray(draft.fulfillment.customerFields)&&draft.fulfillment.customerFields.some((f:{id?:string})=>f.id===p.field.id))?.id??String(draft.fulfillment.type??'account_credentials')} onChange={e=>{const v=e.target.value;const preset=socialPresets.find(p=>p.id===v);if(preset){setDraft({...draft,fulfillment:{...defaultFulfillment(preset.type),customerFields:[{...preset.field}],opensChatAfterPayment:preset.id==='social-coins-email'||preset.id==='social-verification'}});return}setDraft(v==='snapchat_gift'?{...draft,fulfillment:{...defaultFulfillment('automatic_chat'),giftActivation:'snapchat',customerFields:[{id:'snapchat-username',label:'Nom d’utilisateur Snapchat',type:'text',required:true},{id:'snapchat-no-active',label:'Je confirme que mon compte ne possède aucun abonnement Snapchat+ actif.',type:'checkbox',required:true}]},warranty:'full',instructions_enabled:true,instructions_ar:"📋 طريقة التفعيل\n\n1️⃣ تأكد من عدم وجود اشتراك Snapchat+ نشط.\n2️⃣ أدخل اسم المستخدم الصحيح لحسابك.\n3️⃣ ارفع لقطة شاشة واضحة لملفك الشخصي.\n4️⃣ أتمم عملية الدفع.\n5️⃣ اقبل طلب الصداقة المرسل من حسابنا على Snapchat.\n6️⃣ استلم هدية الاشتراك وقم بتفعيلها.\n7️⃣ أكد استلام طلبك على موقع TEO STORE.\n\n⚠️ لا تحذف حسابنا من قائمة الأصدقاء قبل اكتمال التفعيل، ولا تشترك في Snapchat+ أثناء تجهيز طلبك.\n\n🔐 لا ترسل كلمة المرور أو رمز التحقق.",instructions_fr:"📋 Procédure d’activation\n\n1️⃣ Assurez-vous de ne pas avoir d’abonnement Snapchat+ actif.\n2️⃣ Saisissez votre nom d’utilisateur exact.\n3️⃣ Importez une capture claire de votre profil.\n4️⃣ Effectuez le paiement.\n5️⃣ Acceptez la demande d’ajout de notre compte Snapchat.\n6️⃣ Recevez et activez votre abonnement cadeau.\n7️⃣ Confirmez la réception sur TEO STORE.\n\n⚠️ Ne supprimez pas notre compte de vos amis avant la fin de l’activation et ne souscrivez pas à Snapchat+ pendant le traitement de votre commande.\n\n🔐 Ne communiquez jamais votre mot de passe ni votre code de vérification."}:{...draft,fulfillment:defaultFulfillment(v as FulfillmentType)})}}>{kinds.map(([v,f,a])=><option key={v} value={v}>{t(f,a)}</option>)}</select></label>{draft.fulfillment.giftActivation==='snapchat'&&<div className="rounded-xl border border-amber-400/40 p-3 text-xs sm:col-span-2">🎁 {t('Nom d’utilisateur, capture du profil et confirmation obligatoires. Demande d’ajout manuelle puis envoi du cadeau. Aucun mot de passe.','اسم المستخدم وصورة الحساب والتأكيد إلزامية. إرسال طلب الصداقة ثم الهدية يدويًا. لا كلمة مرور.')}</div>}<div>{t('Délai de livraison','مدة التسليم')}<DeliveryInput ar={ar} value={draft.delivery} onChange={v=>setDraft({...draft,delivery:v})}/></div><label>{t('Validité technique en jours (facultatif)','الصلاحية التقنية بالأيام (اختياري)')}<input type="number" min="1" step="1" className={input} value={draft.validity??''} onChange={e=>setDraft({...draft,validity:e.target.value===''?null:Number(e.target.value)})}/></label><label>{t('Garantie','الضمان')}<select className={input} value={draft.warranty} onChange={e=>setDraft({...draft,warranty:e.target.value})}><option value="unset">{t('Non définie','غير محدد')}</option><option value="full">{t('Tout l’abonnement','طوال الاشتراك')}</option><option value="custom">{t('Durée personnalisée','مدة محددة')}</option><option value="none">{t('Sans garantie','بدون ضمان')}</option></select></label>{draft.warranty==='custom'&&<label>{t('Jours de garantie','أيام الضمان')}<input type="number" min="1" className={input} value={draft.warrantyDays} onChange={e=>setDraft({...draft,warrantyDays:e.target.value})}/></label>}</div><p className="mt-3 text-xs text-slate-500">{t('Le mode manuel ou automatique reste dans la gestion du stock.','التسليم اليدوي أو التلقائي يبقى في إدارة المخزون.')}</p></div>
   <div className={panel}><h3 className="font-black mb-3">{t('Description et instructions','الوصف والتعليمات')}</h3><p className="mb-3 text-xs">{t('Laissez vide pour utiliser le contenu par défaut du service.','اترك الحقول فارغة لاستخدام محتوى الخدمة الافتراضي.')}</p><div className="flex gap-2 mb-3">{['fr','ar'].map(l=><button key={l} type="button" onClick={()=>setContentLang(l)} className={`rounded-lg px-3 py-2 text-sm font-bold ${contentLang===l?'bg-blue-600 text-white':'bg-slate-100 text-slate-700'}`}>{l==='fr'?'Français':'العربية'}</button>)}</div><label className="block">{t('Description','الوصف')}<textarea rows={5} dir={contentLang==='ar'?'rtl':'ltr'} className={input} value={contentLang==='ar'?draft.description_ar:draft.description_fr} onChange={e=>setDraft({...draft,[contentLang==='ar'?'description_ar':'description_fr']:e.target.value})}/></label><label className="flex gap-2 items-center text-sm mb-4"><input type="checkbox" checked={draft.description_enabled} onChange={e=>setDraft({...draft,description_enabled:e.target.checked})}/>{t('Afficher la description','إظهار الوصف')}</label><label className="block">{t('Instructions','التعليمات')}<textarea rows={4} dir={contentLang==='ar'?'rtl':'ltr'} className={input} value={contentLang==='ar'?draft.instructions_ar:draft.instructions_fr} onChange={e=>setDraft({...draft,[contentLang==='ar'?'instructions_ar':'instructions_fr']:e.target.value})}/></label><label className="flex gap-2 items-center text-sm"><input type="checkbox" checked={draft.instructions_enabled} onChange={e=>setDraft({...draft,instructions_enabled:e.target.checked})}/>{t('Afficher les instructions','إظهار التعليمات')}</label></div>
   <div className={panel}><div className="grid gap-3 sm:grid-cols-2"><label>{t('Disponibilité','التوفر')}<select className={input} value={draft.availability} onChange={e=>setDraft({...draft,availability:e.target.value as AvailabilityStatus})}><option value="available">{t('Disponible','متوفر')}</option><option value="out_of_stock">{t('Rupture','نفد المخزون')}</option><option value="coming_soon">{t('Bientôt','قريبًا')}</option></select></label><div className="space-y-2"><label className="flex items-center gap-2"><input type="checkbox" checked={draft.active} onChange={e=>setDraft({...draft,active:e.target.checked})}/>{t('Publier le forfait','نشر الباقة')}</label><p className="text-xs text-slate-500">{t('Le service doit être actif et disponible.','يجب أن تكون الخدمة مفعلة ومتوفرة أيضًا.')}</p><label className="flex items-center gap-2"><input type="checkbox" checked={draft.popular} onChange={e=>setDraft({...draft,popular:e.target.checked})}/>{t('Populaire','شائع')}</label></div></div></div></fieldset>{message&&<p role="alert" className="rounded-xl bg-slate-100 p-3 text-sm text-slate-800">{message}</p>}<button disabled={busy} className={`${btn} w-full`} onClick={()=>void save()}>{busy?t('Enregistrement…','جارٍ الحفظ…'):t('Enregistrer le forfait','حفظ الباقة')}</button></section>
   const rows=groups.flatMap(g=>g.plans.map(p=>({g,p})))

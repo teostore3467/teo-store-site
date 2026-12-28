@@ -63,7 +63,7 @@ export default function AdminPlansPage() {
         rows.push(...batch)
         if (batch.length < 500) break
       }
-      const current = rows.filter(p => p.digital_service_groups?.digital_services?.deleted_at == null && p.digital_service_groups?.digital_services != null)
+      const current = rows.filter(p => p.digital_service_groups?.digital_services?.deleted_at == null && p.digital_service_groups?.digital_services != null && !/^(?:e-?sim|teo-market)(?:-|$)/i.test(p.digital_service_groups.digital_services.slug))
       setPlans(current)
       setOriginal(Object.fromEntries(current.map(p => [p.id, { ...p }])))
       setSelected([])

@@ -1,0 +1,50 @@
+/* Full-width legacy-style service covers; no tiny navy square or fake logo. */
+.teo-premium-art.teo-service-cover {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 8 / 5;
+  border-radius: 12px;
+  overflow: hidden;
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+}
+.teo-service-cover-inner {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.teo-service-cover-curve {
+  position: absolute;
+  top: -24%;
+  inset-inline-end: -25%;
+  width: 61%;
+  height: 88%;
+  border: 1px solid;
+  border-radius: 17%;
+  pointer-events: none;
+}
+.teo-service-cover-curve-inner {
+  top: -17%;
+  inset-inline-end: -20%;
+}
+.teo-service-cover-logo {
+  display: block;
+  position: relative;
+  width: 56%;
+  height: 72%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  font-size: clamp(9px, 10cqw, 21px);
+  line-height: 1.1;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.teo-service-cover-logo img { object-fit: contain !important; }
+.teo-service-cover-logo > [data-teo-logo-fallback] { background: transparent; color: inherit; }
+@media (min-width:700px) { .teo-premium-art.teo-service-cover { border-radius:15px; } }

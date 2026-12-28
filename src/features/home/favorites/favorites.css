@@ -1,0 +1,47 @@
+/* TEO favorites, scoped to public services. */
+.teo-favorite-card{min-width:0;position:relative}
+.teo-favorite-card .teo-premium-card{min-width:0}
+.teo-favorite-button{display:grid;place-items:center;border:1px solid var(--color-border);color:var(--color-text);background:var(--color-surface);border-radius:50%;flex:none;cursor:pointer;transition:color .15s,background .15s}
+.teo-favorite-overlay{position:absolute;inset-block-start:3px;inset-inline-end:3px;width:30px;height:30px;z-index:2;box-shadow:0 1px 5px #0002}
+.teo-favorite-overlay::before{content:"";position:absolute;inset:-5px;border-radius:50%}
+.teo-favorite-button[aria-pressed=true]{color:#e34d75;background:var(--color-surface)}
+html[data-teo-theme=dark] .teo-favorite-button[aria-pressed=true]{color:#ff779b}
+.teo-favorite-button:disabled{opacity:.5;cursor:wait}
+.teo-favorite-button:focus-visible{outline:2px solid var(--ui-accent,#2563eb);outline-offset:2px}
+.teo-offers-heading .teo-favorite-header{width:40px;height:40px;margin-inline-start:auto}
+.teo-offers-heading>div:nth-child(2){min-width:0;flex:1}
+.teo-favorites-page{padding:20px 0 36px;min-height:42vh}
+.teo-favorites-page>div{max-width:1220px}
+.teo-favorites-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 21px}
+.teo-favorites-heading h1{font-size:clamp(21px,5vw,29px);font-weight:800;line-height:1.25;margin:0}
+.teo-favorites-heading p,.teo-favorites-note{color:var(--color-text-muted);font-size:12px;margin:5px 0 0}
+.teo-favorites-heading>svg{color:var(--ui-accent,#2563eb)}
+.teo-favorites-empty{display:grid;justify-items:center;text-align:center;gap:9px;padding:32px 14px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:16px}
+.teo-favorites-empty>span{height:54px;width:54px;border-radius:16px;background:var(--ui-accent-soft,#e7eeff);color:var(--ui-accent,#2563eb);display:grid;place-items:center}
+.teo-favorites-empty h2{font-size:17px;font-weight:750;margin:3px 0 0}
+.teo-favorites-empty p{font-size:13px;color:var(--color-text-muted);max-width:280px}
+.teo-favorites-empty a{margin-top:7px;background:#2563eb;color:white;padding:11px 17px;border-radius:10px;font-size:13px;font-weight:700}
+.teo-favorites-feedback{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:11px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:11px;font-size:13px;margin:12px 0}
+.teo-favorites-feedback button,.teo-favorites-browse{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:650;color:var(--ui-accent,#2563eb);min-height:36px}
+.teo-favorites-note{margin-top:19px}
+@media(min-width:700px){.teo-favorite-overlay{width:34px;height:34px;inset-block-start:6px;inset-inline-end:6px}}
+@media(prefers-reduced-motion:reduce){.teo-favorite-button{transition:none}}
+
+/* TEO_PLAN_FAVORITES_V2_START */
+.teo-plan-favorite-wrap{position:relative;display:flex;flex-direction:column;min-width:0;height:100%}
+.teo-plan-favorite-wrap>.teo-offer-card{flex:1;min-width:0}
+.teo-plan-favorite-button{position:absolute;inset-block-start:7px;inset-inline-end:7px;z-index:2;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:8px;color:#fff;background:#111c2d99;cursor:pointer;transition:color .15s,background .15s;-webkit-tap-highlight-color:transparent}
+.teo-plan-favorite-button::before{content:"";position:absolute;inset:-5px;border-radius:10px}
+.teo-plan-favorite-button[aria-pressed=true]{color:#ff779b;background:#111c2dcc}
+.teo-plan-favorite-button:disabled{opacity:.6;cursor:wait}
+.teo-plan-favorite-button:focus-visible{outline:2px solid #60a5fa;outline-offset:2px}
+html[data-teo-theme=light] .teo-plan-favorite-button{background:#ffffffd9;color:#24324c}
+html[data-teo-theme=light] .teo-plan-favorite-button[aria-pressed=true]{color:#d93766}
+.teo-favorites-legacy{margin-top:16px;padding:13px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface);font-size:13px}
+.teo-favorites-legacy summary{cursor:pointer;font-weight:650}
+.teo-favorites-legacy p{margin-block:10px;color:var(--color-text-muted)}
+.teo-favorites-legacy-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--color-border);padding-block:5px}
+.teo-favorites-legacy-row a{min-width:0;overflow-wrap:anywhere;color:var(--ui-accent,#2563eb)}
+.teo-favorites-legacy-row button{display:grid;place-items:center;flex:none;width:36px;height:36px;color:var(--color-text-muted)}
+@media(prefers-reduced-motion:reduce){.teo-plan-favorite-button{transition:none}}
+/* TEO_PLAN_FAVORITES_V2_END */

@@ -1,0 +1,128 @@
+/* TEO STORE — public storefront only. Preserve data, payment logic and admin. */
+.teo-premium-public{--ui-accent:#2563eb;--ui-accent-soft:#e7eeff;--ui-good:#087653;--ui-good-bg:#e1f5eb;--ui-muted-bg:#e8edf3;--ui-muted:#4a586d}
+html[data-teo-theme="dark"] .teo-premium-public{--ui-accent:#91b6ff;--ui-accent-soft:#1b3052;--ui-good:#6ce5b1;--ui-good-bg:#17372f;--ui-muted-bg:#223047;--ui-muted:#c0cbdc}
+.teo-premium-public :is(a,button,input,select):focus-visible{outline:2px solid var(--ui-accent);outline-offset:3px}
+.teo-premium-public .teo-premium-header .teo-header-row{min-height:56px}
+.teo-premium-public .teo-premium-header .teo-brand-label{letter-spacing:.015em;font-weight:800}
+.teo-premium-public .teo-premium-header .teo-compact-bar{gap:3px}
+.teo-premium-public .teo-premium-header .teo-mobile-search input[type=search],.teo-premium-public .teo-premium-header .teo-desktop-search input[type=search]{height:42px;font-size:14px}
+.teo-premium-public .teo-premium-home{max-width:1220px;padding-top:5px}
+.teo-premium-public .teo-premium-categories{gap:2px;margin-bottom:21px;padding:6px 0 12px}
+.teo-premium-public .teo-premium-categories button{flex-basis:calc(20% - 2px);min-height:61px;gap:6px}
+.teo-premium-public .teo-premium-categories button[aria-pressed=true]{background:var(--ui-accent-soft)}
+.teo-premium-public .teo-premium-categories button svg{color:var(--ui-accent)}
+.teo-premium-public .teo-premium-section{margin-bottom:26px}
+.teo-premium-public .teo-premium-section-title{margin-bottom:12px;gap:8px}
+.teo-premium-public .teo-premium-section-title h2{font-weight:800;letter-spacing:-.025em}
+.teo-premium-public .teo-premium-section-title button{color:var(--ui-accent);display:inline-flex;align-items:center;gap:2px;font-weight:650;min-height:32px}
+.teo-premium-public .teo-premium-grid{row-gap:15px;column-gap:10px}
+.teo-premium-public .teo-premium-card{gap:7px}
+.teo-premium-public .teo-premium-card>span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.35;font-weight:650}
+.teo-premium-public .teo-service-cover{border-radius:13px;box-shadow:inset 0 0 0 1px #ffffff14}
+.teo-premium-public .teo-service-cover-inner{background:radial-gradient(ellipse at 78% 10%,#fff1,transparent 70%),linear-gradient(145deg,var(--teo-plan-start),var(--teo-plan-end))}
+.teo-premium-public .teo-service-cover-logo{width:60%;height:69%}
+.teo-premium-public .teo-service-cover[data-brand="claude"] .teo-service-cover-inner{--teo-plan-start:#67301f!important;--teo-plan-end:#b65d39!important}
+.teo-premium-public .teo-service-cover[data-brand="capcut"] .teo-service-cover-inner{--teo-plan-start:#171a21!important;--teo-plan-end:#454953!important}
+.teo-premium-public .teo-service-cover[data-brand="kling"] .teo-service-cover-inner{--teo-plan-start:#092f37!important;--teo-plan-end:#087d79!important}
+.teo-premium-public .teo-service-cover[data-brand="expressvpn"] .teo-service-cover-inner{--teo-plan-start:#481321!important;--teo-plan-end:#ab2e43!important}
+.teo-premium-public .teo-service-cover[data-brand="nordvpn"] .teo-service-cover-inner,.teo-premium-public .teo-service-cover[data-brand="telegram"] .teo-service-cover-inner{--teo-plan-start:#12335b!important;--teo-plan-end:#277eac!important}
+@supports (color:color-mix(in srgb,#fff,#000)){
+ html[data-teo-theme="light"] .teo-premium-public .teo-service-cover-inner{background:radial-gradient(ellipse at 10% 5%,#fff8,transparent 70%),linear-gradient(145deg,color-mix(in srgb,var(--teo-plan-start) 17%,#fff),color-mix(in srgb,var(--teo-plan-end) 37%,#fff))}
+}
+.teo-premium-public .teo-premium-browse .teo-premium-section-pairs{grid-template-columns:minmax(0,1fr)}
+.teo-premium-public .teo-offers-page{padding-block:20px 36px}
+.teo-premium-public .teo-offers-page>div>a{display:inline-flex;align-items:center;min-height:36px;color:var(--ui-accent)!important}
+.teo-premium-public .teo-offers-heading{margin:10px 0 18px;padding:14px;border-radius:16px;gap:14px}
+.teo-premium-public .teo-offers-heading>div:last-child{min-width:0}
+.teo-premium-public .teo-offers-heading h1{font-size:clamp(18px,4vw,25px);line-height:1.25;overflow-wrap:anywhere}
+.teo-premium-public .teo-offers-count{font-size:13px;margin-bottom:10px}
+.teo-premium-public .teo-offers-toolbar{gap:8px;margin-bottom:14px}
+.teo-premium-public .teo-offers-field{min-height:42px;font-size:14px;padding:9px 12px}
+.teo-premium-public .teo-offers-grid{gap:12px}
+.teo-premium-public .teo-offer-card{border-radius:14px;box-shadow:0 2px 7px #00000009}
+.teo-premium-public .teo-offer-body{padding:10px;gap:7px}
+.teo-premium-public .teo-offer-name{font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+.teo-premium-public .teo-offer-status{color:var(--ui-muted);background:var(--ui-muted-bg);padding:4px 7px;align-self:flex-start;border-radius:6px;line-height:1.2;font-size:11px}
+.teo-premium-public .teo-offer-status[data-available=true]{color:var(--ui-good);background:var(--ui-good-bg)}
+.teo-premium-public .teo-offer-card .teo-offer-price{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;font-size:clamp(14px,4.5vw,21px);line-height:1.3;color:var(--ui-accent)!important}
+.teo-premium-public .teo-offer-price del{color:var(--color-text-secondary)!important;margin:0;font-size:11px}
+.teo-premium-public .teo-offer-card .teo-card-action{min-height:42px;gap:4px;font-size:12px;line-height:1.25;padding:8px;justify-content:space-between}
+.teo-premium-public .teo-profile{background:var(--color-bg)!important;color:var(--color-text)}
+.teo-premium-public .teo-account-heading{min-height:58px}
+.teo-premium-public .teo-profile .teo-v10-profile-hero{background:var(--color-surface);border:1px solid var(--color-border);box-shadow:0 4px 16px #0000000a;color:var(--color-text)}
+.teo-premium-public .teo-v10-profile-hero .bg-slate-950{background:#2563eb}
+.teo-premium-public .teo-v10-profile-hero .divide-x> * + *{border-color:var(--color-border)!important}
+.teo-premium-public .teo-account-nav-title{color:var(--color-text)}
+.teo-premium-public .teo-account-nav-item{background:var(--color-surface);border-color:var(--color-border);color:var(--color-text);font-weight:650}
+.teo-premium-public .teo-account-nav-icon{background:var(--ui-accent-soft);color:var(--ui-accent)}
+.teo-premium-public .teo-account-nav-item[aria-current=page]{background:var(--ui-accent-soft);color:var(--ui-accent);border-color:var(--ui-accent)}
+.teo-premium-public .teo-account-logout .teo-account-nav-icon{color:#de475d;background:#de475d1a}
+.teo-premium-public .teo-account-nav-item:hover{border-color:var(--ui-accent)}
+.teo-premium-public .teo-drawer-list [role=group] button{min-height:39px}
+.teo-premium-public .teo-drawer-list [role=group] button:not([aria-pressed=true]){background:var(--color-bg);color:var(--color-text);border-color:var(--color-border)}
+.teo-premium-public .teo-drawer-list [role=group] button[aria-pressed=true]{background:#2563eb;color:#fff}
+@media(max-width:699px){
+ .teo-premium-public .teo-premium-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .teo-premium-public .teo-offers-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .teo-premium-public .teo-offers-heading>div:first-child{width:86px}
+ .teo-premium-public .teo-premium-categories button{font-size:11px}
+}
+@media(max-width:1023px){
+ .teo-premium-public .teo-premium-bottom-nav{background:var(--color-surface);padding-inline:5px;gap:3px}
+ .teo-premium-public .teo-premium-bottom-nav [aria-current=page]{background:var(--ui-accent-soft);color:var(--ui-accent)}
+ .teo-premium-public .teo-premium-bottom-nav a,.teo-premium-public .teo-premium-bottom-nav button{min-height:49px;gap:3px}
+}
+@media(max-width:350px){
+ .teo-premium-public .teo-premium-header .teo-compact-bar{gap:1px}
+ .teo-premium-public .teo-premium-grid{column-gap:7px}
+ .teo-premium-public .teo-premium-card>span{font-size:12px}
+ .teo-premium-public .teo-offer-body{padding:8px}
+ .teo-premium-public .teo-offer-name{font-size:12px}
+ .teo-premium-public .teo-offer-card .teo-card-action{font-size:11px}
+}
+@media(min-width:700px){
+ .teo-premium-public .teo-premium-categories button{flex:1 0 9%}
+ .teo-premium-public .teo-premium-grid{column-gap:15px;row-gap:18px}
+ .teo-premium-public .teo-premium-card>span{font-size:15px}
+ .teo-premium-public .teo-service-cover{border-radius:15px}
+ .teo-premium-public .teo-offer-body{padding:14px}
+}
+@media(min-width:1024px){
+ .teo-premium-public .teo-premium-header .teo-header-row{min-height:64px}
+ .teo-premium-public .teo-premium-categories button{flex:1 0 0}
+ .teo-premium-public .teo-premium-browse .teo-premium-section-pairs .teo-premium-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .teo-premium-public .teo-premium-section-title h2{font-size:21px}
+}
+@media(prefers-reduced-motion:reduce){.teo-premium-public .teo-premium-art{transition:none!important}}
+
+/* Dialogs are rendered in a portal outside the storefront wrapper. */
+.teo-side-account .teo-theme-preference{padding:10px 8px;border-color:var(--color-border)}
+.teo-side-account .teo-theme-preference p{color:var(--color-text)}
+.teo-side-account .teo-theme-preference [role=group] button{min-height:40px}
+.teo-side-account .teo-theme-preference [role=group] button:not([aria-pressed=true]){background:var(--color-bg);color:var(--color-text);border-color:var(--color-border)}
+.teo-side-account .teo-theme-preference [role=group] button[aria-pressed=true]{background:#2563eb;color:white}
+/* Consistency on the product, cart and payment screens. No change to validation. */
+.teo-premium-public .teo-pd-content{gap:12px}
+.teo-premium-public .teo-pd-card{border-radius:16px;padding:14px}
+.teo-premium-public .teo-pd-information,.teo-premium-public .teo-pd-reviews{padding-block:0}
+.teo-premium-public .teo-pd-back{min-height:40px;color:var(--ui-accent)}
+.teo-premium-public .teo-pd-name h1{font-weight:800}
+.teo-premium-public .teo-pd-facts{gap:12px 10px}
+.teo-premium-public .teo-pd-fact{font-size:12px}
+.teo-premium-public .teo-pd-fact strong{font-size:13px;color:var(--color-text)}
+.teo-premium-public .teo-pd-option{min-height:56px}
+.teo-premium-public .teo-pd-option[aria-pressed=true]{background:var(--ui-accent-soft)}
+.teo-premium-public .teo-pd-actions button{min-height:46px;border-radius:12px}
+.teo-premium-public .teo-pd-amount strong{font-size:19px}
+.teo-premium-public .teo-pd-mobile-purchase{box-shadow:0 -5px 20px #00000014}
+.teo-premium-public .teo-cart-page .tc-panel{border-radius:15px}
+.teo-premium-public .teo-simple-heading{font-size:16px}
+.teo-premium-public .teo-simple-method{border-radius:12px}
+.teo-premium-public .teo-simple-method[aria-pressed=true]{background:var(--ui-accent-soft);border-color:var(--ui-accent)}
+.teo-premium-public .teo-simple-consent label{min-height:44px}
+.teo-premium-public .teo-simple-consent summary{font-size:12px;min-height:30px}
+@media(max-width:699px){
+ .teo-premium-public .teo-premium-header input[type=search],
+ .teo-premium-public .teo-offers-field[type=search],
+ .teo-premium-public .teo-cart-page .tc-input{font-size:16px}
+}

@@ -1,0 +1,55 @@
+/* TEO STORE — original, compact inbox and conversation view */
+.teo-customer-messenger{--chat-bg:var(--color-surface,#fff);--chat-ink:var(--color-text,#172033);--chat-line:var(--color-border,#dce4ef);--chat-soft:#2563eb0b;--chat-accent:#2563eb;display:flex;flex-direction:column;min-height:0;color:var(--chat-ink);background:var(--chat-bg);font-size:13px;overflow:hidden}
+.teo-customer-embedded{flex:1;height:100%}
+.teo-customer-page{margin:16px auto;max-width:660px;width:calc(100% - 24px);height:min(760px,calc(100dvh - 90px));min-height:340px;border:1px solid var(--chat-line);border-radius:16px}
+.teo-chat-toolbar{display:flex;gap:8px;align-items:center;padding:12px 13px 8px}
+.teo-chat-search{flex:1;min-width:0;display:flex;align-items:center;gap:8px;border-radius:10px;border:1px solid var(--chat-line);padding:0 10px;background:var(--chat-soft);height:37px}
+.teo-chat-search svg{opacity:.65;flex:none}
+.teo-chat-search input{min-width:0;width:100%;background:transparent;border:0;color:inherit;outline:none;font-size:13px;padding:0}
+.teo-chat-new,.teo-chat-icon{display:grid;place-items:center;width:37px;height:37px;border-radius:10px;flex:none;background:#2563eb;color:#fff;border:none;cursor:pointer}
+.teo-chat-icon{background:transparent;color:inherit}
+.teo-chat-tabs{display:flex;gap:4px;padding:0 13px 9px;border-bottom:1px solid var(--chat-line)}
+.teo-chat-tabs button{flex:1;min-height:34px;padding:5px 3px;font-size:12px;border-radius:8px;color:inherit;border:0;background:none;cursor:pointer;white-space:nowrap}
+.teo-chat-tabs button[aria-pressed=true]{background:#2563eb19;color:#3b82f6;font-weight:750}
+.teo-chat-tabs b{font-size:11px;margin-inline-start:2px}
+.teo-chat-inbox{flex:1;overflow-y:auto;overscroll-behavior:contain;min-height:0;padding:0 13px}
+.teo-chat-row{display:flex;align-items:center;gap:10px;text-align:start;width:100%;padding:12px 0;border:0;border-bottom:1px solid var(--chat-line);background:none;color:inherit;cursor:pointer}
+.teo-chat-row:hover{background:var(--chat-soft)}
+.teo-chat-avatar{display:grid;place-items:center;flex:none;width:39px;height:39px;background:#2563eb1b;color:#3b82f6;border-radius:13px}
+.teo-chat-agent{background:#2563eb;color:#fff;font-weight:850;font-size:19px;border-radius:12px}
+.teo-chat-row-copy{min-width:0;flex:1;display:grid;gap:4px}
+.teo-chat-row-copy strong{font-size:13px;font-weight:750;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.teo-chat-row-copy small{opacity:.72;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.teo-chat-unread{flex:none;border-radius:20px;background:#2563eb;color:white;font-size:10px;min-width:20px;padding:4px 6px;text-align:center;font-weight:800}
+.teo-chat-chevron{opacity:.45;transform:rotate(180deg);flex:none}
+.teo-chat-empty{display:grid;justify-items:center;gap:11px;padding:50px 10px;opacity:.85;text-align:center}
+.teo-chat-more{border:0;background:none;color:#3b82f6;padding:10px;font-weight:700;cursor:pointer}
+.teo-chat-heading{display:flex;align-items:center;gap:9px;padding:10px 11px;border-bottom:1px solid var(--chat-line);flex:none}
+.teo-chat-state{background:none;border:1px solid var(--chat-line);border-radius:8px;padding:7px 9px;font-size:11px;color:inherit;cursor:pointer;flex:none}
+.teo-chat-log{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:15px 13px;background:var(--chat-soft);display:flex;flex-direction:column;gap:11px}
+.teo-chat-bubble{max-width:86%;width:fit-content;flex:none;border-radius:15px;padding:9px 12px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.teo-chat-bubble p{white-space:pre-wrap;margin:0}
+.teo-chat-in{align-self:flex-start;background:var(--chat-bg);border:1px solid var(--chat-line);border-start-start-radius:4px}
+.teo-chat-out{align-self:flex-end;background:#2563eb;color:white;border-start-end-radius:4px}
+.teo-chat-bubble time{display:block;text-align:end;font-size:10px;opacity:.77;margin-top:4px}
+.teo-chat-compose{flex:none;padding:10px 12px max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--chat-line);background:var(--chat-bg)}
+.teo-chat-compose textarea,.teo-chat-create input,.teo-chat-create select{display:block;box-sizing:border-box;width:100%;padding:9px 10px;border:1px solid var(--chat-line);border-radius:10px;background:var(--chat-soft);color:inherit;font-size:14px;resize:none}
+.teo-chat-compose textarea{min-height:56px;max-height:100px}
+.teo-chat-compose-actions{display:flex;align-items:center;gap:10px;margin-top:8px}
+.teo-chat-compose-actions .teo-chat-hint{margin-inline-start:auto}
+.teo-chat-attach{position:relative;width:36px;height:35px;display:grid;place-items:center;color:#3b82f6;border-radius:8px;cursor:pointer}
+.teo-chat-attach input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.teo-chat-send{display:flex;align-items:center;justify-content:center;gap:7px;background:#2563eb;color:#fff;border:0;border-radius:9px;padding:9px 13px;min-height:36px;font-size:13px;font-weight:700;cursor:pointer}
+.teo-chat-send:disabled,.teo-customer-messenger button:disabled{opacity:.55;cursor:default}
+.teo-chat-file,.teo-chat-error{display:flex;align-items:center;justify-content:space-between;gap:7px;padding:7px 10px;font-size:12px;overflow-wrap:anywhere}
+.teo-chat-file{background:var(--chat-soft);border-radius:8px;margin-bottom:6px}
+.teo-chat-error{background:#dc262614;color:#dc2626;flex:none}
+[data-teo-theme=dark] .teo-chat-error{color:#fda4af}
+.teo-chat-file button,.teo-chat-error button{background:none;border:none;color:inherit;flex:none}
+.teo-chat-create{display:flex;flex-direction:column;flex:1;min-height:0}
+.teo-chat-create-form{display:grid;gap:14px;padding:16px;overflow-y:auto}
+.teo-chat-create-form label{display:grid;gap:6px;font-size:12px;font-weight:700}
+.teo-chat-hint,.teo-chat-closed{font-size:11px;opacity:.75}
+.teo-chat-closed{text-align:center;padding:14px;border-top:1px solid var(--chat-line)}
+.teo-customer-messenger :is(button,input,textarea,select):focus-visible,.teo-chat-search:focus-within,.teo-chat-attach:focus-within{outline:2px solid #60a5fa;outline-offset:2px}
+@media(max-width:600px){.teo-chat-search input,.teo-chat-compose textarea,.teo-chat-create input,.teo-chat-create select{font-size:16px}.teo-chat-search input::placeholder{font-size:13px}}

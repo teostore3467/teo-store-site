@@ -1,3 +1,5 @@
+// TEO_FINAL_EXPERIENCE_V1
+import SocialTargetDetails from '../../digital-commerce/components/SocialTargetDetails'
 import {
   useCallback,
   useEffect,
@@ -7,6 +9,7 @@ import {
 } from 'react'
 
 import {
+  Link,
   useLocation,
   useSearchParams,
 } from 'react-router-dom'
@@ -20,6 +23,10 @@ import OrderDetailsSummary from '../components/OrderDetailsSummary'
 import { TeoPrintableOrder } from '../../digital-commerce/components/TeoPrintableOrder'
 import { TeoSnapchatGiftDetails } from '../components/TeoSnapchatGiftDetails'
 import { TeoDeliveryReceipt, TeoPlayerDetails } from '../components/TeoDeliveryReceipt'
+import { AdminOrderQueueTabs, AdminOrderRowHeader, countOrderQueues, matchesOrderQueue, orderStatuses, sortOrderQueue } from '../components/AdminOrderQueue'
+import type { OrderQueue } from '../components/AdminOrderQueue'
+import { ChevronDown, Download, MessageCircle, RefreshCw, Search, SlidersHorizontal } from 'lucide-react'
+import '../components/AdminOrderQueue.css'
 
 type OrderStatus =
   | 'payment_review'
@@ -34,6 +41,7 @@ type OrderStatus =
 
 type DigitalOrderRow = {
   id: string
+  checkout_batch_id: string | null
   order_number: string
   user_id: string
 
@@ -300,6 +308,8 @@ function ManualRefund({order,ar,onDone,exceptional=false}:{order:DigitalOrderRow
  return <div className="mt-3"><button type="button" disabled={busy} onClick={()=>{if(open){setOpen(false);return}void (async()=>{if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await verifyCurrent();setOpen(true)}catch(e){setError(String((e as {message?:string})?.message||e))}finally{lock.current=false;setBusy(false)}})()}} className="min-h-[44px] w-full rounded-xl border border-rose-300 px-4 text-sm font-bold text-rose-700">{exceptional?t('استرداد استثنائي — ضمان أو عدم تسليم','Remboursement exceptionnel — garantie ou non-livraison'):t('استرداد المبلغ','Rembourser le client')}</button>{error&&<p role="alert" className="mt-2 text-sm text-rose-700">{error}</p>}{open&&<div className="mt-3 space-y-3 rounded-xl border border-rose-200 p-4"><p className="font-bold">{t('المبلغ المستلم فعليًا','Montant encaissé enregistré')} : <bdi>{amount} {order.currency}</bdi></p>{exceptional&&<><p className="text-xs text-amber-800">{t('ليس للإلغاء العادي. تحقق من حق العميل في الاسترداد قبل أي تحويل.','Pas pour un changement d’avis. Vérifiez le droit au remboursement avant tout virement.')}</p><select disabled={busy} value={kind} onChange={e=>setKind(e.target.value)} className="w-full rounded-lg border p-2 bg-transparent"><option value="">{t('اختر السبب الاستثنائي','Motif exceptionnel')}</option><option value="non_delivery">{t('عدم التسليم','Non-livraison')}</option><option value="defective_service">{t('خلل في الخدمة أو الضمان','Service défectueux ou garantie')}</option><option value="legal_obligation">{t('التزام قانوني','Obligation légale')}</option></select></>}<p className="text-xs">{t('تحقق من الحالة قبل التحويل، ثم أرفق إثبات التحويل الفعلي. الموقع لا يحول الأموال.','Vérifiez l’état avant le virement, puis joignez sa preuve. Le site ne transfère pas l’argent.')}</p><textarea disabled={busy} value={reason} onChange={e=>setReason(e.target.value)} maxLength={1000} className="w-full rounded-lg border p-2 bg-transparent" placeholder={t('سبب الاسترداد بالتفصيل','Motif détaillé')}/><label className="block text-sm">{t('صورة إثبات التحويل','Capture de la preuve du remboursement')}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>setProof(e.target.files?.[0]??null)} className="mt-2 block w-full text-sm"/></label><label className="flex gap-2 text-sm"><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/>{t('أؤكد أنني حولت المبلغ للزبون بالفعل','Je confirme avoir effectivement remboursé le client')}</label><button type="button" disabled={busy||!proof||!confirmed||!reason.trim()||(exceptional&&!kind)} onClick={()=>void submit()} className="w-full rounded-xl bg-rose-700 p-3 font-bold text-white disabled:opacity-50">{busy?t('جاري التسجيل…','Enregistrement…'):t('تسجيل الاسترداد وإشعار الزبون','Enregistrer et notifier le client')}</button></div>}</div>
 }
 
+import AdminCartPaymentPanel from '../components/AdminCartPaymentPanel'
+
 function AdminOrdersPage() {
   const [esimQrFile,setEsimQrFile] = useState<File|null>(null)
   const [esimQrError,setEsimQrError] = useState('')
@@ -365,6 +375,10 @@ function AdminOrdersPage() {
       DigitalOrderRow[]
     >([])
 
+  const urlQueue=searchParams.get('queue')
+  const validQueue=(value:string|null):value is OrderQueue=>['work','review','prepare','disputes','waiting','history','all'].includes(value??'')
+  const [queue, setQueue] = useState<OrderQueue>(validQueue(urlQueue)?urlQueue:'work')
+  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null)
   const [methodFilter, setMethodFilter] = useState('')
   const [proofFilter, setProofFilter] = useState<'all' | 'with' | 'without'>('all')
   const [visibleCount, setVisibleCount] = useState(20)
@@ -628,6 +642,7 @@ function AdminOrdersPage() {
                 plan_id,
                 plan_label,
                 teo_order_details,
+                checkout_batch_id,
                 quantity,
                 unit_price,
                 total_amount,
@@ -855,6 +870,8 @@ function AdminOrdersPage() {
     setSearchQuery(
       requestedOrderNumber,
     )
+    setQueue('all')
+    setExpandedOrderId(targetOrder.id)
 
     setStatusFilter(
       'all',
@@ -908,7 +925,17 @@ function AdminOrdersPage() {
   ])
 
   const methodOptions = useMemo(() => [...new Set(orders.map(o => o.payment_method).filter(Boolean))].sort(), [orders])
-  useEffect(() => { setVisibleCount(20) }, [searchQuery, statusFilter, methodFilter, proofFilter])
+  useEffect(()=>{
+    if(requestedOrderNumber||!validQueue(urlQueue))return
+    setQueue(urlQueue)
+    setSearchQuery('')
+    setStatusFilter('all')
+    setMethodFilter('')
+    setProofFilter('all')
+    setHighlightedOrderNumber(null)
+    setExpandedOrderId(null)
+  },[urlQueue,requestedOrderNumber])
+  useEffect(() => { setVisibleCount(20) }, [searchQuery, statusFilter, methodFilter, proofFilter, queue])
 
   const filteredOrders =
     useMemo(() => {
@@ -917,7 +944,7 @@ function AdminOrdersPage() {
           .trim()
           .toLowerCase()
 
-      return orders.filter(
+      return sortOrderQueue(orders.filter(
         (
           order,
         ) => {
@@ -961,76 +988,27 @@ function AdminOrdersPage() {
             )
 
           return (
+            matchesOrderQueue(queue, status) &&
             matchesStatus &&
             matchesSearch &&
             (!methodFilter || order.payment_method === methodFilter) &&
             (proofFilter === 'all' || Boolean(order.payment_proof_path) === (proofFilter === 'with'))
           )
         },
-      )
+      ), queue)
     }, [
       orders,
       searchQuery,
-      statusFilter, methodFilter, proofFilter,
+      statusFilter, methodFilter, proofFilter, queue,
     ])
 
-  const paymentReviewCount =
-    orders.filter(
-      (order) =>
-        normalizeStatus(
-          order.status,
-        ) ===
-        'payment_review',
-    ).length
-
-  const paymentPartialCount =
-    orders.filter(
-      (order) =>
-        normalizeStatus(
-          order.status,
-        ) ===
-        'payment_partial',
-    ).length
-
-  const processingCount =
-    orders.filter(
-      (order) =>
-        [
-          'payment_confirmed',
-          'processing',
-        ].includes(
-          normalizeStatus(
-            order.status,
-          ),
-        ),
-    ).length
-
-  const awaitingCustomerCount =
-    orders.filter(
-      (order) =>
-        normalizeStatus(
-          order.status,
-        ) ===
-        'fulfillment_sent',
-    ).length
-
-  const disputeCount =
-    orders.filter(
-      (order) =>
-        normalizeStatus(
-          order.status,
-        ) ===
-        'disputed',
-    ).length
-
-  const completedCount =
-    orders.filter(
-      (order) =>
-        normalizeStatus(
-          order.status,
-        ) ===
-        'completed',
-    ).length
+  const queueCounts = useMemo(() => countOrderQueues(orders, order => normalizeStatus(order.status)), [orders])
+  const selectQueue = (next: OrderQueue) => {
+    setQueue(next)
+    setStatusFilter('all')
+    setHighlightedOrderNumber(null)
+    setExpandedOrderId(null)
+  }
 
   const exportFilteredOrdersCsv = () => {
     if (filteredOrders.length === 0) {
@@ -1100,10 +1078,12 @@ function AdminOrdersPage() {
       .length >
       0 ||
     statusFilter !==
-      'all' || Boolean(methodFilter) || proofFilter !== 'all'
+      'all' || Boolean(methodFilter) || proofFilter !== 'all' || queue !== 'all'
 
   const clearFilters =
     () => {
+      setQueue('all')
+      setExpandedOrderId(null)
       setSearchQuery(
         '',
       )
@@ -1208,31 +1188,31 @@ function AdminOrdersPage() {
           string
         > = {
         payment_review:
-          'Paiement à vérifier',
+          et('بانتظار التحقق', 'Paiement à vérifier'),
 
         payment_partial:
-          'Complément requis',
+          et('بانتظار استكمال الدفع', 'Complément requis'),
 
         payment_confirmed:
-          'Paiement confirmé',
+          et('الدفع مؤكد', 'Paiement confirmé'),
 
         processing:
-          'En traitement',
+          et('قيد التجهيز', 'En traitement'),
 
         fulfillment_sent:
-          'Envoyée au client',
+          et('أُرسلت للزبون', 'Envoyée au client'),
 
         disputed:
-          'Litige ouvert',
+          et('نزاع مفتوح', 'Litige ouvert'),
 
         completed:
-          'Terminée',
+          et('مكتملة', 'Terminée'),
 
         cancelled:
-          'Annulée',
+          et('ملغاة', 'Annulée'),
 
         refunded:
-          'Remboursée',
+          et('مستردة', 'Remboursée'),
       }
 
       return labels[
@@ -1414,6 +1394,12 @@ function AdminOrdersPage() {
         status ===
         'payment_review'
       ) {
+        if (order.checkout_batch_id || loadError || updatingOrderId) return
+        if (order.status !== 'payment_review') { showToast({type:'error',title:et('حالة غير معروفة','Statut non reconnu'),message:et('حدّث الطلب قبل المتابعة.','Actualisez la commande avant de continuer.')}); return }
+        if (!window.confirm(et(
+          'هل تحققت من التحويل الفعلي واستلمت كامل مبلغ ' + formatAmount(order.total_amount, order.currency) + ' للطلب ' + order.order_number + '؟',
+          'Avez-vous vérifié le transfert réel et reçu la totalité de ' + formatAmount(order.total_amount, order.currency) + ' pour ' + order.order_number + ' ?'
+        ))) return
         const success =
           await updateOrderStatus(
             order,
@@ -1668,6 +1654,9 @@ function AdminOrdersPage() {
     async () => {
       if (
         !rejectionOrder ||
+        rejectionOrder.checkout_batch_id ||
+        rejectionOrder.status !== 'payment_review' ||
+        Boolean(loadError) ||
         !canReject
       ) {
         return
@@ -1703,6 +1692,7 @@ function AdminOrdersPage() {
           .eq('id', rejectionOrder.id)
           .eq('status', rejectionOrder.status)
           .eq('updated_at', rejectionOrder.updated_at)
+          .is('checkout_batch_id', null)
           .select('id, updated_at').maybeSingle()
 
       if (error || !updated) {
@@ -2483,8 +2473,8 @@ function AdminOrdersPage() {
 
   return (
     <div
-      dir="ltr"
-      className="min-w-0 overflow-x-hidden pb-10"
+      dir={esimArabic ? "rtl" : "ltr"}
+      className="teo-admin-orders min-w-0 overflow-x-hidden pb-10"
     >
       {toast && (
         <div className="fixed right-4 top-4 z-[250] w-[calc(100%-2rem)] max-w-sm">
@@ -2560,118 +2550,14 @@ function AdminOrdersPage() {
         </div>
       )}
 
-      <section className="rounded-2xl border border-slate-200 bg-white px-5 py-5 shadow-sm sm:px-7 sm:py-6">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0">
-            <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-blue-600">
-              <span className="h-2 w-2 rounded-full bg-blue-600" />
-              TEO STORE / ADMINISTRATION
-            </div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 sm:text-[30px]">
-              Gestion des commandes
-            </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-              Suivez les paiements, les livraisons, les confirmations clients et les litiges depuis un seul espace.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="min-w-[120px] rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total commandes</p>
-              <p dir="ltr" className="mt-0.5 text-xl font-extrabold text-slate-950">{formatNumber(orders.length)}</p>
-            </div>
-            <button type="button" onClick={() => void loadOrders(false, true)}
-              disabled={isRefreshing || isLoading}
-              className="min-h-[46px] rounded-xl bg-blue-600 px-5 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-50">
-              {isRefreshing ? 'Actualisation...' : '↻ Actualiser'}
-            </button>
-          </div>
+      <div className="teo-admin-queue-toolbar">
+        <div><h1>{et('الطلبات','Commandes')}</h1><p className="text-xs text-slate-500">{et('إدارة الدفع والتسليم','Paiement et livraison')}</p></div>
+        <div className="teo-admin-toolbar-buttons">
+          <Link className="teo-admin-tool" to="/admin/support" aria-label={et('الدعم','Messagerie')} title={et('الدعم','Messagerie')}><MessageCircle size={17}/><span>{et('الدعم','Messagerie')}</span></Link>
+          <button type="button" className="teo-admin-tool" onClick={()=>void loadOrders(false,true)} disabled={isRefreshing||isLoading} aria-label={et('تحديث','Actualiser')} title={et('تحديث','Actualiser')}><RefreshCw size={17} className={isRefreshing?'animate-spin':''}/><span>{isRefreshing?et('جاري التحديث','Actualisation…'):et('تحديث','Actualiser')}</span></button>
         </div>
-      </section>
-
-      <section className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        {[
-          {
-            label:
-              'À vérifier',
-            value:
-              paymentReviewCount,
-            className:
-              'border-amber-100 bg-amber-50 text-amber-700',
-          },
-          {
-            label:
-              'Paiements partiels',
-            value:
-              paymentPartialCount,
-            className:
-              'border-orange-100 bg-orange-50 text-orange-700',
-          },
-          {
-            label:
-              'À traiter',
-            value:
-              processingCount,
-            className:
-              'border-indigo-100 bg-indigo-50 text-indigo-700',
-          },
-          {
-            label:
-              'Chez client',
-            value:
-              awaitingCustomerCount,
-            className:
-              'border-violet-100 bg-violet-50 text-violet-700',
-          },
-          {
-            label:
-              'Litiges',
-            value:
-              disputeCount,
-            className:
-              'border-rose-100 bg-rose-50 text-rose-700',
-          },
-          {
-            label:
-              'Terminées',
-            value:
-              completedCount,
-            className:
-              'border-emerald-100 bg-emerald-50 text-emerald-700',
-          },
-        ].map(
-          (
-            item,
-          ) => (
-            <div
-              key={
-                item.label
-              }
-              className={[
-                'rounded-[20px] border p-4',
-
-                item.className,
-              ].join(
-                ' ',
-              )}
-            >
-              <p className="text-xs font-black uppercase">
-                {
-                  item.label
-                }
-              </p>
-
-              <p
-                dir="ltr"
-                className="mt-2 text-3xl font-black"
-              >
-                {formatNumber(
-                  item.value,
-                )}
-              </p>
-            </div>
-          ),
-        )}
-      </section>
+      </div>
+      <AdminOrderQueueTabs counts={queueCounts} queue={queue} ar={esimArabic} onChange={selectQueue}/>
 
       {requestedOrderNumber &&
         searchQuery ===
@@ -2680,7 +2566,7 @@ function AdminOrdersPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-black text-blue-900">
-                  Commande ouverte automatiquement
+                  {et('تم فتح الطلب','Commande ouverte automatiquement')}
                 </p>
 
                 <p
@@ -2700,122 +2586,29 @@ function AdminOrdersPage() {
                 }
                 className="rounded-[11px] bg-white px-3 py-2 text-xs font-black text-blue-700"
               >
-                Voir toutes les commandes
+                {et('عرض جميع الطلبات','Voir toutes les commandes')}
               </button>
             </div>
           </section>
         )}
 
-      <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        <div className="grid gap-4 lg:grid-cols-[1fr_250px_auto]">
-          <input
-            type="search"
-            value={
-              searchQuery
-            }
-            onChange={(
-              event,
-            ) =>
-              setSearchQuery(
-                event.target.value,
-              )
-            }
-            placeholder="Commande, client, service..."
-            className="h-12 rounded-[14px] border border-slate-200 bg-slate-50 px-4 text-sm outline-none focus:border-blue-500"
-          />
-
-          <select
-            value={
-              statusFilter
-            }
-            onChange={(
-              event,
-            ) =>
-              setStatusFilter(
-                event.target
-                  .value as
-                  | 'all'
-                  | OrderStatus,
-              )
-            }
-            className="h-12 rounded-[14px] border border-slate-200 bg-slate-50 px-3 text-sm font-black"
-          >
-            <option value="all">
-              Toutes les commandes
-            </option>
-
-            <option value="payment_review">
-              Paiement à vérifier
-            </option>
-
-            <option value="payment_partial">
-              Complément requis
-            </option>
-
-            <option value="payment_confirmed">
-              Paiement confirmé
-            </option>
-
-            <option value="processing">
-              En traitement
-            </option>
-
-            <option value="fulfillment_sent">
-              Envoyée au client
-            </option>
-
-            <option value="disputed">
-              Litige ouvert
-            </option>
-
-            <option value="completed">
-              Terminée
-            </option>
-
-            <option value="cancelled">
-              Annulée
-            </option>
-
-            <option value="refunded">
-              Remboursée
-            </option>
-          </select>
-
-          <button
-            type="button"
-            onClick={
-              clearFilters
-            }
-            disabled={
-              !activeFilters
-            }
-            className="h-12 rounded-[14px] border border-slate-200 px-4 text-sm font-black text-slate-600 disabled:opacity-30"
-          >
-            Réinitialiser
-          </button>
+      <section className="teo-admin-search-box">
+        <div className="teo-admin-search-line">
+          <label><Search size={17} aria-hidden="true"/><input type="search" value={searchQuery} aria-label={et('البحث في الطلبات','Rechercher des commandes')} placeholder={et('رقم الطلب، الزبون، الخدمة…','Commande, client, service…')} onChange={e=>{setSearchQuery(e.target.value);setQueue('all');setStatusFilter('all');setExpandedOrderId(null);setHighlightedOrderNumber(null)}}/></label>
+          <button type="button" className="teo-admin-tool" disabled={!activeFilters} onClick={clearFilters}>{et('مسح','Réinitialiser')}</button>
         </div>
-        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <label className="min-w-0 text-xs font-bold text-slate-500">{et('طريقة الدفع','Moyen de paiement')}
-            <select className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm" value={methodFilter} onChange={e=>setMethodFilter(e.target.value)}><option value="">{et('الكل','Tous')}</option>{methodOptions.map(m=><option key={m} value={m}>{orders.find(o=>o.payment_method===m)?.payment_method_name || m}</option>)}</select>
-          </label>
-          <label className="min-w-0 text-xs font-bold text-slate-500">{et('إثبات الدفع','Justificatif')}
-            <select className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm" value={proofFilter} onChange={e=>setProofFilter(e.target.value as 'all'|'with'|'without')}><option value="all">{et('الكل','Tous')}</option><option value="with">{et('مع إثبات','Avec justificatif')}</option><option value="without">{et('دون إثبات','Sans justificatif')}</option></select>
-          </label>
-        </div>
+        <details className="teo-admin-filter-details">
+          <summary><SlidersHorizontal size={14}/>{et('فلاتر إضافية','Filtres avancés')}{(statusFilter!=='all'||methodFilter||proofFilter!=='all')&&<span className="text-blue-600">●</span>}<ChevronDown size={14}/></summary>
+          <div className="teo-admin-filter-grid">
+            <label>{et('الحالة','Statut')}<select value={statusFilter} onChange={e=>{setQueue('all');setStatusFilter(e.target.value as 'all'|OrderStatus)}}><option value="all">{et('الكل','Tous')}</option>{orderStatuses.map(status=><option key={status} value={status}>{getStatusLabel(status)}</option>)}</select></label>
+            <label>{et('طريقة الدفع','Moyen de paiement')}<select value={methodFilter} onChange={e=>setMethodFilter(e.target.value)}><option value="">{et('الكل','Tous')}</option>{methodOptions.map(m=><option key={m} value={m}>{orders.find(o=>o.payment_method===m)?.payment_method_name||m}</option>)}</select></label>
+            <label>{et('الإثبات','Justificatif')}<select value={proofFilter} onChange={e=>setProofFilter(e.target.value as 'all'|'with'|'without')}><option value="all">{et('الكل','Tous')}</option><option value="with">{et('مع إثبات','Avec justificatif')}</option><option value="without">{et('دون إثبات','Sans justificatif')}</option></select></label>
+          </div>
+        </details>
       </section>
-
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs font-bold text-slate-500">
-          {Math.min(visibleCount, filteredOrders.length)} / {filteredOrders.length} · {et('من الطلبات المحملة','commandes chargées filtrées')}
-        </p>
-        <button
-          type="button"
-          onClick={exportFilteredOrdersCsv}
-          disabled={isLoading || filteredOrders.length === 0}
-          className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-black text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {et('تصدير النتائج المحملة CSV','Exporter les résultats chargés CSV')}
-        </button>
+      <div className="teo-admin-resultbar">
+        <p>{filteredOrders.length} / {orders.length} {et('من الطلبات المحملة','commandes chargées')}{queue!=='all'&&queue!=='history'&&<span> · {et('الأقدم أولاً','Plus anciennes d’abord')}</span>}</p>
+        <button type="button" className="teo-admin-tool" onClick={exportFilteredOrdersCsv} disabled={isLoading||filteredOrders.length===0} title={et('تصدير النتائج المحملة','Exporter les résultats chargés')}><Download size={14}/> CSV</button>
       </div>
 
       {loadError && (
@@ -2831,12 +2624,12 @@ function AdminOrdersPage() {
           <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-blue-600" />
 
           <p className="mt-4 text-sm font-bold text-slate-400">
-            Chargement des commandes...
+            {et('جاري تحميل الطلبات…','Chargement des commandes…')}
           </p>
         </div>
       ) : filteredOrders.length >
         0 ? (
-        <div className="mt-6 space-y-4">
+        <div className="teo-admin-order-list">
           {filteredOrders.slice(0, visibleCount).map(
             (
               order,
@@ -2851,132 +2644,16 @@ function AdminOrdersPage() {
                 order.id
 
               return (
-                <article
-                  id={`admin-order-${order.id}`}
-                  key={
-                    order.id
-                  }
-                  className={[
-                    'overflow-hidden rounded-2xl border bg-white shadow-sm transition-all duration-300 hover:shadow-md',
-
-                    status ===
-                    'disputed'
-                      ? 'border-rose-200'
-                      : status ===
-                          'payment_partial'
-                        ? 'border-orange-200'
-                        : 'border-slate-200',
-
-                    highlightedOrderNumber ===
-                    order.order_number
-                      ? 'ring-4 ring-blue-200 shadow-[0_18px_60px_rgba(37,99,235,0.20)]'
-                      : '',
-                  ].join(
-                    ' ',
-                  )}
-                >
-                  <div className="border-b border-slate-100 p-3 sm:p-4">
-                    <div className="flex flex-col gap-2 xl:flex-row xl:items-start xl:justify-between">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p
-                            dir="ltr"
-                            className="text-left text-sm font-black text-blue-600"
-                          >
-                            {
-                              order.order_number
-                            }
-                          </p>
-
-                          <span
-                            className={[
-                              'rounded-full border px-3 py-1.5 text-xs font-black',
-
-                              getStatusClasses(
-                                status,
-                              ),
-                            ].join(
-                              ' ',
-                            )}
-                          >
-                            {getStatusLabel(
-                              status,
-                            )}
-                          </span>
-                        </div>
-
-                        <p className="mt-2 text-xs text-slate-400">
-                          Créée le{' '}
-
-                          <span dir="ltr">
-                            {formatDate(
-                              order.created_at,
-                            )}
-                          </span>
-                        </p>
-                      </div>
-
-                      <div className="flex flex-wrap gap-2">
-                        {order.payment_proof_path && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handleViewProof(
-                                order,
-                              )
-                            }
-                            disabled={
-                              proofLoadingOrderId ===
-                              order.id
-                            }
-                            className="rounded-[12px] border border-blue-100 bg-blue-50 px-3 py-2 text-xs font-black text-blue-700"
-                          >
-                            {proofLoadingOrderId ===
-                            order.id
-                              ? 'Ouverture...'
-                              : 'Voir la preuve'}
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            openNoteModal(
-                              order,
-                            )
-                          }
-                          className="rounded-[12px] border border-slate-200 px-3 py-2 text-xs font-black text-slate-700"
-                        >
-                          {order.admin_note
-                            ? 'Modifier la note'
-                            : 'Note interne'}
-                        </button>
-                      </div>
+                <article id={`admin-order-${order.id}`} key={order.id}
+                  className={`teo-admin-order-card ${highlightedOrderNumber===order.order_number?'ring-2 ring-blue-400':''}`}>
+                  <AdminOrderRowHeader orderNumber={order.order_number} serviceName={order.service_name} plan={order.plan_label} customerName={order.customer_name} amount={formatAmount(order.total_amount,order.currency)} date={formatDate(order.created_at)} status={status} statusLabel={getStatusLabel(status)} statusClasses={getStatusClasses(status)} ar={esimArabic} open={expandedOrderId===order.id} detailsId={`admin-order-details-${order.id}`} grouped={Boolean(order.checkout_batch_id)} quantity={order.quantity} onToggle={()=>setExpandedOrderId(current=>current===order.id?null:order.id)}/>
+                  {expandedOrderId===order.id&&<div id={`admin-order-details-${order.id}`} className="teo-admin-order-details">
+                    <div className="teo-admin-order-tools">
+                      {order.payment_proof_path&&<button type="button" data-key="proof" className="teo-admin-tool" disabled={proofLoadingOrderId===order.id} onClick={()=>void handleViewProof(order)}>{proofLoadingOrderId===order.id?et('جاري الفتح…','Ouverture…'):et('عرض إثبات الدفع','Voir le justificatif')}</button>}
+                      <button type="button" className="teo-admin-tool" onClick={()=>openNoteModal(order)}>{order.admin_note?et('تعديل الملاحظة','Modifier la note'):et('ملاحظة داخلية','Note interne')}</button>
                     </div>
-
-                    <div className="mt-3">
-                      {renderTimeline(
-                        order,
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="p-3 sm:p-4">
                     <div className="grid grid-cols-2 gap-2" style={{gridTemplateColumns:'repeat(2,minmax(0,1fr))'}}>
-                      <div className="col-span-2 min-w-0 rounded-xl border border-slate-200 p-2.5 dark:border-slate-700">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0 flex-1">
-                            <p className="text-xs font-semibold text-slate-500">{et('الخدمة','Service')}</p>
-                            <p className="mt-0.5 break-words text-sm font-bold">{order.service_name}</p>
-                            <p className="mt-0.5 break-words text-xs opacity-75">{[order.group_name, order.plan_label].filter(Boolean).join(' · ')}</p>
-                          </div>
-                          <div className="shrink-0 rounded-lg bg-slate-950 px-2.5 py-2 text-white">
-                            <p className="text-[10px] opacity-75">{et('الإجمالي','Total')}</p>
-                            <p dir="ltr" className="text-sm font-black">{formatAmount(order.total_amount,order.currency)}</p>
-                          </div>
-                        </div>
-                        <p className="mt-1 text-xs opacity-75">{getFulfillmentTitle(order.fulfillment_type)}</p>
-                      </div>
+                      <div className="col-span-2 min-w-0 text-xs font-semibold text-slate-500">{getFulfillmentTitle(order.fulfillment_type)}</div>
                       <div className="min-w-0 rounded-xl border border-slate-200 p-2.5 dark:border-slate-700">
                         <p className="text-xs font-semibold text-slate-500">{et('الزبون','Client')}</p>
                         <p className="mt-0.5 break-words text-sm font-bold">{order.customer_name}</p>
@@ -2989,7 +2666,7 @@ function AdminOrdersPage() {
                       </div>
                     </div>
                     <TeoPrintableOrder key={order.id} order={order} ar={esimArabic} />
-                    <TeoPlayerDetails order={order} ar={esimArabic} />
+                    <><TeoPlayerDetails order={order} ar={esimArabic} /><SocialTargetDetails values={order.customer_values} ar={esimArabic}/></>
                     <TeoSnapchatGiftDetails key={order.id} order={order} ar={esimArabic}/>
                     <details className="mt-2 rounded-xl border border-slate-200 px-2.5 py-2 dark:border-slate-700">
                       <summary className="cursor-pointer text-xs font-bold">{et('تفاصيل الطلب والباقة','Détails de la commande et de l’offre')}</summary>
@@ -3003,12 +2680,15 @@ function AdminOrdersPage() {
                       'payment_partial' && (
                       <div className="mt-4 rounded-[18px] border border-orange-100 bg-orange-50 p-4">
                         <p className="text-sm font-black text-orange-700">
-                          Paiement partiel
+                          {et('دفع جزئي','Paiement partiel')}
                         </p>
 
                         <p className="mt-2 text-sm text-orange-700">
                           {order.payment_issue_reason ||
-                            'Le client doit compléter le paiement.'}
+                            et('يجب على الزبون استكمال الدفع.','Le client doit compléter le paiement.')}
+                        </p>
+                        <p className="mt-2 text-sm font-bold">{et('المتبقي','Reste à recevoir')} : <bdi>{order.amount_remaining==null?'—':formatAmount(order.amount_remaining,order.currency)}</bdi>
+                        {!order.checkout_batch_id&&<Link className="teo-admin-tool mt-3" to={`/admin/payments?order=${encodeURIComponent(order.order_number)}`}>{et('إدارة استكمال الدفع','Gérer le complément')}</Link>}
                         </p>
                       </div>
                     )}
@@ -3017,7 +2697,7 @@ function AdminOrdersPage() {
                       'disputed' && (
                       <div className="mt-4 rounded-[18px] border border-rose-200 bg-rose-50 p-4">
                         <p className="text-sm font-black text-rose-700">
-                          Litige client
+                          {et('نزاع الزبون','Litige client')}
                         </p>
 
                         <p className="mt-2 text-sm font-black text-slate-950">
@@ -3039,7 +2719,7 @@ function AdminOrdersPage() {
                           }
                           className="mt-4 rounded-[13px] bg-rose-600 px-4 py-3 text-sm font-black text-white"
                         >
-                          Gérer le litige
+                          {et('معالجة النزاع','Gérer le litige')}
                         </button>
                       </div>
                     )}
@@ -3058,7 +2738,8 @@ function AdminOrdersPage() {
                       </div>
                     )}
 
-                    {status ===
+                    {order.checkout_batch_id && <AdminCartPaymentPanel id={order.checkout_batch_id} onDone={async()=>{await loadOrders(false,false)}} key={order.checkout_batch_id+':'+order.status}/>}
+                    {!order.checkout_batch_id && status ===
                       'payment_review' && (
                       <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-2">
                         <button
@@ -3068,14 +2749,10 @@ function AdminOrdersPage() {
                               order,
                             )
                           }
-                          disabled={
-                            isUpdating
-                          }
+                          disabled={Boolean(updatingOrderId)||Boolean(loadError)||order.status!=='payment_review'}
                           className="min-h-[48px] rounded-[14px] bg-blue-600 px-5 text-sm font-black text-white disabled:opacity-50"
                         >
-                          {isUpdating
-                            ? 'Validation...'
-                            : 'Confirmer le paiement'}
+                          {isUpdating?et('جاري التحقق…','Validation…'):et('تأكيد استلام المبلغ','Confirmer le paiement')}
                         </button>
 
                         <button
@@ -3090,78 +2767,19 @@ function AdminOrdersPage() {
                           }
                           className="min-h-[48px] rounded-[14px] border border-rose-200 text-sm font-black text-rose-600"
                         >
-                          Refuser le paiement
+                          {et('رفض الدفع','Refuser le paiement')}
                         </button>
+                        <Link className="teo-admin-tool sm:col-span-2" to={`/admin/payments?order=${encodeURIComponent(order.order_number)}`}>{et('تسجيل دفع جزئي','Enregistrer un paiement partiel')}</Link>
                       </div>
                     )}
 
-                    {status ===
-                      'payment_confirmed' && (
-                      <div className="mt-3 border-t border-slate-100 pt-3">
-                        <div className="rounded-xl border border-indigo-100 bg-indigo-50 p-3">
-                          <p className="text-sm font-black text-indigo-900">
-                            Paiement validé — commande prête à traiter
-                          </p>
-
-                          <p className="mt-1 text-xs leading-5 text-indigo-600">
-                            Démarrez maintenant la préparation du service.
-                          </p>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handlePrimaryAction(
-                                order,
-                              )
-                            }
-                            disabled={
-                              isUpdating
-                            }
-                            className="mt-4 min-h-[48px] rounded-[14px] bg-indigo-600 px-5 text-sm font-black text-white disabled:opacity-50"
-                          >
-                            {isUpdating
-                              ? 'Mise à jour...'
-                              : 'Démarrer le traitement'}
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {status ===
-                      'processing' && (
-                      <div className="mt-3 border-t border-slate-100 pt-3">
-                        <div className="rounded-xl border border-blue-100 bg-blue-50 p-3">
-                          <p className="text-sm font-black text-blue-800">
-                            Livraison obligatoire
-                          </p>
-
-                          <p className="mt-1 text-xs leading-5 text-blue-600">
-                            Envoyez le service au client pour poursuivre la commande.
-                          </p>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              openFulfillmentModal(
-                                order,
-                              )
-                            }
-                            className="mt-4 min-h-[46px] rounded-[13px] bg-blue-600 px-5 text-sm font-black text-white"
-                          >
-                            {order.service_slug === 'esim'
-                  ? et(
-                      'تسليم باقة eSIM',
-                      'Livrer le forfait eSIM'
-                    )
-                  : 'Envoyer au client'}
-                          </button>
-                        </div>
-                      </div>
-                    )}
+                    {status==='payment_confirmed'&&<div className="mt-3"><button type="button" disabled={Boolean(updatingOrderId)||Boolean(loadError)} className="teo-admin-main-action" onClick={()=>void handlePrimaryAction(order)}>{isUpdating?et('جاري التحديث…','Mise à jour…'):et('بدء التجهيز','Démarrer la préparation')}</button></div>}
+                    {status==='processing'&&<div className="mt-3"><button type="button" disabled={Boolean(updatingOrderId)||Boolean(loadError)} className="teo-admin-main-action" onClick={()=>openFulfillmentModal(order)}>{order.service_slug==='esim'?et('تسليم باقة eSIM','Livrer le forfait eSIM'):et('تسليم الخدمة للزبون','Livrer au client')}</button></div>}
                     {isPreparationLocked(order)&&!['cancelled','refunded'].includes(status)&&<p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-bold text-amber-900">{et('التجهيز بدأ — الإلغاء والاسترجاع العادي مقفلان.','Préparation démarrée — annulation et remboursement ordinaire verrouillés.')}</p>}
                     <ManualRefund key={order.id} order={order} ar={esimArabic} onDone={async()=>{await loadOrders(false,false)}}/>
                     {['processing','fulfillment_sent','completed'].includes(status)&&<details className="mt-3 rounded-xl border border-slate-200 p-3"><summary className="cursor-pointer text-xs font-bold">{et('معالجة حالة ضمان أو عدم تسليم','Traitement garantie / non-livraison')}</summary><ManualRefund key={`exception-${order.id}`} order={order} ar={esimArabic} exceptional onDone={async()=>{await loadOrders(false,false)}}/></details>}
-                  </div>
+                    <details className="teo-admin-order-timeline"><summary>{et('مراحل الطلب','Progression de la commande')}</summary><div className="mt-3">{renderTimeline(order)}</div></details>
+                  </div>}
                 </article>
               )
             },
@@ -3171,7 +2789,7 @@ function AdminOrdersPage() {
       ) : (
         <div className="mt-6 rounded-[24px] border border-dashed border-slate-300 bg-white p-10 text-center">
           <p className="text-sm font-black text-slate-700">
-            Aucune commande trouvée
+            {queue==='work'&&!searchQuery&&!methodFilter&&statusFilter==='all'&&proofFilter==='all'?et('لا توجد مهام في الطلبات المحملة','Aucune action en attente dans les commandes chargées'):et('لا توجد طلبات مطابقة','Aucune commande trouvée')}
           </p>
 
           <button
@@ -3181,7 +2799,7 @@ function AdminOrdersPage() {
             }
             className="mt-4 rounded-[12px] bg-slate-950 px-4 py-2.5 text-sm font-black text-white"
           >
-            Réinitialiser les filtres
+            {et('عرض كل الطلبات المحملة','Voir toutes les commandes chargées')}
           </button>
         </div>
       )}
@@ -3211,7 +2829,7 @@ function AdminOrdersPage() {
               <div className="flex items-center justify-between border-b border-slate-100 p-5">
                 <div>
                   <p className="text-sm font-black">
-                    Preuve de paiement
+                    {et('إثبات الدفع','Justificatif de paiement')}
                   </p>
 
                   <p
@@ -3222,6 +2840,8 @@ function AdminOrdersPage() {
                       proofPreviewOrder.order_number
                     }
                   </p>
+                  <p className="mt-1 text-xs text-slate-500">{proofPreviewOrder.payment_method_name||proofPreviewOrder.payment_method} · <bdi>{proofPreviewOrder.payment_sender_number||'—'}</bdi></p>
+                  <p className="mt-1 text-sm font-bold">{proofPreviewOrder.checkout_batch_id?et('دفعة جماعية – تحقق من مجموع السلة','Paiement groupé — vérifiez le total du panier'):formatAmount(proofPreviewOrder.total_amount,proofPreviewOrder.currency)}</p>
                 </div>
 
                 <button
@@ -3693,7 +3313,7 @@ function AdminOrdersPage() {
               <p className="mt-1 text-xs">{fulfillmentOrder.service_name} · {fulfillmentOrder.plan_label} · ×{fulfillmentOrder.quantity}</p>
               <p className="mt-1 text-xs">{et('بعد الإرسال يمكنك حفظ بطاقة تسليم آمنة بدون أكواد أو كلمات مرور.','Après envoi, exportez un reçu PNG sans code ni mot de passe.')}</p>
             </div>
-            <TeoPlayerDetails order={fulfillmentOrder} ar={esimArabic} />
+            <><TeoPlayerDetails order={fulfillmentOrder} ar={esimArabic} /><SocialTargetDetails values={fulfillmentOrder.customer_values} ar={esimArabic}/></>
             <TeoSnapchatGiftDetails key={fulfillmentOrder.id} order={fulfillmentOrder} ar={esimArabic}/>
             {fulfillmentOrder.fulfillment_type === 'player_id_verification' && (
               <button type="button" className="mt-2 w-full rounded-lg border border-blue-200 p-2 text-xs font-bold text-blue-700 dark:text-blue-300" onClick={()=>setFulfillmentForm(current=>({...current,note:current.note.trim() || 'Recharge effectuée. Veuillez vérifier votre solde dans le jeu. / تم الشحن، يرجى التحقق من الرصيد داخل اللعبة.'}))}>

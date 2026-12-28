@@ -1,0 +1,58 @@
+/* Compact plans only. Home service groups and individual checkout are untouched. */
+.teo-compact-catalog{padding-block:18px 32px;color:var(--color-text);min-width:0}
+.teo-compact-catalog-heading{margin-block-end:14px}
+.teo-compact-catalog-heading h1{font-size:23px;font-weight:800;line-height:1.25;letter-spacing:-.025em}
+.teo-compact-catalog-filters{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 8px;margin-inline:-2px}
+.teo-compact-catalog-filters::-webkit-scrollbar{display:none}
+.teo-compact-catalog-filters button{flex:none;border:1px solid var(--color-border);border-radius:9px;padding:8px 11px;color:var(--color-text);background:var(--color-surface);font-size:12px;font-weight:650;white-space:nowrap;min-height:36px}
+.teo-compact-catalog-filters button[aria-pressed=true]{background:#2563eb;border-color:#2563eb;color:#fff}
+.teo-compact-catalog-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-block:7px 14px}
+.teo-compact-catalog-toolbar p{font-size:12px;color:var(--color-text-muted);min-width:0}
+.teo-compact-catalog-toolbar select{max-width:62%;min-height:36px;border:1px solid var(--color-border);border-radius:9px;background:var(--color-surface);color:var(--color-text);font-size:12px;padding:7px 9px}
+.teo-compact-catalog-query{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;border-radius:9px;background:var(--color-surface);padding:9px 10px;font-size:12px}
+.teo-compact-catalog-query span{min-width:0;overflow-wrap:anywhere}
+.teo-compact-catalog-feedback{padding:14px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface);color:var(--color-text-muted);font-size:13px;margin-bottom:14px}
+.teo-compact-catalog-query button,.teo-compact-catalog-feedback :is(button,a){color:var(--ui-accent,#2563eb);font-weight:650}
+html[data-teo-theme=dark] .teo-compact-catalog :is(.teo-compact-catalog-query button,.teo-compact-catalog-feedback button,.teo-compact-catalog-feedback a){color:#93b9ff}
+.teo-compact-catalog-empty{padding:26px 14px;text-align:center;display:grid;gap:14px}
+.teo-compact-plan-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;align-items:stretch;min-width:0}
+.teo-compact-plan-link{flex:1;display:flex;min-width:0;flex-direction:column;overflow:hidden;border:1px solid var(--color-border);border-radius:13px;color:var(--color-text);background:var(--color-surface);text-decoration:none;transition:border-color .16s,transform .16s}
+.teo-compact-plan-link:focus-visible,.teo-compact-catalog :is(button,select,a):focus-visible{outline:2px solid #60a5fa;outline-offset:2px}
+.teo-compact-plan-link:active{transform:scale(.99)}
+.teo-compact-plan-media{position:relative;aspect-ratio:1.8;isolation:isolate;overflow:hidden;display:grid;place-items:center}
+.teo-compact-plan-decoration{position:absolute;inset-inline-end:-23%;top:-22%;width:66%;height:90%;border:1px solid;border-radius:18px;pointer-events:none}
+.teo-compact-plan-decoration-inner{inset-inline-end:-18%;top:-17%}
+.teo-compact-plan-logo{position:absolute;width:37%;height:58%;top:34%;left:31.5%;display:block;font-size:20px}
+.teo-compact-plan-logo img{display:block;width:100%;height:100%;object-fit:contain}
+.teo-compact-plan-media:not(:has(.teo-compact-plan-duration)) .teo-compact-plan-logo{top:21%}
+.teo-compact-plan-image{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.teo-compact-plan-duration{position:absolute;inset-block-start:8px;inset-inline-start:8px;max-width:calc(100% - 53px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:6px;padding:4px 7px;color:#fff;background:#192639c9;font-size:10px;font-weight:800;line-height:1.2}
+.teo-compact-plan-body{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0;padding:9px 10px 10px}
+.teo-compact-plan-body h3{font-size:13px;line-height:1.35;font-weight:750;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0}
+.teo-compact-plan-detail,.teo-compact-plan-method{font-size:11px;line-height:1.4;color:var(--color-text-muted);text-overflow:ellipsis;white-space:nowrap;overflow:hidden;margin:0}
+.teo-compact-plan-detail{font-weight:600;color:var(--color-text)}
+.teo-compact-plan-bottom{margin-top:auto;padding-top:5px;display:grid;gap:6px}
+.teo-compact-plan-status{font-size:10px;line-height:1.2;font-weight:600;display:flex;align-items:center;gap:5px;color:var(--color-text-muted)}
+.teo-compact-plan-status i{display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.teo-compact-plan-status[data-available=true]{color:#087c51}
+html[data-teo-theme=dark] .teo-compact-plan-status[data-available=true]{color:#6ee7b7}
+.teo-compact-plan-price{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:5px;row-gap:2px;min-width:0;color:#2563eb;line-height:1.2}
+.teo-compact-plan-price strong{font-size:16px;font-weight:800}
+.teo-compact-plan-price del{font-size:10px;color:var(--color-text-muted)}
+html[data-teo-theme=dark] .teo-compact-plan-price{color:#9abaff}
+.teo-compact-plan .teo-plan-favorite-button{width:27px;height:27px;border-radius:8px;inset-block-start:6px;inset-inline-end:6px}
+.teo-compact-plan .teo-plan-favorite-button::before{inset:-8px}
+.teo-compact-plan .teo-plan-favorite-button svg{width:15px;height:15px}
+.teo-compact-skeleton{border:1px solid var(--color-border);border-radius:13px;background:var(--color-surface);overflow:hidden;padding-bottom:13px}
+.teo-compact-skeleton span{display:block;aspect-ratio:1.8;background:var(--color-border);opacity:.55}
+.teo-compact-skeleton div{height:11px;width:75%;background:var(--color-border);margin:12px 10px 0;border-radius:5px}
+.teo-compact-skeleton div:last-child{width:46%}
+@media(hover:hover){.teo-compact-plan-link:hover{border-color:#60a5fa}}
+@media(min-width:700px){.teo-compact-plan-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.teo-compact-catalog-heading h1{font-size:28px}.teo-compact-plan-body{padding:12px}.teo-compact-plan-body h3{font-size:14px}.teo-compact-plan-price strong{font-size:18px}.teo-compact-catalog-filters{flex-wrap:wrap;overflow:visible}}
+@media(min-width:1024px){.teo-compact-plan-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}}
+@media(min-width:1280px){.teo-compact-plan-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(min-width:1440px){.teo-compact-plan-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.teo-compact-plan-link{transition:none}}
+
+.teo-compact-catalog-request{text-align:center;margin-block-start:22px;font-size:13px;font-weight:650;color:#2563eb}
+html[data-teo-theme=dark] .teo-compact-catalog-request{color:#93b9ff}

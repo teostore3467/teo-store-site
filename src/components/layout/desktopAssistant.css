@@ -1,0 +1,250 @@
+/* TEO assistant V3: compact free-standing original character, no panel/frame.
+   Fixed above the touch navigation. Desktop retains optional drag. */
+.teo-desktop-assistant-face,.teo-desktop-assistant-toggle{display:none}
+.teo-desktop-assistant-headset{display:contents}
+[data-teo-assistant-host]{
+ --teo-dock-bottom:calc(78px + env(safe-area-inset-bottom,0px));
+ --teo-bot-size:52px; --teo-bot-height:57px; --teo-bot-scale:.39;
+ pointer-events:none; bottom:var(--teo-dock-bottom)!important; z-index:61!important; gap:6px!important;
+}
+[data-teo-assistant-host]>*{pointer-events:auto}
+html body .teo-premium-public footer [data-teo-assistant-host]{
+ bottom:var(--teo-dock-bottom)!important;
+}
+[data-teo-assistant-host] [data-teo-assistant-launcher]{
+ flex:none;isolation:isolate;-webkit-tap-highlight-color:transparent;
+}
+[data-teo-assistant-host][data-teo-assistant-mini=false] [data-teo-assistant-launcher]{
+ width:var(--teo-bot-size);height:var(--teo-bot-height);min-width:0;min-height:0;
+ padding:0;border:0!important;background:transparent!important;box-shadow:none!important;
+ overflow:visible;position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;
+}
+[data-teo-assistant-host][data-teo-assistant-mini=false] .teo-desktop-assistant-headset{display:none}
+[data-teo-assistant-host][data-teo-assistant-mini=false] .teo-live-mascot{
+ display:block;position:relative;flex:none;width:136px;height:142px;direction:ltr;
+ transform:scale(var(--teo-bot-scale));transform-origin:center;pointer-events:none;
+}
+[data-teo-assistant-host] [data-teo-assistant-launcher][aria-expanded=true] .teo-live-mascot *{animation-play-state:paused}
+[data-teo-assistant-host] [data-teo-assistant-launcher]:focus-visible{outline:2px solid #2563eb;outline-offset:3px;border-radius:12px}
+[data-teo-assistant-host] [data-teo-assistant-launcher]:active .teo-live-mascot{transform:scale(calc(var(--teo-bot-scale) * .93))}
+@media(max-width:899px){
+ html body .teo-premium-public:has(.teo-pd-mobile-purchase) footer [data-teo-assistant-host]{
+  --teo-dock-bottom:calc(146px + env(safe-area-inset-bottom,0px));
+ }
+}
+@media(min-width:1024px) and (hover:hover) and (pointer:fine){
+ [data-teo-assistant-host]{--teo-dock-bottom:16px;--teo-bot-size:65px;--teo-bot-height:70px;--teo-bot-scale:.48}
+ html body .teo-premium-public footer [data-teo-assistant-host][data-teo-assistant-positioned]{
+  inset-inline-start:auto!important;inset-inline-end:auto!important;left:var(--teo-assistant-left)!important;right:auto!important;
+  bottom:var(--teo-assistant-bottom)!important;
+ }
+ [data-teo-assistant-host] [data-teo-assistant-launcher][aria-expanded=false]{cursor:grab;touch-action:none;user-select:none}
+ [data-teo-assistant-host][data-teo-assistant-dragging] [data-teo-assistant-launcher]{cursor:grabbing}
+ [data-teo-assistant-host][data-teo-assistant-dragging] .teo-live-rig{animation:none;transform:rotate(-3deg)}
+ [data-teo-assistant-launcher][aria-expanded=false]:hover .teo-live-arm-right{animation:teo-live-wave-hello 1.8s ease-in-out 1}
+ .teo-desktop-assistant-toggle{
+  display:grid;place-items:center;position:absolute;bottom:0;inset-inline-end:calc(100% + 3px);
+  width:24px;height:24px;border-radius:50%;border:1px solid var(--color-border,#334155);
+  background:var(--color-surface,#142239);color:var(--color-text,#fff);font-size:15px;line-height:1;cursor:pointer;padding:0;
+ }
+ [data-teo-assistant-host][data-teo-assistant-positioned] .teo-desktop-assistant-toggle{inset-inline-end:0;bottom:auto;top:-24px}
+ [data-teo-assistant-host][data-teo-assistant-mini=false] .teo-desktop-assistant-toggle{opacity:0;transition:opacity .2s}
+ [data-teo-assistant-host]:hover .teo-desktop-assistant-toggle,[data-teo-assistant-host] .teo-desktop-assistant-toggle:focus-visible{opacity:1}
+}
+ .teo-live-mascot *, .teo-live-mascot *::before,.teo-live-mascot *::after{box-sizing:border-box}
+ .teo-live-shadow{
+  position:absolute;left:28px;bottom:2px;width:80px;height:11px;
+  border-radius:50%;background:radial-gradient(ellipse,#10264d73 0%,#091c403b 36%,transparent 73%);
+  
+ }
+ .teo-live-rig{
+  position:absolute;width:116px;height:136px;left:10px;top:0;
+  transform-origin:50% 100%;
+  animation:teo-live-idle 5s ease-in-out infinite;
+ }
+ .teo-live-neck{
+  position:absolute;left:48px;top:60px;width:21px;height:15px;border-radius:8px;
+  background:linear-gradient(90deg,#7895b8,#d4e8ff 45%,#5575a4);
+  box-shadow:inset 0 2px 3px #29496b60;
+ }
+ .teo-live-body{
+  position:absolute;left:32px;top:69px;width:53px;height:44px;
+  border-radius:19px 19px 23px 23px;
+  background:radial-gradient(ellipse at 30% 16%,#fff 12%,transparent 54%),linear-gradient(135deg,#ebf5ff,#b2c9e2 58%,#6c8eb8);
+  box-shadow:inset 2px 3px 3px #fff9,inset -3px -4px 6px #294a8048,0 2px 3px #081b4b45;
+ }
+ .teo-live-chest{
+  display:grid;place-items:center;position:absolute;left:10px;top:9px;width:33px;height:28px;border-radius:11px;
+  background:linear-gradient(150deg,#327aff,#1644aa 62%,#152e68);
+  box-shadow:inset 0 1px 2px #b6deff80,inset 0 -3px 4px #102e6d80,0 2px 3px #4b6d9c99;
+ }
+ .teo-live-chest b{display:block;line-height:1;font-family:system-ui,sans-serif;font-size:21px;font-weight:1000;color:#fff;transform:rotate(-8deg);text-shadow:1.5px 2px #10336b}
+ .teo-live-panel{position:absolute;left:23px;bottom:3px;width:7px;height:2px;border-radius:2px;background:#fff;box-shadow:0 0 3px #75b8fb}
+ .teo-live-head{
+  position:absolute;left:20px;top:8px;width:76px;height:62px;z-index:3;
+  transform-origin:50% 95%;
+ }
+ .teo-live-shell{
+  position:absolute;inset:0;border-radius:43% 43% 40% 40% / 40% 40% 48% 48%;
+  background:radial-gradient(ellipse at 34% 8%,#fff 10%,transparent 62%),linear-gradient(140deg,#f9fcff,#cddff3 60%,#84a1c6);
+  box-shadow:inset 2px 2px 4px #fff,inset -3px -4px 7px #40629366,0 3px 5px #0c234c40;
+ }
+ .teo-live-visor{
+  position:absolute;left:8px;right:8px;top:13px;height:39px;overflow:hidden;border-radius:21px;
+  background:radial-gradient(ellipse at 50% 100%,#215491 1%,#132949 46%,#060e20 86%);
+  box-shadow:inset 0 2px 3px #030a1599,0 0 0 1px #9dbcd3,0 2px 3px #1c375950;
+ }
+ .teo-live-visor::after{content:'';position:absolute;height:9px;top:2px;left:10px;right:10px;border-radius:50%;background:linear-gradient(#bce5ff36,transparent);pointer-events:none}
+ .teo-live-eyes{
+  position:absolute;display:flex;align-items:center;justify-content:center;gap:14px;inset:10px 8px 14px;
+  
+  
+ }
+ .teo-live-eyes i{
+  display:block;width:10px;height:15px;border-radius:7px;
+  background:linear-gradient(#e0fdff,#72d9ff 75%);
+  box-shadow:0 0 8px #62dbffb8,0 0 2px #f4ffff;
+  transform-origin:50% 50%;animation:teo-live-blink 5.6s linear infinite;
+ }
+ .teo-live-smile{position:absolute;left:calc(50% - 6px);top:28px;width:12px;height:5px;border:0;border-bottom:2px solid #bceeff;border-radius:0 0 75% 75%;opacity:.92;}
+ .teo-live-chin{position:absolute;left:calc(50% - 7px);bottom:4px;width:14px;height:3px;border-radius:5px;background:linear-gradient(90deg,#86a6c6,#f9fdff,#86a6c6)}
+ .teo-live-ear{
+  position:absolute;top:23px;width:11px;height:26px;border-radius:7px;
+  background:linear-gradient(135deg,#80beff,#2766bf 60%,#203b70);box-shadow:inset 0 2px 2px #aaefff86;
+ }
+ .teo-live-ear-left{left:-5px;transform:rotate(-5deg)}
+ .teo-live-ear-right{right:-5px;transform:rotate(5deg)}
+ .teo-live-ear::after{content:'';position:absolute;top:7px;left:3px;width:5px;height:12px;border-radius:4px;background:#b9e3ff;opacity:.8}
+ .teo-live-arm{
+  position:absolute;top:73px;width:18px;height:34px;border-radius:10px;transform-origin:50% 7px;
+  background:linear-gradient(90deg,#f0f7ff,#d6e5f4 42%,#8ca9ca);
+  box-shadow:inset 0 2px 2px #fff8,0 2px 3px #19355030;
+ }
+ .teo-live-arm-left{left:20px;transform:rotate(19deg);}
+ .teo-live-arm-right{right:19px;transform:rotate(-21deg);animation:teo-live-wave 13s ease-in-out infinite}
+ .teo-live-elbow{position:absolute;left:1px;right:1px;top:19px;height:5px;border-radius:4px;background:linear-gradient(90deg,#8caccb,#cbdcee,#5c7ca6)}
+ .teo-live-hand{
+  position:absolute;left:0;top:27px;width:19px;height:20px;border-radius:8px 9px 10px 9px;
+  background:linear-gradient(115deg,#f9fcff 20%,#c5d9ec 65%,#91adcc);
+  box-shadow:inset 1px 1px 2px #fff9,inset -1px -2px 3px #6b90b480;
+ }
+ .teo-live-hand::before{content:'';position:absolute;width:7px;height:12px;left:-3px;top:3px;border-radius:7px;background:linear-gradient(90deg,#a6c0dc,#e9f4ff);transform:rotate(17deg)}
+ .teo-live-arm-right .teo-live-hand::before{left:auto;right:-3px;transform:rotate(-17deg)}
+ .teo-live-hand i{position:absolute;left:5px;right:4px;top:7px;height:1px;border-radius:1px;background:#6788ad44;box-shadow:0 3px #6788ad30}
+ .teo-live-leg{
+  position:absolute;top:105px;width:16px;height:22px;border-radius:7px;
+  background:linear-gradient(90deg,#6f90be,#dbe9f8 46%,#85a4cd);
+ }
+ .teo-live-leg-left{left:39px;transform:rotate(6deg)}
+ .teo-live-leg-right{right:38px;transform:rotate(-6deg)}
+ .teo-live-foot{
+  position:absolute;left:-6px;top:12px;width:26px;height:14px;border-radius:10px 13px 6px 6px;
+  background:radial-gradient(ellipse at 32% 10%,#fff 20%,transparent 65%),linear-gradient(140deg,#ecf4ff,#9db8da);
+  box-shadow:inset 0 -3px #2f65b7,0 2px 3px #0c244844;
+ }
+
+@keyframes teo-live-idle{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes teo-live-blink{0%,45%,49%,91%,95%,100%{transform:scaleY(1)}47%,93%{transform:scaleY(.1)}}
+@keyframes teo-live-wave{0%,9%,25%,100%{transform:rotate(-21deg)}12%,18%{transform:rotate(-130deg)}15%,21%{transform:rotate(-95deg)}}
+@keyframes teo-live-wave-hello{0%,100%{transform:rotate(-21deg)}25%,75%{transform:rotate(-140deg)}50%{transform:rotate(-98deg)}}
+@media(prefers-reduced-motion:reduce){.teo-live-mascot *{animation:none!important;transition:none!important}}
+
+/* Compact support hub. Its header never scrolls away. */
+#teo-support-menu.teo-support-compact{
+ display:flex;flex-direction:column;min-height:0;overflow:hidden;
+ width:min(318px,calc(100vw - 28px));max-width:100%;
+ max-height:min(408px,calc(100dvh - var(--teo-dock-bottom,78px) - var(--teo-bot-height,57px) - 78px));
+ background:var(--ts-surface);color:var(--ts-text);
+ border:1px solid var(--ts-line);border-radius:17px;box-shadow:0 10px 35px #07152b28;
+ font-size:13px;text-align:start;--ts-surface:#fff;--ts-text:#15233b;--ts-sub:#64748b;--ts-line:#e0e7f0;--ts-soft:#f4f7fc;
+}
+#teo-support-menu[data-theme=dark]{--ts-surface:#131e30;--ts-text:#edf3ff;--ts-sub:#a7b6cc;--ts-line:#304057;--ts-soft:#1c2a40;box-shadow:0 10px 35px #030a1950}
+.teo-support-compact .teo-support-heading{flex:none;display:flex;align-items:center;gap:10px;padding:12px;border-bottom:1px solid var(--ts-line)}
+.teo-support-compact .teo-support-avatar{display:grid;place-items:center;flex:0 0 36px;height:36px;border-radius:11px;background:#2563eb;color:white}
+.teo-support-compact .teo-support-heading-text{flex:1;min-width:0}
+.teo-support-compact .teo-support-heading-text strong{display:block;font-size:14px;font-weight:800;line-height:1.25}
+.teo-support-compact .teo-support-status{display:flex;align-items:center;gap:5px;margin-top:4px;color:var(--ts-sub);font-size:11px;line-height:1.25}
+.teo-support-compact .teo-support-status i{display:block;width:7px;height:7px;border-radius:50%;background:#9ca3af;flex:none}
+.teo-support-compact .teo-support-status[data-online=true] i{background:#22c55e}
+.teo-support-compact .teo-support-close{width:34px;height:34px;display:grid;place-items:center;flex:none;background:var(--ts-soft);border-radius:9px;color:var(--ts-sub);cursor:pointer}
+.teo-support-compact .teo-support-body{padding:11px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:0;display:grid;gap:6px}
+.teo-support-compact .teo-support-welcome{font-size:12px;line-height:1.5;margin:0 0 3px;color:var(--ts-sub);overflow-wrap:anywhere}
+.teo-support-compact .teo-support-action{display:flex;align-items:center;gap:9px;min-height:42px;padding:8px 10px;border-radius:10px;background:var(--ts-soft);font-weight:650;color:var(--ts-text);text-decoration:none;line-height:1.3;font-size:13px}
+.teo-support-compact .teo-support-action>svg{flex:none;color:#5e8df6}
+.teo-support-compact .teo-support-action>span{flex:1;min-width:0}
+.teo-support-compact .teo-support-action.primary{background:#2563eb;color:#fff}
+.teo-support-compact .teo-support-action.primary>svg{color:#fff}
+.teo-support-compact .teo-support-action:hover{filter:brightness(.96)}
+.teo-support-compact .teo-support-note{font-size:11px;line-height:1.4;color:var(--ts-sub);margin:1px 0;overflow-wrap:anywhere}
+.teo-support-compact .teo-support-faq{color:var(--ts-text);border:1px solid var(--ts-line);border-radius:10px}
+.teo-support-compact .teo-support-faq>summary{cursor:pointer;padding:10px;font-weight:700;font-size:12px}
+.teo-support-compact .teo-support-faq-list{padding:0 9px 8px}
+.teo-support-compact .teo-support-faq-list details{border-top:1px solid var(--ts-line);padding:8px 1px}
+.teo-support-compact .teo-support-faq-list summary{cursor:pointer;font-weight:650;font-size:12px;overflow-wrap:anywhere}
+.teo-support-compact .teo-support-faq-list p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:var(--ts-sub);line-height:1.5;margin:6px 0 1px}
+.teo-support-compact :is(a,button,summary):focus-visible{outline:2px solid #2563eb;outline-offset:1px}
+@media(max-height:460px){#teo-support-menu.teo-support-compact{max-height:max(100px,min(300px,calc(100dvh - var(--teo-dock-bottom,78px) - var(--teo-bot-height,57px) - 20px)))}}
+
+/* TEO MOBILE FINAL V1 — remains outside the home/catalog scroll containers. */
+html body .teo-premium-public footer [data-teo-assistant-host][data-teo-assistant-visible=false]{display:none!important}
+html body .teo-premium-public footer [data-teo-assistant-host][data-teo-assistant-visible=true]{display:flex!important}
+html body .teo-premium-public footer [data-teo-assistant-host][data-teo-assistant-positioned]{
+ inset-inline-start:auto!important;inset-inline-end:auto!important;left:var(--teo-assistant-left)!important;right:auto!important;bottom:var(--teo-assistant-bottom)!important;
+}
+[data-teo-assistant-host] [data-teo-assistant-launcher][aria-expanded=false]{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+[data-teo-assistant-host][data-teo-assistant-dragging] [data-teo-assistant-launcher]{cursor:grabbing}
+[data-teo-assistant-host][data-teo-assistant-dragging] .teo-live-rig{animation:none;transform:rotate(-3deg)}
+.teo-footer-v1 .teo-footer-mini-strip{display:none}
+.teo-footer-v1 .teo-footer-art picture{display:flex;width:100%;justify-content:center}
+@media(max-width:1023px){
+ html body .teo-premium-public footer [data-teo-assistant-host]{
+  --teo-dock-bottom:max(calc(12px + env(safe-area-inset-bottom,0px)),var(--teo-measured-bottom,64px));--teo-bot-size:44px;--teo-bot-height:46px;--teo-bot-scale:.31;
+  inset-inline-end:max(7px,env(safe-area-inset-right,0px))!important;gap:4px!important;
+ }
+ html body .teo-premium-public:has(.teo-pd-mobile-purchase) footer [data-teo-assistant-host]{
+  --teo-dock-bottom:max(calc(12px + env(safe-area-inset-bottom,0px)),var(--teo-measured-bottom,146px));
+ }
+ html body .teo-premium-public footer[dir=rtl] [data-teo-assistant-host]{inset-inline-end:max(7px,env(safe-area-inset-left,0px))!important}
+ html body .teo-premium-public footer [data-teo-assistant-host][data-teo-assistant-positioned]{
+  inset-inline-end:auto!important;inset-inline-start:auto!important;left:var(--teo-assistant-left)!important;right:auto!important;bottom:var(--teo-assistant-bottom)!important
+ }
+ [data-teo-assistant-host][data-teo-assistant-active=true] [data-teo-backtop]{display:none}
+ [data-teo-assistant-host] [data-teo-assistant-launcher]>.absolute{top:0;inset-inline-end:0;min-width:14px;padding:1px 3px;font-size:9px;line-height:12px}
+ #teo-support-menu.teo-support-compact{width:min(302px,calc(100vw - 20px));max-height:min(360px,max(105px,calc(100dvh - var(--teo-dock-bottom) - 66px)));max-width:calc(100vw - 20px)}
+ .teo-support-compact .teo-support-heading{padding:9px}
+ .teo-support-compact .teo-support-body{padding:8px;gap:5px}
+ .teo-footer-v1 .teo-footer-art{display:none!important}
+ .teo-footer-v1 .teo-footer-mini-strip{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:0 9px;min-height:42px;padding:0 8px;background:var(--tf-bg,#fff);color:var(--tf-muted,#536479);border-top:1px solid var(--tf-border,#dfe6ef);font-size:clamp(10px,2.8vw,12px);font-weight:650}
+ .teo-footer-v1 .teo-footer-mini-strip>:is(span,a){display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:42px;line-height:1.2;text-decoration:none;color:inherit;white-space:nowrap}
+ .teo-footer-v1 .teo-footer-mini-strip svg{flex:none;color:var(--tf-accent,#2563eb)}
+ .teo-footer-v1:has(.teo-footer-mini-strip) .teo-footer-help{display:none}
+ .teo-footer-v1 .teo-footer-container{padding-top:15px;padding-bottom:12px}
+ .teo-footer-v1 .teo-footer-main{gap:15px}
+ .teo-footer-v1 .teo-footer-logo{height:30px}
+ .teo-footer-v1 .teo-footer-name{font-size:16px}
+ .teo-footer-v1 .teo-footer-socials{margin-top:9px;gap:6px}
+ .teo-footer-v1 .teo-footer-description{margin-top:5px}
+ .teo-footer-v1 .teo-footer-links{gap:12px}
+ .teo-footer-v1 .teo-footer-bottom{margin-top:13px;padding-top:9px;gap:8px}
+}
+
+/* V3 portal: no ancestor clipping, transforms or footer visibility rules. */
+html body>[data-teo-assistant-portal="v3"]{
+ position:fixed!important;display:flex!important;flex-direction:column;align-items:flex-end;
+ top:auto!important;inset-inline-end:12px!important;inset-inline-start:auto!important;
+ bottom:var(--teo-dock-bottom)!important;z-index:75!important;pointer-events:none;
+ visibility:visible!important;opacity:1!important;
+ --teo-dock-bottom:max(16px,var(--teo-measured-bottom,16px));
+}
+html body>[data-teo-assistant-portal="v3"][data-teo-assistant-visible=false]{display:none!important}
+html body>[data-teo-assistant-portal="v3"][data-teo-assistant-positioned]{
+ inset-inline-start:auto!important;inset-inline-end:auto!important;left:var(--teo-assistant-left)!important;right:auto!important;bottom:var(--teo-assistant-bottom)!important;
+}
+@media(max-width:1023px){
+ html body>[data-teo-assistant-portal="v3"]{
+  --teo-dock-bottom:max(calc(10px + env(safe-area-inset-bottom,0px)),var(--teo-measured-bottom,68px));
+  --teo-bot-size:44px;--teo-bot-height:46px;--teo-bot-scale:.31;
+  inset-inline-end:8px!important;gap:4px!important;
+ }
+ html body>[data-teo-assistant-portal="v3"][data-teo-assistant-active=true] [data-teo-backtop]{display:none!important}
+}

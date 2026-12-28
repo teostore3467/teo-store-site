@@ -1,0 +1,116 @@
+/* Scoped customer-account presentation. No checkout, admin or public navigation overrides. */
+.teo-profile .teo-ap-titlebar{background:var(--color-surface);border-bottom:1px solid var(--color-border)}
+.teo-ap-title-inner{min-height:60px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.teo-ap-title-start{display:flex;align-items:center;gap:10px;min-width:0}
+.teo-ap-title-start h1{font-size:clamp(19px,3vw,25px);font-weight:800;letter-spacing:-.025em;line-height:1.2;margin:0;overflow-wrap:anywhere}
+.teo-ap-icon-button{display:grid;place-items:center;width:42px;height:42px;flex:none;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface);color:var(--color-text-muted);cursor:pointer}
+.teo-ap-icon-button:disabled{opacity:.5}
+.teo-ap-icon-button:hover{color:var(--ui-accent,#2563eb);border-color:var(--ui-accent,#2563eb)}
+[dir=rtl] .teo-ap-back svg,[dir=rtl] .teo-ap-chevron{transform:scaleX(-1)}
+.teo-account-v2-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
+.teo-account-v2-content{min-width:0;display:flex;flex-direction:column;gap:14px;grid-row:1}
+.teo-ap-nav{min-width:0;display:flex;flex-direction:column;gap:14px}
+.teo-ap-desktop-home,.teo-ap-nav-inner{display:none!important}
+.teo-ap-nav-group{min-width:0}
+.teo-ap-nav-group h2{font-size:12px;font-weight:700;color:var(--color-text-muted);margin:0 0 7px;padding-inline:3px}
+.teo-ap-group,.teo-ap-identity,.teo-ap-latest,.teo-ap-settings-group{background:var(--color-surface);border:1px solid var(--color-border);border-radius:16px;overflow:hidden;min-width:0}
+.teo-ap-nav-row{width:100%;min-height:53px;display:flex;align-items:center;gap:11px;padding:9px 12px;color:var(--color-text);text-decoration:none;text-align:start;font-size:13px;font-weight:650;cursor:pointer;background:transparent;border:0}
+.teo-ap-group>.teo-ap-nav-row+.teo-ap-nav-row{border-top:1px solid var(--color-border)}
+.teo-ap-nav-row:hover,.teo-ap-nav-row[aria-current=page]{background:var(--ui-accent-soft,#2563eb12);color:var(--ui-accent,#2563eb)}
+.teo-ap-nav-icon{display:grid;place-items:center;flex:none;width:35px;height:35px;border-radius:10px;background:var(--ui-accent-soft,#2563eb15);color:var(--ui-accent,#2563eb)}
+.teo-ap-nav-label{min-width:0;flex:1;overflow-wrap:anywhere}
+.teo-ap-chevron,.teo-ap-caret{flex:none;color:var(--color-text-muted)}
+.teo-ap-count{min-width:22px;padding:2px 6px;background:#2563eb;color:#fff;border-radius:99px;font-size:11px;text-align:center}
+.teo-ap-logout{display:flex;align-items:center;justify-content:center;gap:9px;padding:12px;border:1px solid var(--color-border);background:var(--color-surface);color:#dc465b;border-radius:14px;font-size:13px;font-weight:700;cursor:pointer;min-height:44px}
+html[data-teo-theme=dark] .teo-ap-logout{color:#fda4af}
+.teo-ap-overview,.teo-ap-settings{display:grid;gap:12px;min-width:0}
+.teo-ap-person{display:flex;align-items:center;gap:12px;padding:15px}
+.teo-ap-avatar{display:grid;place-items:center;width:52px;height:52px;flex:none;border-radius:17px;background:linear-gradient(145deg,#4985ff,#2459de);font-weight:800;font-size:23px;color:white}
+.teo-ap-person-name{min-width:0;flex:1}
+.teo-ap-person-name h2{margin:0;font-size:17px;line-height:1.3;font-weight:800;overflow-wrap:anywhere}
+.teo-ap-person-name p{margin:5px 0 0;font-size:12px;color:var(--color-text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:start}
+[dir=rtl] .teo-ap-person-name p{text-align:right}
+.teo-ap-edit{color:var(--ui-accent,#2563eb);background:var(--ui-accent-soft,#2563eb12);width:42px;height:42px}
+.teo-ap-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--color-border);padding:11px 4px}
+.teo-ap-stats>*{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;min-width:0;min-height:45px;padding:2px 4px;color:var(--color-text)}
+.teo-ap-stats>*+*{border-inline-start:1px solid var(--color-border)}
+.teo-ap-stats strong{font-size:20px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.teo-ap-stats span{font-size:11px;color:var(--color-text-muted);font-weight:600;overflow-wrap:anywhere}
+.teo-ap-points{min-width:0}
+.teo-ap-latest{padding:13px}
+.teo-ap-latest-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.teo-ap-latest-heading h2{margin:0;font-size:14px;font-weight:750}
+.teo-ap-latest-heading button{display:flex;align-items:center;gap:2px;color:var(--ui-accent,#2563eb);font-size:12px;font-weight:700;min-height:30px}
+.teo-ap-latest-link{display:flex;align-items:center;gap:9px;min-width:0;color:var(--color-text);text-decoration:none}
+.teo-ap-latest-name,.teo-ap-latest-value{min-width:0;display:grid;gap:3px}
+.teo-ap-latest-name{flex:1}
+.teo-ap-latest-value{text-align:end;max-width:39%}
+.teo-ap-latest-link strong{font-size:13px;line-height:1.3;overflow-wrap:anywhere}
+.teo-ap-latest-link span:not(.teo-ap-nav-icon){font-size:11px;color:var(--color-text-muted);overflow-wrap:anywhere}
+.teo-ap-disclosure+ .teo-ap-disclosure{border-top:1px solid var(--color-border)}
+.teo-ap-disclosure summary{list-style:none;display:flex;align-items:center;gap:11px;min-height:70px;padding:12px 14px;cursor:pointer}
+.teo-ap-disclosure summary::-webkit-details-marker{display:none}
+.teo-ap-summary-label{flex:1;min-width:0;display:grid;gap:4px}
+.teo-ap-summary-label strong{font-size:14px;font-weight:740;line-height:1.3}
+.teo-ap-summary-label small{font-size:11px;line-height:1.4;color:var(--color-text-muted)}
+.teo-ap-caret{transition:transform .15s ease}
+.teo-ap-disclosure[open] .teo-ap-caret{transform:rotate(180deg)}
+.teo-ap-disclosure[open] summary{background:var(--ui-accent-soft,#2563eb12)}
+.teo-ap-disclosure-body{padding:14px;border-top:1px solid var(--color-border);min-width:0}
+.teo-ap-form{display:grid;gap:12px}
+.teo-ap-form input{min-width:0;min-height:44px}
+.teo-ap-form button[type=submit]{justify-self:start;min-height:44px}
+.teo-ap-security{min-width:0}
+.teo-ap-security>button{min-height:44px}
+.teo-ap-security input{min-height:44px}
+.teo-ap-preference{padding:0 0 12px}
+.teo-ap-preference h3{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;margin:0 0 9px}
+.teo-ap-choice{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.teo-ap-choice button{min-height:44px;border:1px solid var(--color-border);border-radius:10px;font-size:13px;font-weight:650}
+.teo-ap-choice button[aria-pressed=true]{background:#2563eb;color:white;border-color:#2563eb}
+.teo-ap-disclosure-body .teo-theme-preference{padding:12px 0!important;border-top:1px solid var(--color-border);border-bottom:1px solid var(--color-border)}
+.teo-ap-disclosure-body .teo-theme-preference button{min-height:44px}
+.teo-ap-notification-link{padding:7px 0 0}
+.teo-profile .teo-ap-club-body>section{padding:0!important;border:0!important;box-shadow:none!important;background:transparent!important;border-radius:0!important}
+.teo-ap-club-body>section>p:first-child,.teo-ap-club-body>section>h2{display:none}
+.teo-ap-club-body>section>p:nth-child(3){margin-top:0}
+.teo-ap-compact-orders article>div{padding:13px!important}
+.teo-ap-compact-orders article h2{margin-top:4px!important;font-size:15px;white-space:normal;overflow-wrap:anywhere}
+.teo-ap-compact-orders article .grid{margin-top:10px!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.teo-ap-compact-orders article .grid>div{padding:8px!important;border-radius:10px!important}
+.teo-ap-compact-orders article .grid>div:last-child{grid-column:1/-1;display:flex;align-items:center;gap:8px}
+.teo-ap-compact-orders article .grid>div:last-child p{margin:0!important}
+.teo-ap-compact-orders article a{margin-top:9px!important;min-height:44px;background:#2563eb!important;color:#fff!important}
+.teo-ap-compact-notifications button.text-start{padding:12px!important}
+.teo-profile :is(.teo-ap-nav-row,.teo-ap-icon-button,.teo-ap-disclosure summary,.teo-ap-logout,.teo-ap-choice button,.teo-ap-stats button,.teo-ap-latest-link):focus-visible{outline:2px solid var(--ui-accent,#2563eb);outline-offset:-2px}
+@media(min-width:650px){
+ .teo-ap-overview,.teo-ap-settings{gap:15px}
+ .teo-ap-person{padding:19px}
+ .teo-ap-avatar{width:60px;height:60px}
+ .teo-ap-person-name h2{font-size:20px}
+ .teo-ap-disclosure summary{padding:15px 18px}
+ .teo-ap-disclosure-body{padding:18px}
+ .teo-ap-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .teo-ap-form>label:nth-child(3),.teo-ap-form>p,.teo-ap-form>button{grid-column:1/-1}
+}
+@media(min-width:1024px){
+ .teo-account-v2-layout{grid-template-columns:240px minmax(0,1fr);gap:24px}
+ .teo-account-v2-content{grid-column:2;grid-row:1}
+ .teo-ap-nav{grid-column:1;grid-row:1;position:sticky;top:92px;max-height:calc(100dvh - 110px);overflow-y:auto;scrollbar-width:thin;gap:13px}
+ .teo-ap-desktop-home,.teo-ap-nav-inner{display:flex!important}
+ .teo-ap-desktop-home{flex-direction:column}
+ .teo-ap-settings,.teo-ap-overview{max-width:830px}
+ .teo-ap-compact-orders>.space-y-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+ .teo-ap-compact-orders>.space-y-3>article{margin:0!important}
+ .teo-ap-compact-orders article>div{height:100%;display:flex;flex-direction:column}
+ .teo-ap-compact-orders article>div>a{margin-top:auto!important;align-self:stretch}
+}
+@media(prefers-reduced-motion:reduce){.teo-ap-caret{transition:none}}
+.teo-ap-settings-group>.teo-ap-security,.teo-ap-settings-group>.teo-ap-security+.teo-ap-disclosure{border-top:1px solid var(--color-border)}
+.teo-ap-security-toggle{display:flex;align-items:center;gap:11px;width:100%;min-height:70px!important;padding:12px 14px;text-align:start;cursor:pointer}
+.teo-ap-security-toggle[aria-expanded=true]{background:var(--ui-accent-soft,#2563eb12)}
+.teo-ap-security-toggle .teo-ap-caret-open{transform:rotate(180deg)}
+.teo-ap-security>form{margin:0!important;padding:14px!important;border-top:1px solid var(--color-border)}
+.teo-ap-security>p[role=status]{padding:0 14px 14px;margin:0!important}
+.teo-ap-security-toggle:focus-visible{outline:2px solid var(--ui-accent,#2563eb);outline-offset:-2px}
+@media(min-width:650px){.teo-ap-security-toggle{padding:15px 18px}.teo-ap-security>form{padding:18px!important}}

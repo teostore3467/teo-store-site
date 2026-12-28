@@ -11,7 +11,7 @@ function initialChoice(): Choice {
 }
 function page(path: string) {
   if (['/', '/connexion', '/inscription', '/assistance'].includes(path)) return path
-  const match = /^\/(services-numeriques|esim)(?:\/([a-zA-Z0-9_-]{1,80}))?(?:\/|$)/.exec(path)
+  const match = /^\/(services-numeriques)(?:\/([a-zA-Z0-9_-]{1,80}))?(?:\/|$)/.exec(path)
   return match ? '/' + match[1] + (match[2] ? '/' + match[2] : '') : '/other'
 }
 export default function VisitorConsent() {

@@ -1,0 +1,56 @@
+/* Same card sizes and spacing as the existing responsive catalogue grid. */
+.teo-loop-row{
+  --teo-loop-gap:9px;
+  --teo-loop-cell:calc((100% - 18px)/3);
+  width:100%;min-width:0;position:relative;overflow:hidden;overflow:clip;
+  padding-block:3px;
+}
+.teo-loop-track{display:flex;align-items:flex-start;gap:var(--teo-loop-gap);width:100%;min-width:0}
+.teo-loop-cell{flex:0 0 var(--teo-loop-cell);min-width:0;position:relative}
+.teo-loop-moving{touch-action:pan-y pinch-zoom;cursor:grab}
+.teo-loop-moving .teo-loop-cell{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.teo-loop-dragging,.teo-loop-dragging *{cursor:grabbing!important}
+.teo-loop-dragging .teo-premium-art{transform:none!important}
+.teo-loop-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.teo-premium-section-title .teo-loop-playback{
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;
+  min-width:30px;height:30px;padding:0;border-radius:9px;border:1px solid var(--color-border);
+  color:var(--color-text-secondary);background:var(--color-surface);
+}
+.teo-loop-playback:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+@media(max-width:350px){.teo-loop-row{--teo-loop-gap:7px;--teo-loop-cell:calc((100% - 14px)/3)}.teo-loop-actions{gap:5px}}
+@media(min-width:700px){.teo-loop-row{--teo-loop-gap:14px;--teo-loop-cell:calc((100% - 42px)/4)}}
+@media(min-width:1024px){
+ .teo-loop-row{--teo-loop-gap:17px;--teo-loop-cell:calc((100% - 85px)/6)}
+ .teo-premium-section-pairs .teo-loop-row{--teo-loop-gap:15px;--teo-loop-cell:calc((100% - 30px)/3)}
+}
+
+/* V2: fill the row without repeating an entire service side by side.
+   Only an equal-width row needs a hidden-from-assistive-tech wrap buffer. */
+.teo-loop-copy{display:none}
+.teo-loop-row[data-count="3"] .teo-loop-copy{display:block}
+
+@media(min-width:700px) and (max-width:1023px){
+ .teo-loop-row[data-count="3"]{max-width:calc(75% - 3.5px);--teo-loop-cell:calc((100% - 28px)/3)}
+ .teo-loop-row[data-count="4"] .teo-loop-copy{display:block}
+}
+@media(min-width:1024px){
+ /* Preserve normal desktop card dimensions; short full-width sections use
+    just the required number of desktop columns instead of oversized cards. */
+ .teo-loop-row[data-count="3"]{max-width:calc(50% - 8.5px);--teo-loop-cell:calc((100% - 34px)/3)}
+ .teo-loop-row[data-count="4"]{max-width:calc(66.666667% - 5.666667px);--teo-loop-cell:calc((100% - 51px)/4)}
+ .teo-loop-row[data-count="5"]{max-width:calc(83.333333% - 2.833333px);--teo-loop-cell:calc((100% - 68px)/5)}
+ .teo-loop-row:is([data-count="4"],[data-count="5"],[data-count="6"]) .teo-loop-copy{display:block}
+ .teo-premium-section-pairs .teo-loop-row[data-count]{max-width:100%;--teo-loop-gap:15px;--teo-loop-cell:calc((100% - 30px)/3)}
+ .teo-premium-section-pairs .teo-loop-row:is([data-count="4"],[data-count="5"],[data-count="6"]) .teo-loop-copy{display:none}
+}
+ 
+/* TEO_COMPACT_CATALOG_HEADING_V1 */
+/* The section title is the keyboard-accessible permanent pause/resume control.
+   Touch and horizontal drag on the cards still pause the row automatically. */
+.teo-premium-section-title h2 button.teo-loop-heading-toggle,
+html[data-teo-theme=dark] .teo-premium-section-title h2 button.teo-loop-heading-toggle {
+ display:inline;min-height:0;margin:0;padding:0;border:0;background:transparent;
+ color:inherit;font:inherit;line-height:inherit;letter-spacing:inherit;white-space:normal;text-align:start;cursor:pointer
+}
+.teo-loop-heading-toggle:focus-visible{outline:2px solid #60a5fa;outline-offset:4px;border-radius:3px}

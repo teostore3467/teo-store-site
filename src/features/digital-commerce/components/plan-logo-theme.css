@@ -1,0 +1,33 @@
+/* TEO STORE — legacy package cover. Only this cover participates. */
+.teo-plan-cover {
+  background: linear-gradient(155deg,var(--teo-plan-start),var(--teo-plan-end));
+  color: #fff;
+  --teo-logo-mono-filter: brightness(0) invert(1);
+  --teo-logo-edge: rgba(255,255,255,.65);
+  --teo-logo-edge-opposite: rgba(0,0,0,.55);
+}
+.teo-plan-cover [data-teo-plan-decoration] { border-color: rgb(255 255 255 / .2); }
+.teo-plan-cover [data-teo-plan-badge] { color: #fff !important; }
+.teo-plan-cover img[data-teo-logo-kind="mono"] { filter: var(--teo-logo-mono-filter); }
+/* Never flatten a full-color logo or an opaque image to a rectangle.
+   If its pixels cannot be inspected, a small edge keeps white/black marks visible. */
+.teo-plan-cover img[data-teo-logo-kind="unknown"],
+.teo-plan-cover img[data-teo-logo-kind="artwork"] {
+  filter: drop-shadow(0 0 .65px var(--teo-logo-edge)) drop-shadow(0 0 .65px var(--teo-logo-edge-opposite));
+}
+.teo-plan-cover [data-teo-logo-fallback] { color: inherit; background: rgb(255 255 255 / .15); }
+
+@supports (color: color-mix(in srgb, #fff, #000)) {
+  html[data-teo-theme="light"] .teo-plan-cover {
+    /* Same service hues and legacy geometry, but a pale day-mode gradient. */
+    background: linear-gradient(155deg,
+      color-mix(in srgb, var(--teo-plan-start) 13%, #fff),
+      color-mix(in srgb, var(--teo-plan-end) 30%, #fff));
+    color: #111827;
+    --teo-logo-mono-filter: brightness(0);
+    --teo-logo-edge: rgba(0,0,0,.8);
+    --teo-logo-edge-opposite: rgba(255,255,255,.75);
+  }
+  html[data-teo-theme="light"] .teo-plan-cover [data-teo-plan-decoration] { border-color: rgb(17 24 39 / .13); }
+  html[data-teo-theme="light"] .teo-plan-cover [data-teo-logo-fallback] { background: rgb(17 24 39 / .07); }
+}

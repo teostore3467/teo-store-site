@@ -1,11 +1,11 @@
  .teo-theme-switch { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; width:36px; height:36px; border:1px solid #dbe3ef; border-radius:11px; background:#fff; color:#334155; cursor:pointer; }
 .teo-theme-switch:focus-visible { outline:2px solid #2563eb; outline-offset:2px; }
-html[data-teo-theme="dark"] { color-scheme:dark; --color-bg:#0b1220; --color-text:#e2e8f0; }
+html[data-teo-theme="dark"] { color-scheme:dark; --color-bg:#0D1523; --color-text:#e2e8f0; }
 html[data-teo-theme="dark"] .teo-theme-switch { background:#17243a; color:#fbbf24; border-color:#334155; }
 
-html[data-teo-theme="dark"], html[data-teo-theme="dark"] body, html[data-teo-theme="dark"] #root { background-color:#0b1220; color:#e2e8f0; }
-html[data-teo-theme="dark"] [class~="bg-[#f7f9fc]"] { background-color: #0b1220; }
-html[data-teo-theme="dark"] [class~="bg-[#f8fafd]"] { background-color: #0b1220; }
+html[data-teo-theme="dark"], html[data-teo-theme="dark"] body, html[data-teo-theme="dark"] #root { background-color:#0D1523; color:#e2e8f0; }
+html[data-teo-theme="dark"] [class~="bg-[#f7f9fc]"] { background-color: #0D1523; }
+html[data-teo-theme="dark"] [class~="bg-[#f8fafd]"] { background-color: #0D1523; }
 html[data-teo-theme="dark"] [class~="bg-amber-100"] { background-color: #3c3020; }
 html[data-teo-theme="dark"] [class~="bg-amber-50"] { background-color: #3c3020; }
 html[data-teo-theme="dark"] [class~="bg-amber-50/70"] { background-color: #3c3020; }
@@ -171,7 +171,7 @@ html[data-teo-theme="dark"] [class~="bg-green-50"] { background-color:#153b30; }
 html[data-teo-theme="dark"] [class~="hover:bg-slate-100"]:hover { background-color:#25364b; }
 html[data-teo-theme="dark"] [class~="hover:bg-white"]:hover { background-color:#1b293d; }
 /* Explicit dark utilities on the new editor and storefront take precedence. */
-html[data-teo-theme="dark"] [class~="dark:bg-slate-950"] { background-color:#0b1220; }
+html[data-teo-theme="dark"] [class~="dark:bg-slate-950"] { background-color:#0D1523; }
 html[data-teo-theme="dark"] [class~="dark:bg-slate-900"] { background-color:#111c2e; }
 html[data-teo-theme="dark"] [class~="dark:bg-slate-800"] { background-color:#1b293d; }
 html[data-teo-theme="dark"] [class~="dark:text-white"] { color:#f8fafc; }

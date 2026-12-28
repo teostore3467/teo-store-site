@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../../lib/supabase';
 
 type Status = 'unknown' | 'payment_review' | 'payment_partial' | 'payment_confirmed' | 'processing' | 'fulfillment_sent' | 'disputed' | 'completed' | 'cancelled' | 'refunded';
 type Filter = 'all' | 'payment_review' | 'payment_partial' | 'payment_confirmed' | 'cancelled' | 'refunded';
 type Order = {
-  id: string; order_number: string; customer_name?: string | null; customer_phone?: string | null; customer_email?: string | null;
+  id: string; order_number: string; checkout_batch_id: string | null; customer_name?: string | null; customer_phone?: string | null; customer_email?: string | null;
   service_name: string; plan_label: string; total_amount: number; currency: string; amount_received?: number | null;
   amount_remaining?: number | null; payment_method_name: string | null; payment_sender_number?: string | null;
   payment_proof_path?: string | null; status: string; rejection_reason?: string | null; payment_issue_reason?: string | null;
@@ -46,6 +46,8 @@ const input = 'mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 
 
 export default function AdminPaymentsPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedOrder = searchParams.get('order') || '';
   const [orders, setOrders] = useState<Order[]>([]);
   const [methods, setMethods] = useState<Method[]>([]);
   const [loading, setLoading] = useState(true);
@@ -53,12 +55,14 @@ export default function AdminPaymentsPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(requestedOrder);
+
   const [filter, setFilter] = useState<Filter>('all');
   const [methodFilter, setMethodFilter] = useState('');
   const [proofFilter, setProofFilter] = useState<'all' | 'with' | 'without'>('all');
   const [visibleCount, setVisibleCount] = useState(25);
   const [tab, setTab] = useState<'transactions' | 'methods'>('transactions');
+  useEffect(()=>{setSearch(requestedOrder);setFilter('all');setMethodFilter('');setProofFilter('all');setTab('transactions')},[requestedOrder]);
   const [expandedOrders, setExpandedOrders] = useState<string[]>([]);
   const toggleDetails = (id: string) => setExpandedOrders(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -84,7 +88,7 @@ export default function AdminPaymentsPage() {
   const loadOrders = useCallback(async (initial = false) => {
     if (initial) setLoading(true);
     setError(null);
-    const { data, error: e } = await supabase.from('digital_orders').select('id,order_number,customer_name,customer_phone,customer_email,service_name,plan_label,total_amount,currency,amount_received,amount_remaining,payment_method_name,payment_sender_number,payment_proof_path,status,rejection_reason,payment_issue_reason,payment_completion_requested_at,created_at,updated_at').order('created_at', { ascending: false });
+    const { data, error: e } = await supabase.from('digital_orders').select('id,order_number,checkout_batch_id,customer_name,customer_phone,customer_email,service_name,plan_label,total_amount,currency,amount_received,amount_remaining,payment_method_name,payment_sender_number,payment_proof_path,status,rejection_reason,payment_issue_reason,payment_completion_requested_at,created_at,updated_at').order('created_at', { ascending: false });
     if (e) setError(`Impossible de charger les paiements : ${e.message}`);
     else setOrders((data ?? []) as Order[]);
     setLoading(false);
@@ -135,10 +139,11 @@ export default function AdminPaymentsPage() {
     else setPreview({ order: o, url: data.signedUrl });
   };
   const updateOrder = async (o: Order, payload: Record<string, unknown>, allowed: string[]) => {
+    if (o.checkout_batch_id) { notify('error','Paiement groupé','Vérifiez le paiement complet dans Commandes.'); return false; }
     if (busy || !allowed.includes(o.status) || error) { notify('error', 'Actualisation requise', 'Vérifiez le statut actuel avant de continuer.'); return false; }
     setBusy(o.id);
     try {
-      const query = supabase.from('digital_orders').update({ ...payload, updated_at: new Date().toISOString() }).eq('id', o.id).eq('status', o.status).eq('total_amount', o.total_amount);
+      const query = supabase.from('digital_orders').update({ ...payload, updated_at: new Date().toISOString() }).eq('id', o.id).eq('status', o.status).eq('total_amount', o.total_amount).is('checkout_batch_id', null);
       const versioned = o.updated_at ? query.eq('updated_at', o.updated_at) : query.is('updated_at', null);
       const { data, error: e } = await versioned.select('id');
       if (e) throw e;
@@ -261,13 +266,13 @@ export default function AdminPaymentsPage() {
       <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-extrabold">Transactions <span className="ml-2 rounded-full bg-amber-50 px-2 py-1 text-xs font-bold text-amber-700">{stats.review + stats.partial} à suivre</span></h2><p className="text-xs text-slate-500">{filtered.length} résultat(s) sur {payments.length}</p></div></div>
       {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</div>}
       {loading ? <div className={`${card} p-12 text-center text-slate-500`}>Chargement des paiements…</div> : filtered.length === 0 ? <div className={`${card} p-12 text-center`}><p className="text-lg font-bold">Aucun paiement trouvé</p><p className="mt-2 text-sm text-slate-500">Essayez une autre recherche ou réinitialisez les filtres.</p></div> : <div className="space-y-2.5">{filtered.slice(0, visibleCount).map(o => {
-        const s = statusOf(o.status); const actionable = s === 'payment_review' || s === 'payment_partial'; const expanded = expandedOrders.includes(o.id) || actionable;
+        const s = statusOf(o.status); const actionable = !o.checkout_batch_id && (s === 'payment_review' || s === 'payment_partial'); const expanded = expandedOrders.includes(o.id) || actionable;
         return <article key={o.id} className={`${card} overflow-hidden ${actionable ? "border-l-4 border-l-amber-400" : ""}`}><div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><span className="text-sm font-extrabold text-blue-700">{o.order_number}</span><span className={`rounded-full px-2.5 py-1 text-xs font-bold ring-1 ${statuses[s].cls}`}>{statuses[s].label}</span></div><h3 className="mt-1 break-words text-sm font-extrabold">{o.service_name}</h3><p className="mt-0.5 text-xs text-slate-500">{o.plan_label}</p></div><div className="min-w-0 rounded-xl bg-slate-50 px-3 py-2 sm:min-w-36"><p className="text-xs font-bold text-slate-400">Montant total</p><p className="mt-1 break-words text-lg font-extrabold">{money(o.total_amount, o.currency)}</p></div></div>
           {!actionable && <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-2"><p className="min-w-0 truncate text-xs text-slate-500">{o.customer_name || o.customer_phone || "Client"} · {o.payment_method_name || "Paiement"}</p><button type="button" aria-expanded={expanded} onClick={() => toggleDetails(o.id)} className="shrink-0 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-200">{expanded ? "Masquer les détails ↑" : "Voir les détails ↓"}</button></div>}
           {expanded && <div className="grid gap-3 border-t border-slate-100 px-4 py-3 sm:grid-cols-2 xl:grid-cols-4"><div><p className="text-xs font-bold text-slate-400">Client</p><p className="mt-1 break-words text-sm font-semibold">{o.customer_name || o.customer_email || o.customer_phone || 'Client TEO STORE'}</p><p className="mt-1 break-all text-xs text-slate-500">{o.customer_phone || o.customer_email || ''}</p></div><div><p className="text-xs font-bold text-slate-400">Méthode</p><p className="mt-1 text-sm font-semibold">{o.payment_method_name || '—'}</p><p className="mt-1 text-xs text-slate-500">{o.payment_sender_number || ''}</p></div><div><p className="text-xs font-bold text-slate-400">Date</p><p className="mt-1 text-sm font-semibold">{date(o.created_at)}</p></div><div><p className="text-xs font-bold text-slate-400">Justificatif</p><button onClick={() => void openProof(o)} disabled={!o.payment_proof_path || Boolean(proofBusy)} className="mt-1 text-left text-sm font-bold text-blue-700 underline-offset-2 hover:underline disabled:text-slate-400">{proofBusy === o.id ? 'Ouverture…' : o.payment_proof_path ? '▣ Voir la preuve' : 'Aucune preuve'}</button></div></div>}
           {s === 'payment_partial' && <div className="mx-4 mb-4 grid grid-cols-2 gap-3 rounded-xl bg-orange-50 p-3 sm:mx-5"><div><p className="text-xs font-semibold text-orange-600">Reçu</p><p className="font-extrabold text-slate-900">{money(Number(o.amount_received || 0), o.currency)}</p></div><div><p className="text-xs font-semibold text-orange-600">Restant</p><p className="font-extrabold text-orange-800">{money(Number(o.amount_remaining || 0), o.currency)}</p></div>{o.payment_issue_reason && <p className="col-span-2 text-xs text-orange-700">{o.payment_issue_reason}</p>}</div>}
           {s === 'cancelled' && o.rejection_reason && <p className="mx-4 mb-4 rounded-xl bg-rose-50 p-3 text-xs text-rose-700 sm:mx-5">Motif : {o.rejection_reason}</p>}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/60 px-4 py-2.5 sm:px-5"><span className="text-xs text-slate-400">Mise à jour : {date(o.updated_at)}</span><div className="flex flex-wrap gap-2">{s === 'payment_review' && <><button disabled={Boolean(busy)} onClick={() => { setRejectOrder(o); setReasonCode(reasons[0][0]); setOtherReason(''); }} className="rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-50">Refuser</button><button disabled={Boolean(busy)} onClick={() => { setPartialOrder(o); setReceived(Number(o.amount_received || 0) > 0 ? String(o.amount_received) : ''); setPartialNote(o.payment_issue_reason || ''); }} className="rounded-xl border border-orange-200 bg-white px-3 py-2 text-xs font-bold text-orange-700 disabled:opacity-50">Paiement partiel</button></>}{s === 'payment_partial' && <button disabled={Boolean(busy)} onClick={() => { setPartialOrder(o); setReceived(String(o.amount_received || '')); setPartialNote(o.payment_issue_reason || ''); }} className={secondary}>Modifier le complément</button>}{actionable && <button disabled={Boolean(busy)} onClick={() => setConfirmOrder(o)} className={primary}>{busy === o.id ? 'Traitement…' : s === 'payment_partial' ? 'Confirmer le solde' : 'Confirmer le paiement'}</button>}{!actionable && <span className="text-xs font-bold text-slate-500">{confirmedStatuses.includes(s) ? '✓ Paiement validé' : statuses[s].label}</span>}</div></div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/60 px-4 py-2.5 sm:px-5"><span className="text-xs text-slate-400">Mise à jour : {date(o.updated_at)}</span><div className="flex flex-wrap gap-2">{!o.checkout_batch_id && s === 'payment_review' && <><button disabled={Boolean(busy)} onClick={() => { setRejectOrder(o); setReasonCode(reasons[0][0]); setOtherReason(''); }} className="rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-50">Refuser</button><button disabled={Boolean(busy)} onClick={() => { setPartialOrder(o); setReceived(Number(o.amount_received || 0) > 0 ? String(o.amount_received) : ''); setPartialNote(o.payment_issue_reason || ''); }} className="rounded-xl border border-orange-200 bg-white px-3 py-2 text-xs font-bold text-orange-700 disabled:opacity-50">Paiement partiel</button></>}{!o.checkout_batch_id && s === 'payment_partial' && <button disabled={Boolean(busy)} onClick={() => { setPartialOrder(o); setReceived(String(o.amount_received || '')); setPartialNote(o.payment_issue_reason || ''); }} className={secondary}>Modifier le complément</button>}{actionable && <button disabled={Boolean(busy)} onClick={() => setConfirmOrder(o)} className={primary}>{busy === o.id ? 'Traitement…' : s === 'payment_partial' ? 'Confirmer le solde' : 'Confirmer le paiement'}</button>}{o.checkout_batch_id && <button type="button" className={secondary} onClick={()=>navigate(`/admin/orders?order=${encodeURIComponent(o.order_number)}`)}>Gérer le paiement groupé</button>}{!actionable && !o.checkout_batch_id && <span className="text-xs font-bold text-slate-500">{confirmedStatuses.includes(s) ? '✓ Paiement validé' : statuses[s].label}</span>}</div></div>
         </article>;
       })}</div>}
       {!loading && filtered.length > visibleCount && <button type="button" className={`${secondary} w-full`} onClick={() => setVisibleCount(n => n + 25)}>Afficher 25 de plus · {Math.min(visibleCount, filtered.length)} / {filtered.length}</button>}

@@ -1,0 +1,89 @@
+.teo-admin-orders{
+ --aq-surface:#fff;--aq-soft:#f5f7fb;--aq-border:#dce3ed;--aq-text:#17233a;--aq-muted:#64748b;--aq-blue:#1d4ed8;--aq-blue-soft:#eef4ff;--aq-shadow:0 2px 12px #0f172a06;
+ color:var(--aq-text);width:100%;min-width:0;
+}
+html[data-teo-theme="dark"] .teo-admin-orders{
+ --aq-surface:#121d2e;--aq-soft:#1b293e;--aq-border:#34435a;--aq-text:#e6edf8;--aq-muted:#a6b5c9;--aq-blue:#9fc5ff;--aq-blue-soft:#192f52;--aq-shadow:0 2px 12px #0002;
+}
+.teo-admin-orders .teo-admin-queue-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.teo-admin-orders .teo-admin-queue-toolbar h1{font-size:clamp(1.4rem,2vw,1.85rem);font-weight:800;letter-spacing:-.03em;line-height:1.25}
+.teo-admin-orders .teo-admin-toolbar-buttons{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.teo-admin-orders .teo-admin-tool{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:0 12px;border:1px solid var(--aq-border);border-radius:10px;color:var(--aq-text);background:var(--aq-surface);font-size:12px;font-weight:650;text-decoration:none;cursor:pointer}
+.teo-admin-orders .teo-admin-tool:hover,.teo-admin-orders .teo-admin-tool:focus-visible{border-color:var(--aq-blue);color:var(--aq-blue)}
+.teo-admin-orders .teo-admin-tool:disabled{cursor:not-allowed;opacity:.5}
+.teo-admin-orders .teo-admin-priorities{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.teo-admin-orders .teo-admin-priority{background:var(--aq-surface);border:1px solid var(--aq-border);border-radius:14px;padding:12px;text-align:start;display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;min-width:0;color:var(--aq-text);box-shadow:var(--aq-shadow)}
+.teo-admin-orders .teo-admin-priority[aria-pressed=true]{border-color:var(--aq-blue);background:var(--aq-blue-soft)}
+.teo-admin-orders .teo-admin-priority-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;color:#a16207;background:#fef3c7}
+.teo-admin-orders .teo-admin-priority[data-kind=prepare] .teo-admin-priority-icon{color:#1d4ed8;background:#dbeafe}
+.teo-admin-orders .teo-admin-priority[data-kind=disputes] .teo-admin-priority-icon{color:#be123c;background:#ffe4e6}
+.teo-admin-orders .teo-admin-priority-number{font-size:clamp(1.4rem,3vw,2rem);font-weight:800;line-height:1.1;letter-spacing:-.04em}
+.teo-admin-orders .teo-admin-priority-label{grid-column:1/-1;font-size:12px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+.teo-admin-orders .teo-admin-queue-tabs{margin-top:14px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;border:1px solid var(--aq-border);border-radius:12px;padding:4px;background:var(--aq-soft)}
+.teo-admin-orders .teo-admin-queue-tabs button{min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;min-height:40px;padding:4px;border:1px solid transparent;border-radius:8px;color:var(--aq-muted);font-size:12px;font-weight:700}
+.teo-admin-orders .teo-admin-queue-tabs button[aria-pressed=true]{background:var(--aq-surface);color:var(--aq-blue);border-color:var(--aq-border);box-shadow:var(--aq-shadow)}
+.teo-admin-orders .teo-admin-queue-tabs button span{border-radius:6px;background:var(--aq-soft);padding:1px 5px;font-size:11px;font-variant-numeric:tabular-nums}
+.teo-admin-orders .teo-admin-search-box{margin-top:12px;border:1px solid var(--aq-border);background:var(--aq-surface);padding:10px;border-radius:12px}
+.teo-admin-orders .teo-admin-search-line{display:flex;align-items:center;gap:8px}
+.teo-admin-orders .teo-admin-search-line label{display:flex;align-items:center;gap:8px;min-width:0;flex:1;border:1px solid var(--aq-border);border-radius:9px;padding-inline:10px;color:var(--aq-muted);background:var(--aq-soft)}
+.teo-admin-orders .teo-admin-search-line label input{width:100%;min-height:42px;background:transparent!important;border:0;outline:none;color:var(--aq-text);font-size:14px;min-width:0}
+.teo-admin-orders .teo-admin-search-line label:focus-within{border-color:var(--aq-blue)}
+.teo-admin-orders .teo-admin-filter-details summary{cursor:pointer;font-weight:650;font-size:12px;list-style:none;color:var(--aq-muted);display:flex;align-items:center;gap:6px;min-height:35px;padding-top:4px}
+.teo-admin-orders .teo-admin-filter-details summary::-webkit-details-marker{display:none}
+.teo-admin-orders .teo-admin-filter-details[open] summary svg:last-child{transform:rotate(180deg)}
+.teo-admin-orders .teo-admin-filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding-top:3px}
+.teo-admin-orders .teo-admin-filter-grid label{font-size:12px;font-weight:650;min-width:0;color:var(--aq-muted)}
+.teo-admin-orders .teo-admin-filter-grid select{display:block;width:100%;margin-top:5px;border-radius:9px;min-height:39px;background:var(--aq-soft);border:1px solid var(--aq-border);color:var(--aq-text);padding:6px 9px;font-size:13px}
+.teo-admin-orders .teo-admin-resultbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px;color:var(--aq-muted);font-size:12px}
+.teo-admin-orders .teo-admin-order-list{display:grid;gap:7px;margin-top:10px}
+.teo-admin-orders .teo-admin-order-card{min-width:0;border-radius:13px;border:1px solid var(--aq-border);background:var(--aq-surface);box-shadow:var(--aq-shadow)}
+.teo-admin-orders .teo-admin-order-card:has(.teo-admin-order-row[aria-expanded=true]){border-color:var(--aq-blue)}
+.teo-admin-orders .teo-admin-order-row{border-radius:13px;display:grid;grid-template-columns:minmax(125px,.9fr) minmax(140px,1.6fr) minmax(100px,.85fr) minmax(135px,1fr) auto;align-items:center;gap:12px;width:100%;padding:13px;text-align:start;min-width:0;background:transparent;color:var(--aq-text);cursor:pointer}
+.teo-admin-orders .teo-admin-order-row:hover{background:var(--aq-soft)}
+.teo-admin-orders .teo-admin-order-row:focus-visible{outline:2px solid var(--aq-blue);outline-offset:-3px}
+.teo-admin-orders .teo-admin-order-row>span{min-width:0;overflow-wrap:anywhere}
+.teo-admin-orders .teo-admin-order-identity,.teo-admin-orders .teo-admin-order-product,.teo-admin-orders .teo-admin-order-state{display:flex;flex-direction:column;gap:3px;align-items:flex-start}
+.teo-admin-orders .teo-admin-order-number{color:var(--aq-blue);font-size:12px;font-weight:750}
+.teo-admin-orders .teo-admin-order-date,.teo-admin-orders .teo-admin-order-product>span,.teo-admin-orders .teo-admin-order-grouped{color:var(--aq-muted);font-size:11px}
+.teo-admin-orders .teo-admin-order-product strong,.teo-admin-orders .teo-admin-order-state strong{font-size:14px;line-height:1.35;font-weight:750}
+.teo-admin-orders .teo-admin-order-customer{font-size:12px;color:var(--aq-muted)}
+.teo-admin-orders .teo-admin-order-status{font-size:11px;font-weight:750;padding:3px 7px;border:1px solid;border-radius:6px;line-height:1.3}
+.teo-admin-orders .teo-admin-order-action{display:flex;gap:5px;align-items:center;justify-content:center;min-height:36px;border:1px solid var(--aq-border);border-radius:9px;padding:7px 9px;font-size:12px;font-weight:700;white-space:nowrap;color:var(--aq-muted)}
+.teo-admin-orders .teo-admin-order-action[data-action=todo]{border-color:transparent;color:var(--aq-blue);background:var(--aq-blue-soft)}
+.teo-admin-orders .teo-admin-order-row[aria-expanded=true] .teo-admin-order-action svg{transform:rotate(180deg)}
+.teo-admin-orders .teo-admin-order-details{border-top:1px solid var(--aq-border);padding:12px}
+.teo-admin-orders .teo-admin-order-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.teo-admin-orders .teo-admin-order-tools .teo-admin-tool[data-key=proof]{background:var(--aq-blue-soft);color:var(--aq-blue);border-color:var(--aq-blue)}
+.teo-admin-orders .teo-admin-order-timeline{margin-top:10px;border:1px solid var(--aq-border);border-radius:10px;padding:10px}
+.teo-admin-orders .teo-admin-order-timeline summary{cursor:pointer;font-size:12px;font-weight:650;color:var(--aq-muted)}
+.teo-admin-orders .teo-admin-main-action{width:100%;min-height:45px;border-radius:10px;background:#2563eb;color:white;font-size:14px;font-weight:750;display:flex;align-items:center;justify-content:center;gap:7px;padding:10px}
+.teo-admin-orders .teo-admin-main-action:disabled{opacity:.5;cursor:not-allowed}
+html[data-teo-theme="dark"] .teo-admin-orders .teo-admin-order-status{background:#25334a;color:#ccd7ea;border-color:#455571}
+html[data-teo-theme="dark"] .teo-admin-orders .teo-admin-order-status[data-status=payment_review],html[data-teo-theme="dark"] .teo-admin-orders .teo-admin-order-status[data-status=payment_partial]{background:#3b2d1c;color:#fde68a;border-color:#755527}
+html[data-teo-theme="dark"] .teo-admin-orders .teo-admin-order-status[data-status=payment_confirmed],html[data-teo-theme="dark"] .teo-admin-orders .teo-admin-order-status[data-status=processing]{background:#1e355c;color:#a5caff;border-color:#3b5a89}
+html[data-teo-theme="dark"] .teo-admin-orders .teo-admin-order-status[data-status=completed],html[data-teo-theme="dark"] .teo-admin-orders .teo-admin-order-status[data-status=fulfillment_sent]{background:#12362f;color:#86efac;border-color:#286b57}
+html[data-teo-theme="dark"] .teo-admin-orders .teo-admin-order-status[data-status=disputed]{background:#452634;color:#fda4af;border-color:#8b475e}
+@media(max-width:1050px){
+ .teo-admin-orders .teo-admin-order-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:9px}
+ .teo-admin-orders .teo-admin-order-identity{grid-column:1/-1;flex-direction:row;justify-content:space-between}
+ .teo-admin-orders .teo-admin-order-product{grid-column:1;grid-row:2}
+ .teo-admin-orders .teo-admin-order-customer{grid-column:1;grid-row:3}
+ .teo-admin-orders .teo-admin-order-state{grid-column:2;grid-row:2/4}
+ .teo-admin-orders .teo-admin-order-action{grid-column:3;grid-row:2/4}
+}
+@media(max-width:520px){
+ .teo-admin-orders .teo-admin-order-row{padding:11px;grid-template-columns:minmax(0,1fr) auto;gap:7px}
+ .teo-admin-orders .teo-admin-order-identity{grid-column:1/-1}
+ .teo-admin-orders .teo-admin-order-product{grid-column:1;grid-row:2}
+ .teo-admin-orders .teo-admin-order-customer{grid-column:1;grid-row:3}
+ .teo-admin-orders .teo-admin-order-state{grid-column:2;grid-row:2/4;align-items:flex-end;max-width:116px;text-align:end}
+ .teo-admin-orders .teo-admin-order-action{grid-column:1/-1;grid-row:4;justify-content:space-between;min-height:32px}
+ .teo-admin-orders .teo-admin-priority{padding:8px;gap:5px}
+ .teo-admin-orders .teo-admin-priority-icon{width:29px;height:29px}
+ .teo-admin-orders .teo-admin-priority-icon svg{width:16px;height:16px}
+ .teo-admin-orders .teo-admin-priority-label{font-size:11px}
+ .teo-admin-orders .teo-admin-queue-tabs button{font-size:10px;flex-direction:column;gap:2px}
+ .teo-admin-orders .teo-admin-search-line .teo-admin-tool{font-size:11px;padding:0 8px}
+ .teo-admin-orders .teo-admin-queue-toolbar{gap:6px}
+ .teo-admin-orders .teo-admin-toolbar-buttons .teo-admin-tool span{display:none}
+}

@@ -1,0 +1,78 @@
+.teo-premium-home{width:100%;max-width:1260px;margin-inline:auto;padding:0 14px 25px;color:var(--color-text);background:var(--color-bg);min-height:60vh}
+.teo-premium-categories{display:flex;align-items:stretch;gap:0;overflow-x:auto;scrollbar-width:none;padding:7px 0 13px;border-bottom:1px solid var(--color-border);margin-bottom:19px;overscroll-behavior-inline:contain}
+.teo-premium-categories::-webkit-scrollbar{display:none}
+.teo-premium-categories button{flex:0 0 20%;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:8px 2px;border-radius:11px;color:var(--color-text-secondary);font-size:12px;line-height:1.3;white-space:nowrap;transition:background .15s}
+.teo-premium-categories button svg{color:#2563eb;stroke-width:1.8}
+html[data-teo-theme=dark] .teo-premium-categories button svg{color:#74a6ff}
+.teo-premium-categories button[aria-pressed=true]{background:#2563eb18;color:var(--color-text);font-weight:750}
+.teo-premium-categories button[aria-pressed=true] svg{fill:#2563eb25;stroke-width:2.3}
+.teo-premium-section{margin:0 0 20px}
+.teo-premium-section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}
+.teo-premium-section-title h2{font-size:18px;line-height:1.35;font-weight:750;letter-spacing:-.015em;margin:0;min-width:0}
+.teo-premium-section-title button,.teo-premium-query button,.teo-premium-empty a,.teo-premium-empty button{font-size:12px;font-weight:650;color:#2563eb;white-space:nowrap;padding:5px 0}
+html[data-teo-theme=dark] :is(.teo-premium-section-title button,.teo-premium-query button,.teo-premium-empty a,.teo-premium-empty button){color:#88b2ff}
+.teo-premium-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 9px;align-items:start}
+.teo-premium-card{min-width:0;display:flex;flex-direction:column;gap:6px;text-decoration:none;color:var(--color-text);border-radius:13px;outline-offset:3px}
+.teo-premium-card>span{font-size:13px;line-height:1.3;font-weight:550;text-align:start;overflow-wrap:anywhere;min-width:0}
+.teo-premium-art{aspect-ratio:8/5;position:relative;overflow:hidden;isolation:isolate;border-radius:12px;background:var(--color-surface);box-shadow:inset 0 0 0 1px #ffffff10;transition:transform .18s ease}
+.teo-premium-art img{width:100%;height:100%;display:block;object-fit:cover}
+.teo-premium-card:hover .teo-premium-art{transform:translateY(-2px);box-shadow:0 4px 14px #0003}
+.teo-premium-card:active .teo-premium-art{transform:scale(.97)}
+.teo-premium-custom-art{width:100%;height:100%;display:grid;place-items:center;position:relative;overflow:hidden;color:#fff}
+.teo-premium-custom-shape{position:absolute;width:115%;height:70%;border:2px solid #ffffff44;box-shadow:0 0 25px #ffffff22;transform:rotate(-27deg);border-radius:28%;inset-inline-start:-24%;bottom:-13%}
+.teo-premium-custom-icon{position:absolute;top:8%;width:39%;aspect-ratio:1;overflow:hidden;border-radius:15%;box-shadow:0 5px 17px #0006}
+.teo-premium-custom-art b{position:absolute;bottom:8%;padding:0 5%;font-size:clamp(8px,2.8vw,14px);text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.teo-premium-query{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:15px;font-size:14px}
+.teo-premium-empty{display:grid;justify-items:center;gap:14px;text-align:center;padding:40px 8px;color:var(--color-text-muted)}
+.teo-premium-skeletons>div{display:grid;gap:8px}.teo-premium-skeletons>div>div{aspect-ratio:8/5;background:var(--color-surface);border:1px solid var(--color-border);border-radius:12px}.teo-premium-skeletons span{height:12px;width:70%;background:var(--color-border);border-radius:6px}
+@media(max-width:350px){.teo-premium-home{padding-inline:10px}.teo-premium-grid{gap:10px 7px}.teo-premium-card>span{font-size:12px}.teo-premium-section-title h2{font-size:16px}}
+@media(min-width:700px){.teo-premium-home{padding:7px 24px 40px}.teo-premium-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 14px}.teo-premium-categories button{flex:1 0 11%;font-size:13px}.teo-premium-card>span{font-size:15px}.teo-premium-section{margin-bottom:30px}.teo-premium-section-title h2{font-size:21px}.teo-premium-art{border-radius:15px}}
+@media(min-width:1024px){.teo-premium-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:22px 17px}.teo-premium-home{padding:12px 30px 44px}.teo-premium-categories button{flex:1 0 0}.teo-premium-categories{margin-bottom:25px}.teo-premium-section-title{margin-bottom:14px}}
+@media(prefers-reduced-motion:reduce){.teo-premium-art,.teo-premium-categories button{transition:none}}
+
+.teo-premium-home[dir=rtl] .teo-premium-card>span{text-align:right}
+
+/* PREMIUM 01 — approved reference cards, no generic pictogram replacement. */
+.teo-premium-card{gap:6px}
+.teo-premium-card>span{font-size:13px;line-height:1.35;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.teo-premium-art{border-radius:13% / 20%;box-shadow:none}
+.teo-reference-art{background:transparent}
+.teo-reference-art img{object-fit:fill}
+.teo-brand-art{display:grid;place-items:center;container-type:inline-size}
+.teo-brand-art-logo{position:relative;display:flex;align-items:center;justify-content:center;width:72%;height:64%;z-index:1;overflow:hidden}
+.teo-brand-art-logo img{object-fit:contain!important;filter:drop-shadow(0 2px 8px #0003)}
+.teo-brand-art-logo>span{background:transparent!important;color:white;font-size:clamp(9px,10cqw,21px);line-height:1.05;text-align:center;overflow-wrap:anywhere;letter-spacing:-.035em}
+.teo-brand-art[data-treatment="1"] .teo-brand-art-logo{width:60%;height:65%}
+.teo-brand-art[data-treatment="2"] .teo-brand-art-logo{width:75%;height:63%}
+.teo-premium-section{margin-bottom:23px}
+.teo-premium-section-title{margin-bottom:11px}
+.teo-premium-section-title h2{font-size:17px}
+.teo-premium-section-title button{font-weight:550}
+.teo-premium-section-pairs{display:grid;grid-template-columns:minmax(0,1fr)}
+.teo-offers-variant-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.teo-offers-variant-tabs button{border:1px solid var(--color-border);border-radius:10px;padding:9px 12px;color:var(--color-text);font-size:13px;text-align:start;background:var(--color-surface)}
+.teo-offers-variant-tabs button[aria-pressed=true]{color:#fff;background:#2563eb;border-color:#2563eb}
+.teo-offers-variant-title{font-size:16px;font-weight:700;margin:18px 0 10px;color:var(--color-text)}
+@media(max-width:350px){.teo-premium-card>span{font-size:12px}.teo-premium-section-title h2{font-size:15px}}
+@media(min-width:700px){.teo-premium-card>span{font-size:14px}.teo-premium-section-title h2{font-size:20px}}
+@media(min-width:1024px){.teo-premium-section-pairs{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 26px}.teo-premium-section-pairs .teo-premium-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}.teo-premium-section-pairs .teo-premium-section{margin-bottom:25px}.teo-premium-search-sections{grid-template-columns:1fr}.teo-premium-search-sections .teo-premium-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+/* Per-brand compositions are decorative, and never substitute invented brand signs. */
+.teo-brand-art[data-brand="snapchat"] .teo-brand-art-logo>span{color:#171309;text-shadow:0 1px 1px #ffffff60}
+.teo-brand-art[data-brand="snapchat"] .teo-brand-art-logo{filter:drop-shadow(0 2px 5px #63480033)}
+.teo-brand-art[data-brand="youtube"]::before,.teo-brand-art[data-brand="primevideo"]::before{content:"";position:absolute;inset:15%;border:1px solid #ffffff35;border-radius:8%;transform:perspective(180px) rotateY(-8deg);pointer-events:none}
+.teo-brand-art[data-brand="canva"]::before,.teo-brand-art[data-brand="copilot"]::before{content:"";position:absolute;width:90%;height:140%;border:9px solid #ffffff11;border-radius:50%;transform:rotate(-35deg);pointer-events:none}
+.teo-brand-art[data-brand="picsart"]::before{content:"";position:absolute;width:90%;height:45%;border:1px solid #ffffff46;border-radius:50%;transform:rotate(-20deg);pointer-events:none}
+.teo-brand-art[data-brand="telegram"]::before{content:"";position:absolute;width:105%;aspect-ratio:1;border:1px solid #ffffff30;border-radius:50%;transform:translate(28%,43%);box-shadow:0 0 0 14px #ffffff0d,0 0 0 25px #ffffff0b;pointer-events:none}
+.teo-brand-art[data-brand="crunchyroll"]::before{content:"";position:absolute;width:78%;aspect-ratio:1;border:2px solid #ffd19a60;border-radius:50%;transform:translate(-36%,42%);pointer-events:none}
+
+/* Restore original package proportions without changing catalog logic. */
+.teo-offer-card .teo-store-media { aspect-ratio:5/4 !important; height:auto !important; max-height:none !important; width:100%; }
+.teo-offer-card { background:var(--color-surface); border:1px solid var(--color-border); border-radius:18px; overflow:hidden; }
+.teo-offer-card .teo-offer-name { color:var(--color-text) !important; line-height:1.45; }
+.teo-offer-card .teo-offer-muted { color:var(--color-text-secondary) !important; }
+.teo-offer-card .teo-offer-price { color:var(--teo-accent,var(--color-primary)) !important; font-size:1.15rem; }
+.teo-offer-card .teo-card-action { background:#2563eb; color:#fff !important; border:0; border-radius:10px; padding:10px 12px; margin-top:auto; }
+.teo-unified-service-icon::before,.teo-unified-service-icon::after { display:none !important; }
+.teo-unified-service-icon img { object-fit:contain !important; }
+@media(max-width:600px){ .teo-offers-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;} .teo-offer-card .teo-card-action {font-size:.8rem;padding:8px;} }
+@media(max-width:350px){ .teo-offers-grid {grid-template-columns:1fr;} }

@@ -1,9 +1,16 @@
+// TEO_ASSISTANT_PORTAL_V3
+import { createPortal } from 'react-dom'
+// TEO_MOBILE_FINAL_V1
+// TEO_ASSISTANT_COMPACT_V3
+// TEO_DESKTOP_ASSISTANT_V1
+import { useDesktopAssistant, DesktopAssistantFace } from './DesktopAssistant'
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Headphones, MessageCircle, Send, Play, Mail, PackageSearch, Globe, X, ChevronUp, ChevronDown, ArrowUp } from 'lucide-react'
+import { Headphones, MessageCircle, Send, Play, Mail, PackageSearch, Globe, X, ArrowUp } from 'lucide-react'
 import { useLanguage } from '../../i18n/LanguageContext'
 import { supabase } from '../../lib/supabase'
 import Container from './Container'
+import './TeoFooter.css'
 
 
 function Facebook({ size = 18 }: { size?: number }) {
@@ -104,7 +111,7 @@ export default function PublicFooter() {
     {label:'Instagram', icon:Instagram, href:safeUrl(obj(content.settings.socials).instagram)||safeUrl(footer.instagram), color:'#c13584'},
     {label:'WhatsApp', icon:MessageCircle, href:safeUrl(obj(content.settings.socials).whatsapp), color:'#25d366'},
     {label:'Telegram', icon:Send, href:safeUrl(obj(content.settings.socials).telegram), color:'#229ed9'},
-    {label:'Play', icon:Play, href:safeUrl(obj(content.settings.socials).youtube), color:'#ff0000'},
+    {label:'YouTube', icon:Play, href:safeUrl(obj(content.settings.socials).youtube), color:'#ff0000'},
   
     {label:"Snapchat", icon:({size=19}:{size?:number})=><TeoSocialGlyph size={size} kind="ghost"/>, href:safeUrl(obj(content.settings.socials)["snapchat"]), color:"#fffc00"},
     {label:"Chaîne WhatsApp", icon:({size=19}:{size?:number})=><TeoSocialGlyph size={size} kind="channel"/>, href:safeUrl(obj(content.settings.socials)["whatsappChannel"]), color:"#16894a"},
@@ -117,8 +124,13 @@ export default function PublicFooter() {
     {label:"Reddit", icon:({size=19}:{size?:number})=><TeoSocialGlyph size={size} kind="R"/>, href:safeUrl(obj(content.settings.socials)["reddit"]), color:"#d93900"},
     {label:"Twitch", icon:({size=19}:{size?:number})=><TeoSocialGlyph size={size} kind="T"/>, href:safeUrl(obj(content.settings.socials)["twitch"]), color:"#9146ff"},
   ].filter(item => item.href)
+  const [dark,setDark]=useState(()=>document.documentElement.dataset.teoTheme==='dark')
+  useEffect(()=>{const sync=()=>setDark(document.documentElement.dataset.teoTheme==='dark');const observer=new MutationObserver(sync);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-teo-theme']});return()=>observer.disconnect()},[])
   const name = str(store.storeName) || 'TEO STORE'
-  const logo = safeUrl(obj(content.settings.general).logoUrl)||safeUrl(store.logoFooterUrl) || safeUrl(store.logoDarkUrl)
+  const customFooterLogo = safeUrl(obj(content.settings.general).logoUrl)||safeUrl(store.logoFooterUrl)
+  const dayLogo = safeUrl(store.logoUrl), nightLogo = safeUrl(store.logoDarkUrl)
+  const logo = dark ? (customFooterLogo || nightLogo || dayLogo) : (dayLogo || customFooterLogo || nightLogo)
+  const logoTone = dark ? (!customFooterLogo && !nightLogo && dayLogo ? 'light' : 'default') : (!dayLogo && logo ? 'dark' : 'default')
   useEffect(() => { setLogoFailed(false) }, [logo])
   const email = str(obj(content.settings.support).email)||str(support.email)
   const emailHref = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? `mailto:${email}` : ''
@@ -129,14 +141,12 @@ export default function PublicFooter() {
   useEffect(() => { const update = () => setShowTop(window.scrollY > 500); update(); window.addEventListener('scroll', update, { passive: true }); return () => window.removeEventListener('scroll', update) }, [])
   const general = obj(content.settings.general), supportConfig = obj(content.settings.support)
   const faq = content.faq.map(q=>({question:str(ar?q.question_ar:q.question_fr),answer:str(ar?q.answer_ar:q.answer_fr)}))
-  const [expanded, setExpanded] = useState<string[]>([])
-  const toggle = (key: string) => setExpanded(old => old.includes(key) ? old.filter(x => x !== key) : [...old, key])
   const seen = new Set<string>()
   const items = content.links.flatMap(l=>{
     const target=str(l.target),kind=str(l.link_type)
     if(!content.sections.some(s=>s.id===l.section_id))return []
     const to=kind==='page'&&content.pages.some(p=>p.slug===target)?'/information/'+target:kind==='action'&&target==='faq'&&faq.length?'/information/faq':kind==='external'?safeUrl(target):''
-    if(!to||seen.has(to))return [];seen.add(to)
+    if(!to||seen.has(to)||/(?:\/esim(?:[/?#]|$)|#esim(?:[/?#]|$))/i.test(to)||/\be[ -]?sim\b|TEO[ -]?MARKET/i.test(str(l.label_fr)+' '+str(l.label_ar)+' '+to))return [];seen.add(to)
     return [{label:str(ar?l.label_ar:l.label_fr),to}]
   })
   const legal=items.filter(x=>['about','terms','privacy','warranty','refund'].some(k=>x.to==='/information/'+k))
@@ -158,44 +168,79 @@ export default function PublicFooter() {
     }catch{return false}
   })()
   const online=enabled&&supportConfig.online===true&&withinHours
-  const purchasePage=/^\/services-numeriques\/[^/]+/.test(pathname)||pathname.startsWith('/commande')
-  const hideFloating=purchasePage||pathname.startsWith('/assistance')||pathname.replace(/\/+$/, '')==='/profil'
-  const [dark,setDark]=useState(()=>document.documentElement.dataset.teoTheme==='dark')
-  useEffect(()=>{const sync=()=>setDark(document.documentElement.dataset.teoTheme==='dark');const observer=new MutationObserver(sync);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-teo-theme']});return()=>observer.disconnect()},[])
-  return <footer dir={ar ? 'rtl' : 'ltr'} style={{background:'#0b1120',color:'#f8fafc'}}>
-    <Container>
-      <div className="grid gap-6 py-8 md:grid-cols-3">
-        <section>
-          <Link to="/" className="inline-flex items-center gap-3" style={{color:'#fff'}}>
-            {logo && !logoFailed ? <img src={logo} alt="" onError={()=>setLogoFailed(true)} className="h-10 max-w-32 object-contain" style={{background:'transparent',border:0,boxShadow:'none'}}/> : <span className="text-3xl font-black">T</span>}
-            <span className="text-lg font-black">{name}</span>
-          </Link>
-          <p className="mt-3 text-sm leading-7" style={{color:'#aabbd2'}}>{str(ar ? obj(content.settings.general).descriptionAr : obj(content.settings.general).descriptionFr) || str(ar ? store.sloganAr : store.sloganFr) || t('خدمات رقمية بسيطة وسريعة','Services numériques simples et rapides')}</p>
-          <div className="mt-4 flex flex-wrap gap-3">{general.showSocials!==false && socials.map(({label,icon:Icon,href})=><a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} title={label} className="flex h-10 w-10 items-center justify-center rounded-full hover:opacity-80" style={{background:'#243249',color:'#fff',border:'1px solid #52617a'}}><Icon size={19}/></a>)}</div>
-        </section>
-        {groups.map(({key,title,items})=><section key={key} className="border-t pt-3 md:border-0 md:pt-0" style={{borderColor:'#263349'}}>
-          <button type="button" className="flex min-h-11 w-full items-center gap-2 text-sm font-bold md:hidden" aria-expanded={expanded.includes(key)} onClick={()=>toggle(key)}>{title}<span className="ms-auto">{expanded.includes(key)?<ChevronUp size={17}/>:<ChevronDown size={17}/>}</span></button>
-          <h2 className="mb-3 hidden text-sm font-bold md:block">{title}</h2>
-          <nav className={`${expanded.includes(key)?'grid':'hidden'} gap-1 md:grid`}>{items.map(({label,to})=>to.startsWith('/')?<Link key={to} to={to} className="py-1.5 text-sm hover:underline" style={{color:'#cbd5e1'}}>{label}</Link>:<a key={to} href={to} target="_blank" rel="noopener noreferrer" className="py-1.5 text-sm" style={{color:'#cbd5e1'}}>{label}</a>)}</nav>
-        </section>)}
-        {enabled && hideFloating && <Link to="/assistance" className="flex items-center gap-2 text-sm font-bold"><Headphones size={18}/>{t('مركز المساعدة','Centre d’aide')}</Link>}
+  const purchasePage=/^\/(?:commande(?:\/|$)|panier(?:\/|$)|services-numeriques\/[^/]+\/commande(?:\/|$)|esim\/[^/]+\/commande(?:\/|$)|tech\/(?:panier|commande)(?:\/|$))/.test(pathname)
+  const hideFloating=purchasePage||/^\/assistance(?:\/|$)/.test(pathname)
+  const teoAssistant=useDesktopAssistant(enabled&&!hideFloating,supportOpen,ar,pathname)
+  const browseFooter = pathname === '/' || pathname.replace(/\/+$/, '') === '/services-numeriques'
+  const quickCategories = [
+    {key:'popular',label:t('الأكثر طلبًا','Les plus demandés')},
+    {key:'ai',label:t('الذكاء الاصطناعي','Intelligence artificielle')},
+    {key:'gaming',label:t('الألعاب والشحن','Jeux & recharges')},
+    {key:'streaming',label:t('الترفيه','Divertissement')},
+    {key:'gift-cards',label:t('البطاقات الرقمية','Cartes numériques')},
+  ]
+  return <footer className="teo-footer-v1" data-footer-theme={dark?'dark':'light'} dir={ar ? 'rtl' : 'ltr'}>
+    {browseFooter && general.enabled!==false && <>
+      <div className="teo-footer-art"><picture>
+        <source media="(min-width: 1024px)" srcSet={import.meta.env.BASE_URL+'teo-footer/footer-ensemble.webp'} />
+        <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" aria-hidden="true" loading="lazy" decoding="async" width={1050} height={351} />
+      </picture></div>
+      <div className="teo-footer-mini-strip" aria-label={t('خدمات المتجر','Services de la boutique')}>
+        <span><Globe size={14}/>{t('الدفع بالأوقية','Paiement MRU')}</span>
+        <Link to="/profil?section=orders"><PackageSearch size={14}/>{t('تتبع الطلب','Suivi commande')}</Link>
+        {enabled&&<Link to="/assistance"><Headphones size={14}/>{t('المساعدة','Assistance')}</Link>}
       </div>
-      <div className="flex flex-wrap items-center justify-center gap-3 border-t py-4 text-xs md:justify-between" style={{borderColor:'#263349',color:'#aabbd2'}}><span>©️ {new Date().getFullYear()} {name} — {t('جميع الحقوق محفوظة','Tous droits réservés')}</span>{general.showLanguage!==false&&<button onClick={toggleLanguage}>{ar?"Français":"العربية"}</button>}<span className="flex items-center gap-1"><Globe size={14}/>{t('موريتانيا · أوقية جديدة','Mauritanie · MRU')}</span></div>
-    </Container>
-    <div className={`fixed z-40 flex flex-col items-end gap-2 ${hideFloating ? 'hidden' : ''}`} style={{insetInlineEnd:12,bottom:'calc(16px + env(safe-area-inset-bottom, 0px))'}}>
-      {enabled && supportOpen && <section id="teo-support-menu" aria-label={t('خدمة الزبناء','Service client')} className="w-80 max-w-[calc(100vw-32px)] overflow-auto rounded-2xl border shadow-2xl" style={{maxHeight:'min(65dvh, 520px)',background:dark?'#0f172a':'#ffffff',borderColor:dark?'#334155':'#e2e8f0',color:dark?'#f8fafc':'#0f172a'}}>
-        <div className="flex items-center justify-between gap-2 p-4" style={{background:'#1d4ed8',color:'#fff'}}><span className="flex items-center gap-2 font-bold"><Headphones size={21}/>{t('خدمة الزبناء','Service client')}</span><button type="button" onClick={()=>setSupportOpen(false)} aria-label={t('إغلاق','Fermer')} className="p-2"><X size={20}/></button></div>
-        <div className="space-y-3 p-4"><p className="text-sm">{str(ar?supportConfig.welcomeAr:supportConfig.welcomeFr)||t('كيف يمكننا مساعدتك؟','Comment pouvons-nous vous aider ?')}</p>
-          <p className="text-xs">{online?t("الدعم متصل","Support en ligne"):t("الدعم غير متصل — يمكنك ترك رسالة","Support hors ligne — laissez un message")} · {str(supportConfig.openingTime)}–{str(supportConfig.closingTime)}</p>{chatReady && <Link to={chatPath} onClick={()=>setSupportOpen(false)} className="flex min-h-12 items-center gap-3 rounded-xl px-3 font-semibold" style={{background:'#2563eb',color:'#fff'}}><MessageCircle size={20}/>{t('محادثاتي وبدء محادثة','Mes conversations / Nouveau message')}</Link>}
-          {chatReady && <><Link to="/assistance?category=warranty" onClick={()=>setSupportOpen(false)} className="block rounded-xl p-3 text-sm" style={{background:dark?"#1e293b":"#f1f5f9"}}>{t("طلب الضمان","Demande de garantie")}</Link><Link to="/assistance?category=order" onClick={()=>setSupportOpen(false)} className="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm" style={{background:dark?'#1e293b':'#f1f5f9',color:dark?'#fff':'#0f172a'}}><PackageSearch size={20}/>{t('متابعة طلباتي','Suivre mes commandes')}</Link></>}
-          {supportConfig.emailEnabled===true && emailHref && <a href={emailHref} className="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm" style={{background:dark?'#1e293b':'#f1f5f9',color:dark?'#fff':'#0f172a'}}><Mail size={20}/>{t('راسلنا بالبريد الإلكتروني','Nous écrire par e-mail')}</a>}
-          {!chatReady && <p className="text-xs leading-6" style={{color:'#aabbd2'}}>{t('المحادثة المباشرة غير متاحة حاليًا.','La messagerie directe n’est pas disponible actuellement.')}</p>}
-          {str(ar ? footer.supportHoursAr : footer.supportHoursFr) && <p className="text-xs" style={{color:'#aabbd2'}}>{str(ar ? footer.supportHoursAr : footer.supportHoursFr)}</p>}
-          {faq.map((q,i)=><details key={i} className="rounded-lg p-3" style={{background:dark?'#1e293b':'#f1f5f9'}}><summary className="cursor-pointer text-sm font-semibold">{q.question}</summary><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">{q.answer}</p></details>)}
+    </>}
+    {general.enabled!==false && <div className="teo-footer-panel">
+      <Container className="teo-footer-container">
+        <div className="teo-footer-main">
+          <section className="teo-footer-brand-section">
+            <Link to="/" className="teo-footer-brand">
+              {logo && !logoFailed ? <img src={logo} alt="" onError={()=>setLogoFailed(true)} className="teo-footer-logo" data-logo-tone={logoTone} /> : <span className="teo-footer-logo-fallback" aria-hidden="true">T</span>}
+              <span className="teo-footer-name">{name}</span>
+            </Link>
+            <p className="teo-footer-description">{str(ar ? obj(content.settings.general).descriptionAr : obj(content.settings.general).descriptionFr) || str(ar ? store.sloganAr : store.sloganFr) || t('خدمات رقمية بسيطة وسريعة','Services numériques simples et rapides')}</p>
+            {general.showSocials!==false && socials.length>0 && <nav className="teo-footer-socials" aria-label={t('شبكات التواصل الاجتماعي','Réseaux sociaux')}>{socials.map(({label,icon:Icon,href})=><a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} title={label}><Icon size={19}/></a>)}</nav>}
+            {enabled && <Link className="teo-footer-help" to="/assistance"><span className="teo-footer-help-icon"><Headphones size={22}/></span><span><strong>{t('هل تحتاج إلى مساعدة؟','Besoin d’aide ?')}</strong><small>{t('مركز المساعدة','Centre d’assistance')}</small></span><span className="teo-footer-help-arrow" aria-hidden="true"/></Link>}
+          </section>
+          <div className="teo-footer-links">
+            {groups.map(({key,title,items})=><section key={key} className="teo-footer-group">
+              <h2>{title}</h2>
+              <nav aria-label={title}>{items.map(({label,to})=>to.startsWith('/')?<Link key={to} to={to}>{label}</Link>:<a key={to} href={to} target="_blank" rel="noopener noreferrer">{label}</a>)}</nav>
+            </section>)}
+            {browseFooter && <section className="teo-footer-group teo-footer-explore">
+              <h2>{t('استكشف المتجر','Explorer la boutique')}</h2>
+              <nav aria-label={t('أقسام المتجر','Catégories de la boutique')}>{quickCategories.map(({key,label})=><Link key={key} to={'/services-numeriques?category='+key}>{label}</Link>)}</nav>
+            </section>}
+          </div>
+        </div>
+        <div className="teo-footer-bottom">
+          <div className="teo-footer-locale"><span><Globe size={15}/>{t('موريتانيا · أوقية جديدة','Mauritanie · MRU')}</span>{general.showLanguage!==false&&<button type="button" onClick={toggleLanguage}>{ar?'Français':'العربية'}</button>}</div>
+          <p>© {new Date().getFullYear()} {name} · {t('جميع الحقوق محفوظة','Tous droits réservés')}</p>
+        </div>
+      </Container>
+    </div>}
+    {typeof document!=='undefined'&&createPortal(<div ref={teoAssistant.ref} data-teo-assistant-portal="v3" dir={ar?'rtl':'ltr'} data-teo-assistant-host data-teo-assistant-visible={!hideFloating} data-teo-assistant-active={enabled&&!hideFloating} data-teo-assistant-mini={teoAssistant.mini} className={`fixed z-40 flex flex-col items-end gap-2 ${hideFloating ? 'hidden' : ''}`} style={{insetInlineEnd:12,bottom:'calc(16px + env(safe-area-inset-bottom, 0px))'}}>
+      {enabled && supportOpen && <section id="teo-support-menu" aria-label={t('مساعد TEO','Assistant TEO')} className="teo-support-compact" data-theme={dark?'dark':'light'}>
+        <div className="teo-support-heading">
+          <span className="teo-support-avatar"><Headphones size={19}/></span>
+          <div className="teo-support-heading-text"><strong>{t('مساعد TEO','Assistant TEO')}</strong><span className="teo-support-status" data-online={online}><i aria-hidden="true"/>{online?t('الدعم متاح الآن','Support en ligne'):t('الدعم غير متصل','Support hors ligne')}</span></div>
+          <button type="button" onClick={()=>setSupportOpen(false)} aria-label={t('إغلاق','Fermer')} className="teo-support-close"><X size={18}/></button>
+        </div>
+        <div className="teo-support-body">
+          <p className="teo-support-welcome">{str(ar?supportConfig.welcomeAr:supportConfig.welcomeFr)||t('كيف يمكننا مساعدتك؟','Comment pouvons-nous vous aider ?')}</p>
+          {chatReady && <Link to={chatPath} onClick={e=>{setSupportOpen(false);if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();window.dispatchEvent(new Event('teo-open-chat'))}}} className="teo-support-action primary"><MessageCircle size={17}/><span>{t('راسل خدمة الزبناء','Contacter le support')}</span></Link>}
+          <Link to="/profil?section=orders" onClick={()=>setSupportOpen(false)} className="teo-support-action"><PackageSearch size={17}/><span>{t('تتبع طلباتي','Suivre mes commandes')}</span></Link>
+          {chatReady && <Link to="/assistance?category=warranty" onClick={()=>setSupportOpen(false)} className="teo-support-action"><Headphones size={17}/><span>{t('طلب الضمان','Demande de garantie')}</span></Link>}
+          {supportConfig.emailEnabled===true && emailHref && <a href={emailHref} className="teo-support-action"><Mail size={17}/><span>{t('راسلنا بالبريد الإلكتروني','Nous écrire par e-mail')}</span></a>}
+          {!chatReady && <p className="teo-support-note">{t('المحادثة المباشرة غير متاحة حاليًا.','La messagerie directe n’est pas disponible actuellement.')}</p>}
+          {faq.length>0 && <details className="teo-support-faq"><summary>{t('الأسئلة الشائعة','Questions fréquentes')}</summary><div className="teo-support-faq-list">{faq.map((q,i)=><details key={i}><summary>{q.question}</summary><p>{q.answer}</p></details>)}</div></details>}
+          {str(ar?footer.supportHoursAr:footer.supportHoursFr)?<p className="teo-support-note">{str(ar?footer.supportHoursAr:footer.supportHoursFr)}</p>:str(supportConfig.openingTime)&&str(supportConfig.closingTime)&&<p className="teo-support-note">{t('مواعيد الدعم','Horaires du support')} : {str(supportConfig.openingTime)}–{str(supportConfig.closingTime)}</p>}
         </div>
       </section>}
-      {general.showBackToTop!==false && !supportOpen && showTop && <button type="button" aria-label={t('العودة إلى الأعلى','Retour en haut')} onClick={()=>window.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})} className="flex h-10 w-10 items-center justify-center rounded-full shadow-lg" style={{background:dark?'#1e293b':'#f1f5f9',color:dark?'#fff':'#0f172a'}}><ArrowUp size={19}/></button>}
-      {enabled && <button type="button" aria-expanded={supportOpen} aria-controls={supportOpen?'teo-support-menu':undefined} aria-label={t('خدمة الزبناء','Service client')} onClick={()=>setSupportOpen(v=>!v)} className="relative flex h-11 w-11 items-center justify-center rounded-full shadow-xl sm:h-12 sm:w-12" style={{background:'#2563eb',color:'#fff'}}>{supportOpen?<X size={23}/>:<Headphones size={24}/>} {unread>0&&<span className="absolute -top-2 -end-2 rounded-full bg-red-600 px-2 text-xs">{unread>99?'99+':unread}</span>}</button>}
-    </div>
+      {general.showBackToTop!==false && !supportOpen && showTop && <button data-teo-backtop type="button" aria-label={t('العودة إلى الأعلى','Retour en haut')} onClick={()=>window.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})} className="flex h-10 w-10 items-center justify-center rounded-full shadow-lg" style={{background:dark?'#1e293b':'#f1f5f9',color:dark?'#fff':'#0f172a'}}><ArrowUp size={19}/></button>}
+      {enabled && !hideFloating && <button data-teo-assistant-launcher type="button" aria-expanded={supportOpen} aria-controls={supportOpen?'teo-support-menu':undefined} aria-label={t('خدمة الزبناء','Service client')} onClick={()=>setSupportOpen(v=>!v)} className="relative flex h-11 w-11 items-center justify-center rounded-full shadow-xl sm:h-12 sm:w-12" style={{background:'#2563eb',color:'#fff'}}>{<><span className="teo-desktop-assistant-headset">{supportOpen?<X size={23}/>:<Headphones size={24}/>}</span><DesktopAssistantFace/></>} {unread>0&&<span className="absolute -top-2 -end-2 rounded-full bg-red-600 px-2 text-xs">{unread>99?'99+':unread}</span>}</button>}
+      {enabled&&!supportOpen&&<button type="button" className="teo-desktop-assistant-toggle" aria-pressed={teoAssistant.mini} aria-label={teoAssistant.mini?t("إظهار شخصية المساعدة","Afficher le personnage"):t("تصغير شخصية المساعدة","Réduire le personnage")} title={teoAssistant.mini?t("إظهار الشخصية","Afficher le personnage"):t("تصغير الشخصية","Réduire le personnage")} onClick={teoAssistant.toggleMini}>{teoAssistant.mini?"+":"−"}</button>}
+    </div>,document.body)}
   </footer>
 }

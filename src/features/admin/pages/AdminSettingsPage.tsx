@@ -2,38 +2,10 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { supabase } from '../../../lib/supabase'
 import { Link } from 'react-router-dom'
 import { useLanguage } from '../../../i18n/LanguageContext'
+import { normalizeOrderWhatsAppNumber } from '../../digital-commerce/utils/orderDelivery'
 
-type SettingsTab = 'store' | 'preorders' | 'payments' | 'orders' | 'reviews' | 'maintenance'
+type SettingsTab = 'store' | 'payments' | 'orders' | 'reviews' | 'maintenance'
 type StoreSettings = { storeName: string; sloganFr: string; sloganAr: string; currency: string; country: string; logoUrl: string; logoDarkUrl: string; logoFooterUrl: string }
-type PreorderItem = { id: string; titleAr: string; titleFr: string; imageUrl: string; price: number; deliveryMinDays: number; deliveryMaxDays: number; whatsappNumber: string; referenceCode: string; visible: boolean }
-type PreorderSettings = { enabled: boolean; titleAr: string; titleFr: string; whatsappNumber: string; items: PreorderItem[] }
-const defaultPreorderItem = (n: number): PreorderItem => ({ id: `teo-featured-${n}`, titleAr: '', titleFr: '', imageUrl: '', price: 0, deliveryMinDays: 4, deliveryMaxDays: 17, whatsappNumber: '', referenceCode: `TEO-${n}`, visible: false })
-const defaultPreorderSettings: PreorderSettings = { enabled: false, titleAr: 'مختارات TEO STORE حسب الطلب', titleFr: 'Sélection TEO STORE sur commande', whatsappNumber: '', items: [defaultPreorderItem(1), defaultPreorderItem(2)] }
-const parsePreorderSettings = (value: unknown): PreorderSettings => {
-  const source = asObject(value)
-  const items = Array.isArray(source.items) ? source.items : []
-  return {
-    enabled: source.enabled === true,
-    titleAr: typeof source.titleAr === 'string' ? source.titleAr : defaultPreorderSettings.titleAr,
-    titleFr: typeof source.titleFr === 'string' ? source.titleFr : defaultPreorderSettings.titleFr,
-    whatsappNumber: typeof source.whatsappNumber === 'string' ? source.whatsappNumber : '',
-    items: [0, 1].map(i => {
-      const item = asObject(items[i]); const base = defaultPreorderItem(i + 1)
-      return {
-        id: typeof item.id === 'string' && item.id ? item.id : base.id,
-        titleAr: typeof item.titleAr === 'string' ? item.titleAr : '',
-        titleFr: typeof item.titleFr === 'string' ? item.titleFr : '',
-        imageUrl: typeof item.imageUrl === 'string' ? item.imageUrl : '',
-        price: typeof item.price === 'number' && Number.isFinite(item.price) ? item.price : 0,
-        deliveryMinDays: typeof item.deliveryMinDays === 'number' ? item.deliveryMinDays : 4,
-        deliveryMaxDays: typeof item.deliveryMaxDays === 'number' ? item.deliveryMaxDays : 17,
-        whatsappNumber: typeof item.whatsappNumber === 'string' ? item.whatsappNumber : '',
-        referenceCode: typeof item.referenceCode === 'string' ? item.referenceCode : base.referenceCode,
-        visible: item.visible === true,
-      }
-    }),
-  }
-}
 type SupportSettings = { phone: string; whatsapp: string; whatsappActive: boolean; email: string; supportMessageFr: string; supportMessageAr: string }
 type OrderSettings = { estimatedProcessingMinutes: number; allowDisputes: boolean; disputeWindowHours: number; customerConfirmationRequired: boolean; paymentReviewMessageFr: string; paymentReviewMessageAr: string; processingMessageFr: string; processingMessageAr: string }
 type ReviewSettings = { enabled: boolean; allowComment: boolean; publicReviews: boolean; minimumPublicRating: number; showAverageRating: boolean }
@@ -66,10 +38,9 @@ function AdminSettingsPage() {
   const [showSaveDetails, setShowSaveDetails] = useState(false)
   const [storeSettings, setStoreSettings] = useState<StoreSettings>(defaultStoreSettings)
   const [footerSettings, setFooterSettings] = useState<Record<string, unknown>>({})
-  const [preorderSettings, setPreorderSettings] = useState<PreorderSettings>(defaultPreorderSettings)
-  const [uploadingPreorder, setUploadingPreorder] = useState<number | null>(null)
   const [supportSettings, setSupportSettings] = useState<SupportSettings>(defaultSupportSettings)
   const [orderSettings, setOrderSettings] = useState<OrderSettings>(defaultOrderSettings)
+  const [orderWhatsapp,setOrderWhatsapp] = useState('')
   const [reviewSettings, setReviewSettings] = useState<ReviewSettings>(defaultReviewSettings)
   const [maintenanceSettings, setMaintenanceSettings] = useState<MaintenanceSettings>(defaultMaintenanceSettings)
   const [isLoading, setIsLoading] = useState(true)
@@ -90,8 +61,6 @@ function AdminSettingsPage() {
 
   const markDirty = (...keys: string[]) => { setSavePhase('idle'); keys.forEach(key => dirtyKeys.current.add(key)); dirtyRef.current = true; setIsDirty(true) }
   const changeStore = (values: Partial<StoreSettings>) => { markDirty('store'); setStoreSettings(current => ({ ...current, ...values })) }
-  const changePreorder = (values: Partial<PreorderSettings>) => { markDirty('preorder_featured'); setPreorderSettings(current => ({ ...current, ...values })) }
-  const changePreorderItem = (index: number, values: Partial<PreorderItem>) => { markDirty('preorder_featured'); setPreorderSettings(current => ({ ...current, items: current.items.map((item, i) => i === index ? { ...item, ...values } : item) })) }
   const changeSupport = (values: Partial<SupportSettings>) => { markDirty('support', 'support_whatsapp'); setSupportSettings(current => ({ ...current, ...values })) }
   const changeOrder = (values: Partial<OrderSettings>) => { markDirty('orders'); setOrderSettings(current => ({ ...current, ...values })) }
   const changeReview = (values: Partial<ReviewSettings>) => { markDirty('reviews'); setReviewSettings(current => ({ ...current, ...values })) }
@@ -123,7 +92,6 @@ function AdminSettingsPage() {
     const findValue = (key: string) => rows.find(row => row.setting_key === key)?.setting_value
     setFooterSettings(asObject(findValue('footer_public')))
     setStoreSettings(mergeKnown(defaultStoreSettings, findValue('store')))
-    setPreorderSettings(parsePreorderSettings(findValue('preorder_featured')))
     const support = mergeKnown(defaultSupportSettings, findValue('support'))
     const whatsapp = asObject(findValue('support_whatsapp'))
     setSupportSettings({
@@ -134,6 +102,8 @@ function AdminSettingsPage() {
       supportMessageAr: typeof whatsapp.messageAr === 'string' ? whatsapp.messageAr : support.supportMessageAr,
     })
     setOrderSettings(mergeKnown(defaultOrderSettings, findValue('orders')))
+    const orderContact=asObject(findValue('orders_whatsapp'))
+    setOrderWhatsapp(editWhatsapp(orderContact.number))
     setReviewSettings(mergeKnown(defaultReviewSettings, findValue('reviews')))
     setMaintenanceSettings(mergeKnown(defaultMaintenanceSettings, findValue('maintenance')))
     const latest = rows.map(row => row.updated_at).filter((value): value is string => Boolean(value)).sort().at(-1)
@@ -181,30 +151,12 @@ function AdminSettingsPage() {
     }
   }
 
-  const handlePreorderImageUpload = async (index: number, file: File | undefined) => {
-    if (!file) return
-    if (!['image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
-      showToast({ type: 'error', title: 'Image refusée', message: 'Choisissez PNG ou WebP de 2 Mo maximum.' })
-      return
-    }
-    setUploadingPreorder(index)
-    try {
-      const { data: session } = await supabase.auth.getUser()
-      if (!session.user) throw new Error('Connectez-vous en tant qu’administrateur.')
-      const ext = file.type === 'image/png' ? 'png' : 'webp'
-      const path = `preorders/${crypto.randomUUID()}.${ext}`
-      const { error } = await supabase.storage.from('store-branding').upload(path, file, { contentType: file.type, upsert: false, cacheControl: '3600' })
-      if (error) throw error
-      const { data } = supabase.storage.from('store-branding').getPublicUrl(path)
-      changePreorderItem(index, { imageUrl: data.publicUrl })
-      showToast({ type: 'success', title: 'Image ajoutée', message: 'Cliquez sur Enregistrer tout pour publier.' })
-    } catch (error) {
-      showToast({ type: 'error', title: 'Échec du téléchargement', message: error instanceof Error ? error.message : 'Erreur inconnue' })
-    } finally { setUploadingPreorder(null) }
-  }
-
   const handleSaveAll = async () => {
-    if (savingRef.current || loadError || !dirtyRef.current || isUploadingLogo || uploadingPreorder !== null) return
+    if (savingRef.current || loadError || !dirtyRef.current || isUploadingLogo) return
+    const orderNumber=normalizeOrderWhatsAppNumber(orderWhatsapp)
+    if(dirtyKeys.current.has('orders_whatsapp')&&orderWhatsapp.trim()&&!orderNumber){
+      showToast({type:'error',title:ar?'رقم واتساب غير صالح':'Numéro WhatsApp invalide',message:ar?'أدخل 8 أرقام موريتانية أو 222 متبوعًا بثمانية أرقام.':'Saisissez 8 chiffres mauritaniens ou 222 + 8 chiffres.'});return
+    }
     const number = normalizeWhatsapp(supportSettings.whatsapp)
     if (dirtyKeys.current.has('support_whatsapp') && supportSettings.whatsappActive && !/^222\d{8}$/.test(number)) {
       showToast({ type: 'error', title: 'Numéro WhatsApp invalide', message: 'Saisissez 8 chiffres mauritaniens ou 222 suivi de 8 chiffres.' })
@@ -218,19 +170,6 @@ function AdminSettingsPage() {
       showToast({ type: 'error', title: 'Valeurs incorrectes', message: 'Vérifiez les délais et la note minimale.' })
       return
     }
-    if (dirtyKeys.current.has('preorder_featured') && preorderSettings.enabled) {
-      const active = preorderSettings.items.filter(item => item.visible)
-      if (active.some(item => !item.imageUrl.trim() || (!item.titleAr.trim() && !item.titleFr.trim()) || !Number.isFinite(item.price) || item.price <= 0 || !Number.isInteger(item.deliveryMinDays) || !Number.isInteger(item.deliveryMaxDays) || item.deliveryMinDays < 1 || item.deliveryMaxDays < item.deliveryMinDays)) {
-        showToast({ type: 'error', title: 'Produits sur commande', message: 'Vérifiez les noms, prix et délais des produits visibles.' }); return
-      }
-      const phones = [preorderSettings.whatsappNumber, ...active.map(item => item.whatsappNumber)].filter(Boolean)
-      if (phones.some(phone => !/^222\d{8}$/.test(normalizeWhatsapp(phone)))) {
-        showToast({ type: 'error', title: 'WhatsApp invalide', message: 'Utilisez 8 chiffres mauritaniens ou 222 + 8 chiffres.' }); return
-      }
-      if (active.length && !active.every(item => item.whatsappNumber || preorderSettings.whatsappNumber || supportSettings.whatsapp)) {
-        showToast({ type: 'error', title: 'WhatsApp requis' }); return
-      }
-    }
     if (isUploadingLogo) { showToast({ type: 'info', title: 'Importation en cours' }); return }
     if (dirtyKeys.current.has('maintenance') && !window.confirm(ar ? 'تأكيد تعديل إعدادات الصيانة؟' : 'Confirmer les modifications des paramètres de maintenance ?')) return
     savingRef.current = true
@@ -240,10 +179,10 @@ function AdminSettingsPage() {
     const entries: Array<[string, Record<string, unknown>]> = [
       ['store', { ...storeSettings }],
       ['footer_public', { ...footerSettings }],
-      ['preorder_featured', { ...preorderSettings, whatsappNumber: normalizeWhatsapp(preorderSettings.whatsappNumber || supportSettings.whatsapp), items: preorderSettings.items.map(item => ({ ...item, whatsappNumber: item.whatsappNumber ? normalizeWhatsapp(item.whatsappNumber) : '' })) }],
       ['support', { phone: supportSettings.phone, whatsapp: supportSettings.whatsapp, email: supportSettings.email, supportMessageFr: supportSettings.supportMessageFr, supportMessageAr: supportSettings.supportMessageAr }],
       ['support_whatsapp', { active: supportSettings.whatsappActive, number, messageFr: supportSettings.supportMessageFr, messageAr: supportSettings.supportMessageAr }],
       ['orders', { ...orderSettings }],
+      ['orders_whatsapp', { number: orderNumber }],
       ['reviews', { ...reviewSettings }],
       ['maintenance', { ...maintenanceSettings }],
     ]
@@ -293,7 +232,6 @@ function AdminSettingsPage() {
 
   const tabs: Array<{ id: SettingsTab; label: string; description: string }> = [
     { id: 'store', label: 'Boutique', description: 'Identité et support' },
-    { id: 'preorders', label: 'Sélection sur commande', description: 'Deux produits sur WhatsApp' },
     { id: 'payments', label: 'Paiements', description: ar ? 'مركز الدفع الموحد' : 'Centre de paiements unique' },
     { id: 'orders', label: 'Commandes', description: 'Workflow client' },
     { id: 'reviews', label: 'Évaluations', description: 'Avis clients' },
@@ -306,16 +244,12 @@ function AdminSettingsPage() {
     {toast && <div className="fixed right-4 top-4 z-[300] w-[calc(100%-2rem)] max-w-sm"><div className={`rounded-[18px] border bg-white p-4 shadow-xl ${toast.type === 'success' ? 'border-emerald-200' : toast.type === 'error' ? 'border-rose-200' : 'border-blue-200'}`}><div className="flex items-start gap-3"><span className="text-xl font-black">{toast.type === 'success' ? '✓' : toast.type === 'error' ? '!' : 'i'}</span><div className="min-w-0 flex-1"><p className="text-sm font-black text-slate-950">{toast.title}</p>{toast.message && <p className="mt-1 text-sm text-slate-500">{toast.message}</p>}</div><button type="button" onClick={() => setToast(null)} aria-label="Fermer" className="text-xl text-slate-400">×</button></div></div></div>}
     <section className="rounded-[24px] border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="min-w-0">
-          <p className="text-[11px] font-black uppercase tracking-[0.2em] text-blue-600">TEO STORE / Administration</p>
-          <h1 className="mt-2 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">Paramètres</h1>
-          <p className="mt-2 text-sm leading-6 text-slate-500">Gérez la boutique, les paiements, les commandes, les avis et le système depuis un seul endroit.</p>
-        </div>
+        <h2 className="text-xl font-black text-slate-950">{ar ? "إعدادات المتجر" : "Configuration de la boutique"}</h2>
         <div className="flex flex-wrap items-center gap-2">
           <span className={`rounded-full px-3 py-2 text-xs font-black ${isDirty ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700'}`}>
             {isDirty ? '● Modifications à enregistrer' : '✓ Aucune modification en attente'}
           </span>
-          <button type="button" onClick={() => void handleSaveAll()} disabled={isSaving || Boolean(loadError) || !isDirty || isUploadingLogo || uploadingPreorder !== null} className="min-h-[44px] rounded-xl bg-blue-600 px-5 text-sm font-black text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50" aria-busy={isSaving} style={savePhase==='idle'?undefined:{backgroundColor:savePhase==='success'&&!isDirty?'#15803d':savePhase==='saving'?'#64748b':'#b45309',opacity:1}}>{isSaving ? 'Enregistrement…' : savePhase==='success'&&!isDirty ? '✓ Enregistré' : savePhase==='warning' ? 'Non confirmé' : 'Enregistrer'}</button>
+          <button type="button" onClick={() => void handleSaveAll()} disabled={isSaving || Boolean(loadError) || !isDirty || isUploadingLogo} className="min-h-[44px] rounded-xl bg-blue-600 px-5 text-sm font-black text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50" aria-busy={isSaving} style={savePhase==='idle'?undefined:{backgroundColor:savePhase==='success'&&!isDirty?'#15803d':savePhase==='saving'?'#64748b':'#b45309',opacity:1}}>{isSaving ? 'Enregistrement…' : savePhase==='success'&&!isDirty ? '✓ Enregistré' : savePhase==='warning' ? 'Non confirmé' : 'Enregistrer'}</button>
         </div>
       </div>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
@@ -329,55 +263,19 @@ function AdminSettingsPage() {
       <aside className="min-w-0 rounded-[20px] border border-slate-200 bg-white p-2 shadow-sm">
         <p className="px-3 pb-2 pt-3 text-[11px] font-black uppercase tracking-widest text-slate-400">Navigation</p>
         <nav aria-label="Sections des paramètres" className="grid grid-cols-2 gap-1 sm:grid-cols-3 xl:grid-cols-1">
-          {tabs.map((tab, index) => <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} aria-current={activeTab === tab.id ? 'page' : undefined} className={`flex min-w-0 items-center gap-3 rounded-xl px-3 py-3 text-left transition ${activeTab === tab.id ? 'bg-blue-50 text-blue-800 ring-1 ring-blue-100' : 'text-slate-700 hover:bg-slate-50'}`}>
-            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-black ${activeTab === tab.id ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'}`}>{String(index + 1).padStart(2, '0')}</span>
+          {tabs.map(tab => <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} aria-current={activeTab === tab.id ? 'page' : undefined} className={`flex min-w-0 items-center gap-3 rounded-xl px-3 py-3 text-left transition ${activeTab === tab.id ? 'bg-blue-50 text-blue-800 ring-1 ring-blue-100' : 'text-slate-700 hover:bg-slate-50'}`}>
             <span className="min-w-0"><span className="block truncate text-sm font-black">{tab.label}</span><span className="hidden truncate text-xs text-slate-400 xl:block">{tab.description}</span></span>
           </button>)}
         </nav>
-        <div className="mx-2 mt-3 hidden rounded-xl bg-slate-50 p-3 xl:block"><p className="text-xs font-black text-slate-700">Sauvegarde globale</p><p className="mt-1 text-xs leading-5 text-slate-500">Modifiez plusieurs sections, puis enregistrez une seule fois.</p></div>
       </aside>
       <main className="min-w-0"><fieldset className="min-w-0 border-0 p-0" disabled={isSaving || Boolean(loadError)}>
-        <div className="mb-4 rounded-[18px] border border-slate-200 bg-white px-5 py-4 shadow-sm"><p className="text-xs font-black uppercase tracking-widest text-blue-600">Section {tabs.findIndex(tab => tab.id === activeTab) + 1} / {tabs.length}</p><h2 className="mt-1 text-xl font-black text-slate-950">{tabs.find(tab => tab.id === activeTab)?.label}</h2><p className="mt-1 text-sm text-slate-500">{tabs.find(tab => tab.id === activeTab)?.description}</p></div>
+        <div className="mb-4 rounded-[18px] border border-slate-200 bg-white px-5 py-4 shadow-sm"><h2 className="mt-1 text-xl font-black text-slate-950">{tabs.find(tab => tab.id === activeTab)?.label}</h2><p className="mt-1 text-sm text-slate-500">{tabs.find(tab => tab.id === activeTab)?.description}</p></div>
       {activeTab === 'store' && <div className="space-y-4"><SettingsCard title="Identité de TEO STORE" description="Informations générales visibles sur TEO STORE."><div className="grid gap-4 sm:grid-cols-2"><TextField label="Nom de la plateforme" value={storeSettings.storeName} onChange={value => changeStore({ storeName: value })} /><TextField label="Devise" value={storeSettings.currency} onChange={value => changeStore({ currency: value })} /><TextField label="Pays" value={storeSettings.country} onChange={value => changeStore({ country: value })} /><div /><TextAreaField label="Slogan français" value={storeSettings.sloganFr} onChange={value => changeStore({ sloganFr: value })} /><TextAreaField label="Slogan arabe" dir="rtl" value={storeSettings.sloganAr} onChange={value => changeStore({ sloganAr: value })} /></div></SettingsCard><SettingsCard title="Identité visuelle / الهوية البصرية" description="PNG ou WebP transparent, maximum 2 Mo par image."><div className="grid gap-4 md:grid-cols-3">{([{ field: 'logoUrl', title: 'Header — Clair / نهاري', bg: '#ffffff' }, { field: 'logoDarkUrl', title: 'Header — Sombre / ليلي', bg: '#111827' }, { field: 'logoFooterUrl', title: 'Footer / أسفل الموقع', bg: '#0b1428' }] as const).map(({ field, title, bg }) => <div key={field} className="space-y-3 rounded-xl border border-slate-200 p-3"><p className="text-sm font-bold">{title}</p><div className="flex h-24 items-center justify-center rounded-lg p-3" style={{ background: bg }}>{storeSettings[field] ? <img src={storeSettings[field]} alt={title} className="max-h-full max-w-full object-contain" style={{ background: 'transparent' }} /> : <span className="text-xs" style={{ color: field === 'logoUrl' ? '#64748b' : '#cbd5e1' }}>Aucun logo</span>}</div><label className="inline-flex cursor-pointer rounded-lg bg-blue-600 px-3 py-2 text-sm font-bold text-white">{isUploadingLogo ? 'Importation...' : 'Choisir / رفع'}<input type="file" accept="image/png,image/webp" className="sr-only" disabled={isUploadingLogo || isSaving} onChange={event => { void handleLogoUpload(event.target.files?.[0], field); event.currentTarget.value = '' }} /></label>{storeSettings[field] && <button type="button" disabled={isUploadingLogo || isSaving} onClick={() => changeStore({ [field]: '' })} className="block text-sm text-rose-600">Supprimer / إزالة</button>}</div>)}</div><p className="mt-3 text-xs text-slate-500">Cliquez sur Enregistrer après l’import.</p></SettingsCard><SettingsCard title="Réseaux sociaux / التواصل الاجتماعي" description="Liens HTTPS. Laissez vide pour masquer une icône."><div className="grid gap-4 sm:grid-cols-3">{(['facebook', 'tiktok', 'instagram'] as const).map(key => <TextField key={key} label={key === 'facebook' ? 'Facebook' : key === 'tiktok' ? 'TikTok' : 'Instagram'} value={typeof footerSettings[key] === 'string' ? String(footerSettings[key]) : ''} onChange={value => { markDirty(); setFooterSettings(current => ({ ...current, [key]: value.trim() })) }} />)}</div></SettingsCard><SettingsCard title="Support client" description="Coordonnées utilisées pour aider les clients." action={<Toggle checked={supportSettings.whatsappActive} label={supportSettings.whatsappActive ? 'WhatsApp actif' : 'WhatsApp inactif'} onChange={checked => changeSupport({ whatsappActive: checked })} />}><div className="grid gap-4 sm:grid-cols-2"><TextField label="Téléphone" value={supportSettings.phone} onChange={value => changeSupport({ phone: value })} /><div><TextField label="WhatsApp" value={supportSettings.whatsapp} onChange={value => changeSupport({ whatsapp: value })} /><p className="mt-2 text-xs text-slate-400">Saisissez 8 chiffres. L’indicatif 222 est ajouté lors de l’enregistrement.</p></div><TextField label="E-mail" type="email" value={supportSettings.email} onChange={value => changeSupport({ email: value })} /><div /><TextAreaField label="Message WhatsApp français" value={supportSettings.supportMessageFr} onChange={value => changeSupport({ supportMessageFr: value })} /><TextAreaField label="Message WhatsApp arabe" dir="rtl" value={supportSettings.supportMessageAr} onChange={value => changeSupport({ supportMessageAr: value })} /></div></SettingsCard></div>}
-      {activeTab === 'preorders' && <div className="space-y-4">
-        <SettingsCard title="Sélection Premium — TEO STORE" description="Choisissez jusqu’à deux produits sur commande. Une carte sans image ou désactivée est automatiquement masquée sur l’accueil." action={<Toggle checked={preorderSettings.enabled} label={preorderSettings.enabled ? 'Section visible' : 'Section masquée'} onChange={enabled => changePreorder({ enabled })} />}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <TextField label="Titre français" value={preorderSettings.titleFr} onChange={titleFr => changePreorder({ titleFr })} />
-            <TextField label="العنوان بالعربية" dir="rtl" value={preorderSettings.titleAr} onChange={titleAr => changePreorder({ titleAr })} />
-            <TextField label="WhatsApp par défaut (8 chiffres)" value={preorderSettings.whatsappNumber} onChange={whatsappNumber => changePreorder({ whatsappNumber })} />
-          </div>
-          <p className="mt-3 text-xs text-slate-500">Le numéro de support est utilisé si vous laissez le WhatsApp de cette section vide. La référence produit n’est pas un numéro de suivi de commande.</p>
-        </SettingsCard>
-        {preorderSettings.items.map((item, index) => <SettingsCard key={item.id} title={`Produit ${index + 1} / المنتج ${index + 1}`} description="Un produit sans photo ne sera pas affiché." action={<Toggle checked={item.visible} label={item.visible ? 'Afficher' : 'Masquer'} onChange={visible => changePreorderItem(index, { visible })} />}>
-          <div className="grid gap-5 lg:grid-cols-[190px_1fr]">
-            <div className="space-y-3">
-              <div className="flex aspect-square items-center justify-center overflow-hidden rounded-2xl border border-dashed border-slate-300 bg-slate-50">
-                {item.imageUrl ? <img src={item.imageUrl} alt={item.titleFr || item.titleAr || 'Produit'} className="h-full w-full object-contain" /> : <span className="px-3 text-center text-sm text-slate-400">Aucune photo</span>}
-              </div>
-              <label className="flex cursor-pointer justify-center rounded-xl bg-blue-600 px-3 py-3 text-center text-xs font-bold text-white hover:bg-blue-700">
-                {uploadingPreorder === index ? 'Téléchargement...' : 'Importer une photo PNG / WebP'}
-                <input type="file" accept="image/png,image/webp" className="sr-only" disabled={uploadingPreorder !== null} onChange={event => { void handlePreorderImageUpload(index, event.target.files?.[0]); event.currentTarget.value = '' }} />
-              </label>
-              {item.imageUrl && <button type="button" className="text-xs font-semibold text-rose-600" onClick={() => changePreorderItem(index, { imageUrl: '', visible: false })}>Retirer la photo et masquer</button>}
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField label="Nom français" value={item.titleFr} onChange={titleFr => changePreorderItem(index, { titleFr })} />
-              <TextField label="اسم المنتج بالعربية" dir="rtl" value={item.titleAr} onChange={titleAr => changePreorderItem(index, { titleAr })} />
-              <NumberField label="Prix (MRU / أوقية جديدة)" min={0} value={item.price} onChange={price => changePreorderItem(index, { price })} />
-              <TextField label="Référence du produit" value={item.referenceCode} onChange={referenceCode => changePreorderItem(index, { referenceCode })} />
-              <NumberField label="Livraison minimum (jours)" min={1} value={item.deliveryMinDays} onChange={deliveryMinDays => changePreorderItem(index, { deliveryMinDays })} />
-              <NumberField label="Livraison maximum (jours)" min={1} value={item.deliveryMaxDays} onChange={deliveryMaxDays => changePreorderItem(index, { deliveryMaxDays })} />
-              <TextField label="WhatsApp spécifique (facultatif)" value={item.whatsappNumber} onChange={whatsappNumber => changePreorderItem(index, { whatsappNumber })} />
-            </div>
-          </div>
-        </SettingsCard>)}
-        <p className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-900">Après vos modifications, cliquez sur « Enregistrer tout ». Le suivi des commandes par code nécessite un système de commandes distinct ; le bouton WhatsApp transmet pour le moment la référence du produit.</p>
-      </div>}
       {activeTab === 'payments' && <SettingsCard title={ar ? 'إدارة وسائل الدفع' : 'Gestion des moyens de paiement'} description={ar ? 'إعدادات الدفع الفعلية تُدار من صفحة المدفوعات، لتجنب تعارض الإعدادات.' : 'Les moyens de paiement réels se gèrent dans le centre de paiements afin d’éviter les réglages contradictoires.'}><Link to="/admin/payments" onClick={event => { if (dirtyRef.current && !window.confirm(ar ? 'لديك تعديلات غير محفوظة. هل تريد المغادرة؟' : 'Des modifications ne sont pas enregistrées. Quitter cette page ?')) event.preventDefault() }} className="inline-flex rounded-xl bg-blue-600 px-4 py-3 text-sm font-black text-white">{ar ? 'فتح مركز المدفوعات' : 'Ouvrir le centre de paiements'}</Link></SettingsCard>}
-      {activeTab === 'orders' && <div className="space-y-4"><SettingsCard title="Traitement des commandes" description="Paramètres généraux du workflow client."><div className="grid gap-4 sm:grid-cols-2"><NumberField label="Temps estimé de traitement (minutes)" min={1} value={orderSettings.estimatedProcessingMinutes} onChange={value => changeOrder({ estimatedProcessingMinutes: value })} /><NumberField label="Délai maximum de litige (heures)" min={1} value={orderSettings.disputeWindowHours} onChange={value => changeOrder({ disputeWindowHours: value })} /></div><div className="mt-5 space-y-3"><ToggleRow title="Autoriser les litiges" description="Le client peut signaler un problème après livraison." checked={orderSettings.allowDisputes} onChange={checked => changeOrder({ allowDisputes: checked })} /><ToggleRow title="Confirmation client obligatoire" description="Le client doit confirmer la réception avant de terminer la commande." checked={orderSettings.customerConfirmationRequired} onChange={checked => changeOrder({ customerConfirmationRequired: checked })} /></div></SettingsCard><SettingsCard title="Messages de suivi" description="Textes pouvant être affichés au client pendant le traitement."><div className="grid gap-4 sm:grid-cols-2"><TextAreaField label="Vérification du paiement — français" value={orderSettings.paymentReviewMessageFr} onChange={value => changeOrder({ paymentReviewMessageFr: value })} /><TextAreaField label="Vérification du paiement — arabe" dir="rtl" value={orderSettings.paymentReviewMessageAr} onChange={value => changeOrder({ paymentReviewMessageAr: value })} /><TextAreaField label="Commande en préparation — français" value={orderSettings.processingMessageFr} onChange={value => changeOrder({ processingMessageFr: value })} /><TextAreaField label="Commande en préparation — arabe" dir="rtl" value={orderSettings.processingMessageAr} onChange={value => changeOrder({ processingMessageAr: value })} /></div></SettingsCard></div>}
+      {activeTab === 'orders' && <div className="space-y-4"><SettingsCard title={ar?'واتساب تنفيذ الطلبات':'WhatsApp — livraison des commandes'} description={ar?'رقم مخصص لإكمال الخدمات بعد تأكيد الدفع. اتركه فارغًا لتعطيل الرابط.':'Numéro dédié à la livraison après validation du paiement. Laissez vide pour désactiver le lien.'}><TextField label={ar?'رقم واتساب تنفيذ الطلبات':'Numéro WhatsApp dédié (8 chiffres)'} value={orderWhatsapp} onChange={value=>{markDirty('orders_whatsapp');setOrderWhatsapp(value)}}/></SettingsCard><SettingsCard title="Traitement des commandes" description="Paramètres généraux du workflow client."><div className="grid gap-4 sm:grid-cols-2"><NumberField label="Temps estimé de traitement (minutes)" min={1} value={orderSettings.estimatedProcessingMinutes} onChange={value => changeOrder({ estimatedProcessingMinutes: value })} /><NumberField label="Délai maximum de litige (heures)" min={1} value={orderSettings.disputeWindowHours} onChange={value => changeOrder({ disputeWindowHours: value })} /></div><div className="mt-5 space-y-3"><ToggleRow title="Autoriser les litiges" description="Le client peut signaler un problème après livraison." checked={orderSettings.allowDisputes} onChange={checked => changeOrder({ allowDisputes: checked })} /><ToggleRow title="Confirmation client obligatoire" description="Le client doit confirmer la réception avant de terminer la commande." checked={orderSettings.customerConfirmationRequired} onChange={checked => changeOrder({ customerConfirmationRequired: checked })} /></div></SettingsCard><SettingsCard title="Messages de suivi" description="Textes pouvant être affichés au client pendant le traitement."><div className="grid gap-4 sm:grid-cols-2"><TextAreaField label="Vérification du paiement — français" value={orderSettings.paymentReviewMessageFr} onChange={value => changeOrder({ paymentReviewMessageFr: value })} /><TextAreaField label="Vérification du paiement — arabe" dir="rtl" value={orderSettings.paymentReviewMessageAr} onChange={value => changeOrder({ paymentReviewMessageAr: value })} /><TextAreaField label="Commande en préparation — français" value={orderSettings.processingMessageFr} onChange={value => changeOrder({ processingMessageFr: value })} /><TextAreaField label="Commande en préparation — arabe" dir="rtl" value={orderSettings.processingMessageAr} onChange={value => changeOrder({ processingMessageAr: value })} /></div></SettingsCard></div>}
       {activeTab === 'reviews' && <SettingsCard title="Évaluations clients" description="Contrôlez le système d'avis après commande."><div className="space-y-3"><ToggleRow title="Activer les évaluations" description="Les clients peuvent noter une commande terminée." checked={reviewSettings.enabled} onChange={checked => changeReview({ enabled: checked })} /><ToggleRow title="Autoriser les commentaires" description="Permet au client d'ajouter un commentaire avec les étoiles." checked={reviewSettings.allowComment} onChange={checked => changeReview({ allowComment: checked })} /><ToggleRow title="Afficher les avis publiquement" description="Prépare l'affichage futur des avis sur les pages publiques." checked={reviewSettings.publicReviews} onChange={checked => changeReview({ publicReviews: checked })} /><ToggleRow title="Afficher la note moyenne" description="Affiche la moyenne générale des évaluations." checked={reviewSettings.showAverageRating} onChange={checked => changeReview({ showAverageRating: checked })} /><NumberField label="Note minimum pour affichage public" min={1} max={5} value={reviewSettings.minimumPublicRating} onChange={value => changeReview({ minimumPublicRating: Math.max(1, Math.min(5, value)) })} /></div></SettingsCard>}
       {activeTab === 'maintenance' && <div className="space-y-4"><SettingsCard title="État du site" description="Contrôlez le mode maintenance."><ToggleRow title="Mode maintenance" description="Cette option enregistre le paramètre. Le blocage public nécessite une intégration au layout public." checked={maintenanceSettings.enabled} danger onChange={checked => changeMaintenance({ enabled: checked })} /><div className="mt-5 grid gap-4 sm:grid-cols-2"><TextAreaField label="Message maintenance français" value={maintenanceSettings.messageFr} onChange={value => changeMaintenance({ messageFr: value })} /><TextAreaField label="Message maintenance arabe" dir="rtl" value={maintenanceSettings.messageAr} onChange={value => changeMaintenance({ messageAr: value })} /></div>{maintenanceSettings.enabled && <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Le paramètre est activé. Vérifiez que le layout public applique bien le mode maintenance.</div>}</SettingsCard><SettingsCard title="Sécurité" description="Informations importantes concernant les paramètres sensibles."><div className="rounded-xl border border-blue-100 bg-blue-50 p-4"><p className="text-sm font-black text-blue-900">Clés privées protégées</p><p className="mt-2 text-sm text-blue-700">Les mots de passe, la Service Role Key Supabase et les secrets serveur ne sont pas modifiables depuis cette page.</p></div></SettingsCard></div>}
-      <div className="sticky bottom-3 z-10 mt-5"><div className="flex flex-col gap-3 rounded-[18px] border border-slate-200 bg-white/95 p-3 shadow-xl backdrop-blur sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-black text-slate-900">Enregistrer les modifications</p><p className="mt-0.5 text-xs text-slate-400">Seules les sections modifiées seront enregistrées.</p></div><button type="button" onClick={() => void handleSaveAll()} disabled={isSaving || Boolean(loadError) || !isDirty || isUploadingLogo || uploadingPreorder !== null} className="min-h-[46px] rounded-[13px] bg-blue-600 px-6 text-sm font-black text-white disabled:opacity-50" aria-busy={isSaving} style={savePhase==='idle'?undefined:{backgroundColor:savePhase==='success'&&!isDirty?'#15803d':savePhase==='saving'?'#64748b':'#b45309',opacity:1}}>{isSaving ? 'Enregistrement…' : savePhase==='success'&&!isDirty ? '✓ Enregistré' : savePhase==='warning' ? 'Non confirmé' : 'Enregistrer tout'}</button></div></div>
+      <div className="mt-5"><div className="flex flex-col gap-3 rounded-[18px] border border-slate-200 bg-white/95 p-3 shadow-xl backdrop-blur sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-black text-slate-900">Enregistrer les modifications</p><p className="mt-0.5 text-xs text-slate-400">Seules les sections modifiées seront enregistrées.</p></div><button type="button" onClick={() => void handleSaveAll()} disabled={isSaving || Boolean(loadError) || !isDirty || isUploadingLogo} className="min-h-[46px] rounded-[13px] bg-blue-600 px-6 text-sm font-black text-white disabled:opacity-50" aria-busy={isSaving} style={savePhase==='idle'?undefined:{backgroundColor:savePhase==='success'&&!isDirty?'#15803d':savePhase==='saving'?'#64748b':'#b45309',opacity:1}}>{isSaving ? 'Enregistrement…' : savePhase==='success'&&!isDirty ? '✓ Enregistré' : savePhase==='warning' ? 'Non confirmé' : 'Enregistrer tout'}</button></div></div>
       </fieldset></main>
     </div>
   </div>

@@ -116,40 +116,11 @@ function DigitalProductsSection() {
       .filter((section) => section.services.length > 0)
   }, [catalogServices])
 
-  const scrollToEsim = () => document.getElementById('esim')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
   return (
     <section className="bg-white py-10 sm:py-16 lg:py-20">
       <Container>
         <div className="mx-auto max-w-[1440px]">
-          <section className="mb-12 sm:hidden">
-            <p className="text-xs font-black uppercase tracking-[0.16em] text-blue-600">{isArabic ? 'السفر والاتصال' : 'VOYAGE & CONNEXION'}</p>
-            <h2 className="mt-1.5 text-[22px] font-black tracking-[-0.03em] text-slate-950">eSIM</h2>
-            <p className="mt-1 max-w-xl text-sm leading-6 text-slate-500">{isArabic ? 'اختر وجهتك لاكتشاف باقات eSIM المتوفرة.' : 'Choisissez votre destination pour découvrir les forfaits eSIM.'}</p>
-            <button type="button" onClick={scrollToEsim} className={`group mt-4 block w-[164px] ${isArabic ? 'text-right' : 'text-left'}`}>
-              <article className="overflow-hidden rounded-[20px] border border-slate-200 bg-white shadow-[0_6px_20px_rgba(15,23,42,0.04)]">
-                <div className="relative flex aspect-[1.22/1] items-center justify-center overflow-hidden" style={{ background: 'linear-gradient(145deg, #07111f 0%, #102a56 52%, #1d4ed8 100%)' }}>
-                  <div className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full blur-2xl" style={{ backgroundColor: 'rgba(96,165,250,0.25)' }} />
-                  <span className={`absolute z-10 top-2 rounded-full border border-white/10 bg-black/15 px-2 py-1 text-xs font-black uppercase tracking-wide text-white backdrop-blur ${isArabic ? 'right-2' : 'left-2'}`}>eSIM</span>
-                  <span className="relative text-[38px] font-black text-white">e</span>
-                  <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/30 to-transparent" />
-                </div>
-                <div className="p-3">
-                  <h3 className="min-h-[40px] text-sm font-black leading-5 text-slate-950">{isArabic ? 'eSIM دولية' : 'eSIM internationale'}</h3>
-                  <p className="mt-1 min-h-[40px] text-xs leading-5 text-slate-500">{isArabic ? 'الصين، تركيا، الإمارات، فرنسا والمزيد' : 'Chine, Turquie, UAE, France et plus'}</p>
-                  <div className="mt-3 border-t border-slate-100 pt-3">
-                    <div className="flex items-end justify-between gap-2">
-                      <div>
-                        <p className="text-xs font-black uppercase tracking-wide text-slate-400">{isArabic ? 'الوجهة' : 'Destination'}</p>
-                        <p className="mt-1 text-sm font-black text-slate-950">{isArabic ? 'اختر' : 'Choisir'}</p>
-                      </div>
-                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-50 text-sm font-black text-blue-600">{isArabic ? '←' : '→'}</span>
-                    </div>
-                  </div>
-                </div>
-              </article>
-            </button>
-          </section>
           <div className="space-y-12 sm:space-y-16 lg:space-y-20">
             {sections.map((section) => (
               <section key={section.id} id={section.id} className="scroll-mt-28 overflow-hidden">

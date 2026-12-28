@@ -1,0 +1,2 @@
+.teo-social-target{background:var(--color-surface,#fff);color:var(--color-text,#0f172a);border-color:var(--color-border,#dce4ee)}
+html[data-teo-theme=dark] .teo-social-target{background:#111c2e!important;color:#e2e8f0!important;border-color:#334155!important}html[data-teo-theme=dark] .teo-social-target .bg-slate-50{background:#1e293b!important}html[data-teo-theme=dark] .teo-social-target .border-slate-200{border-color:#334155!important}html[data-teo-theme=dark] .teo-social-target .text-slate-500{color:#a8b8ce!important}

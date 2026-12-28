@@ -1,0 +1,44 @@
+/* Compact loyalty interface — data, rules and previous balances are preserved. */
+.teo-loyalty-layout{display:grid;gap:12px;min-width:0;max-width:850px}
+.teo-loyalty-card{min-width:0;overflow:hidden;border:1px solid var(--color-border);border-radius:15px;background:var(--color-surface);color:var(--color-text)}
+.teo-points-top{padding:13px 15px 15px;background:linear-gradient(130deg,#225ef1,#4338b6);color:#fff}
+.teo-points-top-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.teo-points-top h2{display:flex;align-items:center;gap:7px;font-size:15px;font-weight:750;margin:0}
+.teo-points-refresh{height:34px;min-width:34px;border-radius:9px;padding:5px 10px;background:#ffffff23;color:white;font-size:12px;display:grid;place-items:center;font-weight:700}
+.teo-points-refresh:disabled{opacity:.55}
+.teo-points-score{display:flex;align-items:flex-end;justify-content:space-between;gap:9px;margin:9px 0 9px}
+.teo-points-score strong{font-size:34px;font-weight:900;line-height:1;overflow-wrap:anywhere}
+.teo-points-score p{font-size:11.5px;text-align:end;color:#e2eaff;line-height:1.35;max-width:57%;margin:0}
+.teo-points-bar{height:6px;border-radius:999px;background:#ffffff3a;overflow:hidden}
+.teo-points-bar>div{height:100%;border-radius:999px;background:#fcd34d}
+.teo-points-body{display:grid;gap:9px;padding:12px 14px}
+.teo-points-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.teo-points-metric{min-width:0;border-radius:10px;background:var(--color-bg);padding:9px 10px}
+.teo-points-metric p{font-size:11px;line-height:1.3;color:var(--color-text-muted);margin:0;overflow-wrap:anywhere}
+.teo-points-metric strong{display:block;font-size:16px;font-weight:800;line-height:1.25;margin-top:5px;overflow-wrap:anywhere}
+.teo-points-rule{font-size:12px;line-height:1.4;font-weight:700;margin:0}
+.teo-loyalty-muted{font-size:12px;line-height:1.45;color:var(--color-text-muted);margin:0}
+.teo-loyalty-details{border-top:1px solid var(--color-border);padding-top:8px;min-width:0}
+.teo-loyalty-details summary{cursor:pointer;font-size:12px;font-weight:700;line-height:1.45;color:var(--color-text);padding:5px 0}
+.teo-loyalty-details .teo-loyalty-muted{margin:6px 0 4px}
+.teo-referral-card{display:grid;gap:10px;padding:13px 14px}
+.teo-referral-head{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}
+.teo-referral-head h2{font-size:16px;line-height:1.25;font-weight:800;display:flex;align-items:center;gap:7px;margin:0}
+.teo-referral-head h2 svg{color:var(--ui-accent,#2563eb);flex:none}
+.teo-referral-status{font-size:11px;font-weight:700;line-height:1.3;padding:5px 8px;border-radius:999px;background:var(--color-bg);color:var(--color-text-muted);max-width:100%;overflow-wrap:anywhere}
+.teo-referral-status[data-active=true]{background:var(--ui-good-bg,#e1f5eb);color:var(--ui-good,#087653)}
+.teo-referral-link-label{display:grid;gap:5px;font-size:12px;font-weight:700;min-width:0}
+.teo-referral-link-label input{min-width:0;width:100%;height:38px;border:1px solid var(--color-border);border-radius:9px;background:var(--color-bg);color:var(--color-text);padding:8px 10px;font-size:12px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.teo-referral-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.teo-referral-actions :is(a,button),.teo-referral-primary{font-size:12px;font-weight:750;min-height:40px;border-radius:9px;display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;padding:8px;min-width:0}
+.teo-referral-primary{background:#2563eb;color:#fff}
+.teo-referral-primary:disabled{opacity:.5}
+.teo-referral-actions a{border:1px solid var(--color-border);color:var(--color-text)}
+.teo-referral-consent{font-size:12px;display:flex;align-items:flex-start;gap:8px}
+.teo-referral-refresh,.teo-legacy-link{font-size:12px;font-weight:700;color:var(--ui-accent,#2563eb);text-align:start;min-height:36px}
+.teo-legacy-card{padding:8px 14px}
+.teo-legacy-card summary{cursor:pointer;font-size:13px;font-weight:750;min-height:35px;padding:8px 0}
+.teo-legacy-card .teo-loyalty-muted{margin:5px 0}
+.teo-loyalty-card [role=alert]{font-size:12px;line-height:1.4}
+.teo-loyalty-card :is(button,a,summary,input):focus-visible{outline:2px solid var(--ui-accent,#2563eb);outline-offset:2px}
+@media(min-width:1000px){.teo-loyalty-layout{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.teo-legacy-card{grid-column:1/-1}.teo-points-top{padding:18px}.teo-points-body,.teo-referral-card{padding:16px}}

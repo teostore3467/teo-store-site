@@ -1,0 +1,54 @@
+/* Desktop only: preserve every mobile style, category and route. */
+@media (min-width:1024px) and (hover:hover) and (pointer:fine){
+ .teo-premium-public .teo-premium-home:has(.teo-desktop-store){max-width:1640px;width:100%;padding-inline:clamp(18px,2vw,38px)}
+ .teo-desktop-store{--desktop-gap:14px;--desktop-columns:5;min-width:0;padding-block:18px 32px;color:var(--color-text)}
+ .teo-desktop-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-block:0 24px}
+ .teo-desktop-toolbar h1{font-size:clamp(25px,2.3vw,34px);line-height:1.2;font-weight:850;letter-spacing:-.035em;margin:0}
+ .teo-desktop-toolbar p{color:var(--color-text-muted);font-size:13px;margin:5px 0 0}
+ .teo-desktop-views{display:flex;gap:4px;padding:4px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface)}
+ .teo-desktop-views button{border:none;background:transparent;color:var(--color-text-muted);font-size:13px;font-weight:650;padding:8px 14px;border-radius:8px;white-space:nowrap;cursor:pointer}
+ .teo-desktop-views button[aria-pressed=true]{background:#2563eb;color:white}
+ .teo-desktop-subfilters{display:flex;flex-wrap:wrap;margin-block:0 18px;width:fit-content}
+ .teo-desktop-section{min-width:0;margin-bottom:30px}
+ .teo-desktop-section .teo-premium-section-title{margin-bottom:12px}
+ .teo-desktop-section .teo-premium-section-title h2{font-size:19px;font-weight:800}
+ .teo-desktop-section .teo-premium-section-title button{font-size:13px}
+ .teo-desktop-section .teo-premium-section-title .teo-loop-playback{display:none}
+ .teo-desktop-store .teo-compact-plan-grid{display:grid;grid-template-columns:repeat(var(--desktop-columns),minmax(0,1fr));gap:var(--desktop-gap);min-width:0}
+ .teo-desktop-store .teo-loop-row[data-count]{--teo-loop-gap:var(--desktop-gap);--teo-loop-cell:calc((100% - (var(--desktop-columns) - 1)*var(--desktop-gap))/var(--desktop-columns));width:100%;max-width:none;padding:4px 0 6px}
+ .teo-desktop-store .teo-loop-track{align-items:stretch}
+ .teo-desktop-store .teo-loop-cell{display:flex;align-items:stretch}
+ .teo-desktop-store .teo-loop-cell.teo-loop-copy{display:none}
+ /* Short rails keep the same card width as every other rail. 1/2 static;
+    3+ get a second wrap buffer only when the originals fill the viewport. */
+ .teo-desktop-store .teo-loop-row[data-count="3"]{max-width:calc((100% + var(--desktop-gap))*3/var(--desktop-columns) - var(--desktop-gap));--teo-loop-cell:calc((100% - 2*var(--desktop-gap))/3)}
+ .teo-desktop-store .teo-loop-row[data-count="4"]{max-width:calc((100% + var(--desktop-gap))*4/var(--desktop-columns) - var(--desktop-gap));--teo-loop-cell:calc((100% - 3*var(--desktop-gap))/4)}
+ .teo-desktop-store .teo-loop-row[data-count="5"]{max-width:calc((100% + var(--desktop-gap))*5/var(--desktop-columns) - var(--desktop-gap));--teo-loop-cell:calc((100% - 4*var(--desktop-gap))/5)}
+ .teo-desktop-store .teo-loop-row:is([data-count="3"],[data-count="4"],[data-count="5"]) .teo-loop-copy{display:flex}
+ .teo-desktop-store .teo-compact-plan{width:100%;min-width:0;display:flex}
+ .teo-desktop-store .teo-compact-plan-link{width:100%;border-radius:14px}
+ .teo-desktop-store .teo-compact-plan-media{aspect-ratio:1.8}
+ .teo-desktop-store .teo-compact-plan-body{padding:12px;min-height:128px;gap:5px}
+ .teo-desktop-store .teo-compact-plan-body h3{font-size:14px;min-height:2.7em}
+ .teo-desktop-store .teo-compact-plan-price strong{font-size:18px}
+ .teo-desktop-store .teo-compact-plan-detail,.teo-desktop-store .teo-compact-plan-method{font-size:12px}
+ .teo-desktop-store .teo-compact-plan-status{font-size:11px}
+ .teo-desktop-store .teo-compact-plan-link:hover,.teo-desktop-store .teo-compact-plan-link:focus-visible{border-color:#6095ff;transform:translateY(-3px);box-shadow:0 7px 18px #00000014}
+ .teo-desktop-store .teo-loop-dragging .teo-compact-plan-link{transform:none}
+ .teo-desktop-status{padding:16px 20px;margin-block:10px 18px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface);color:var(--color-text-muted);font-size:14px}
+ .teo-desktop-status :is(button,a){color:var(--ui-accent,#2563eb);font-weight:700;margin-inline-start:8px}
+}
+@media (min-width:1280px) and (hover:hover) and (pointer:fine){
+ .teo-desktop-store{--desktop-columns:6;--desktop-gap:15px}
+ .teo-desktop-store .teo-loop-row[data-count="6"] .teo-loop-copy{display:flex}
+}
+@media (min-width:1600px) and (hover:hover) and (pointer:fine){
+ .teo-desktop-store{--desktop-columns:7;--desktop-gap:16px}
+ .teo-desktop-store .teo-loop-row[data-count="6"]{max-width:calc((100% + var(--desktop-gap))*6/7 - var(--desktop-gap));--teo-loop-cell:calc((100% - 5*var(--desktop-gap))/6)}
+ /* Seven originals need one fully offscreen cell; use six visible columns
+    for exactly seven cards (the existing loop has buffers only up to six). */
+ .teo-desktop-store .teo-loop-row[data-count="7"]{--teo-loop-cell:calc((100% - 5*var(--desktop-gap))/6)}
+}
+@media(prefers-reduced-motion:reduce){
+ .teo-desktop-store .teo-compact-plan-link{transition:none!important;transform:none!important}
+}

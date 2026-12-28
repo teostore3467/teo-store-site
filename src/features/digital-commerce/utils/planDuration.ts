@@ -23,3 +23,10 @@ export function coverDuration(plan:DurationSource,lang:Lang){
 export function durationText(plan:DurationSource,lang:Lang){const d=coverDuration(plan,lang);return d.number?`${d.number} ${lang==='fr'?d.unit.toLowerCase():d.unit}`:''}
 // A pure legacy duration label may be normalized for text display only, never used to create a badge.
 export function isDurationLabel(s:string){const v=westernDigits(s).trim();const m=v.match(/^(\d+)\s*([^\d]+)$/u)||v.match(/^([^\d]+?)\s*(\d+)$/u);if(!m)return false;return /^\d+$/.test(m[1])?!!unitKey(m[2]):!!unitKey(m[1]);}
+
+// Use actual stored duration only. Do not reorder unrelated or undated products.
+export function durationOrder(plan:DurationSource):number|null{
+ const n=Number(plan.duration_value),key=unitKey(plan.duration_unit??'')
+ const factors:Record<string,number>={minutes:1,hours:60,days:1440,weeks:10080,months:43200,years:525600}
+ return Number.isFinite(n)&&n>0&&key?n*factors[key]:null
+}

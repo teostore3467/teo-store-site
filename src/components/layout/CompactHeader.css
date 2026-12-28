@@ -1,0 +1,23 @@
+.teo-compact-bar { gap: 5px; }
+.teo-compact-bar .teo-compact-control { position: relative; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 36px; height: 36px; border-radius: 12px; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); transition: background .15s, transform .15s; }
+.teo-compact-bar .teo-compact-control:active { transform: scale(.94); }
+.teo-compact-bar .teo-compact-control:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+.teo-compact-bar .teo-compact-control svg { width: 17px; height: 17px; }
+.teo-compact-bar .teo-compact-control.teo-avatar { background: #2563eb; color: #fff; border: 0; border-radius: 50%; font-size: 13px; font-weight: 800; }
+.teo-compact-bar .teo-count { position: absolute; inset-inline-end: -4px; top: -5px; min-width: 17px; padding: 1px 3px; background: #ef4444; color: white; font-size: 10px; line-height: 15px; font-weight: 800; border-radius: 12px; border: 1px solid var(--color-surface); text-align: center; pointer-events: none; }
+.teo-account-dropdown { width: min(310px, calc(100vw - 24px)); background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border); border-radius: 18px; box-shadow: 0 18px 45px #02061759; overflow: hidden; z-index: 145; }
+.teo-account-dropdown .teo-account-item { display: flex; align-items: center; gap: 11px; width: 100%; padding: 11px 13px; font-size: 13px; font-weight: 650; text-align: start; color: inherit; border-radius: 10px; }
+.teo-account-dropdown .teo-account-item:hover, .teo-account-dropdown .teo-account-item:focus-visible { background: #2563eb15; }
+.teo-account-dropdown .teo-account-item svg { flex: none; width: 17px; height: 17px; color: #60a5fa; }
+.teo-account-dropdown .teo-logout, .teo-account-dropdown .teo-logout svg { color: #f87171; }
+@media(max-width: 650px) {
+ .teo-compact-bar { gap: 4px; }
+ .teo-compact-bar .teo-compact-control { width: 33px; height: 33px; border-radius: 10px; }
+ .teo-compact-bar .teo-compact-control.teo-avatar { border-radius: 50%; }
+ .teo-compact-bar .teo-compact-control svg { width: 16px; height: 16px; }
+}
+@media(max-width: 365px) {
+ .teo-compact-bar { gap: 3px; }
+ .teo-compact-bar .teo-compact-control { width: 31px; height: 31px; }
+}
+.teo-compact-bar .teo-avatar-desktop { width: auto; min-width: 36px; border-radius: 12px; padding: 0 9px; gap: 6px; }

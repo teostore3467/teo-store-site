@@ -1,4 +1,7 @@
+// TEO_FINAL_EXPERIENCE_V1
 import { durationText, isDurationLabel } from '../utils/planDuration'
+import { explicitCategory, categoryTitle } from '../../home/pages/categoryTaxonomy'
+import { serviceCategory } from '../../home/pages/premiumCatalog'
 import type { Language } from '../../../i18n/translations'
 
 import type {
@@ -208,6 +211,10 @@ const customerFieldArabic: Record<
     placeholder: 'أدخل بريدك الإلكتروني',
   },
 
+  'social-profile': {label:'رابط الحساب أو اسم المستخدم',placeholder:'https://… أو @username',helpText:'أدخل الحساب العام المستهدف. لا ترسل كلمة المرور.'},
+  'social-post': {label:'رابط المنشور أو الفيديو',placeholder:'https://…',helpText:'أدخل الرابط العام الصحيح للمنشور أو الفيديو.'},
+  'social-email': {label:'البريد الإلكتروني للحساب المراد شحنه',placeholder:'name@example.com',helpText:'أدخل بريد حسابك. تواصل مع فريق التنفيذ بعد تأكيد الدفع.'},
+  'social-verification': {label:'رابط الحساب المراد توثيقه أو اسم المستخدم',placeholder:'https://… أو @username',helpText:'أدخل الحساب المعني. إمكانية التوثيق تعتمد على المنصة.'},
   'gemini-confirm-email': {
     label:
       'أؤكد أن عنوان البريد الإلكتروني الذي أدخلته صحيح.',
@@ -306,7 +313,10 @@ const fulfillmentLabels = {
 export function getLocalizedCategory(
   category: string,
   language: Language,
+  service?: Pick<ServiceCatalogItem,'slug'|'name'|'name_ar'|'name_fr'>,
 ) {
+  const id=service?serviceCategory({...service,category}):explicitCategory(category)
+  if(id)return categoryTitle(id,language==='ar')
   if (language === 'fr') {
     return category
   }

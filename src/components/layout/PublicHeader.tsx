@@ -1,8 +1,20 @@
-import TeoPlanCover from '../../features/digital-commerce/components/TeoPlanCover'
-import { CampaignBar } from '../../features/home/components/StoreCampaigns'
+// TEO_TECH_V1
+import { loadTechNotices, markTechNotices } from '../../features/tech/techNotices'
+// TEO_FINAL_EXPERIENCE_V1
+import NotificationCenter from '../customer/NotificationCenter'
 import { useLiveCatalog } from '../../features/digital-commerce/utils/useLiveCatalog'
-import ThemeSwitch from './ThemeSwitch'
+import ThemeSwitch, { ThemePreference } from './ThemeSwitch'
+import { MessageCircle, UserRound, Package, Star, Heart, Bell, LogOut, Volume2, VolumeX } from 'lucide-react'
+import useSupportAlerts from './useSupportAlerts'
+import { ShoppingCart, Search, Home, LayoutGrid, UserPlus, Languages, ChevronLeft, ChevronRight } from 'lucide-react'
+import HeaderDrawer from './HeaderDrawer'
+import CartDrawer from './CartDrawer'
+import './SideHeader.css'
+import { useCart } from '../../features/digital-commerce/utils/cartStore'
+import './CompactHeader.css'
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -16,8 +28,9 @@ import {
   useLocation,
 } from 'react-router-dom'
 
-import { searchCatalog } from '../../features/digital-commerce/utils/searchCatalog'
-import { useEsimCatalog } from '../../features/digital-commerce/data/useEsimCatalog'
+import { publicServices, groupServices, familyMatches, familyHref } from '../../features/home/pages/premiumCatalog'
+import { getLocalizedServiceName } from '../../features/digital-commerce/data/serviceCatalogTranslations'
+import './PremiumNavigation.css'
 
 import {
   useLanguage,
@@ -37,6 +50,8 @@ type CustomerUser = {
 }
 
 type OrderNotification = {
+  tech_title_ar?:string
+  tech_message_ar?:string
   id: string
   order_number: string | null
   type: string
@@ -47,9 +62,15 @@ type OrderNotification = {
   created_at: string
 }
 
+type DrawerKind = 'menu' | 'account' | 'notifications' | 'chat' | 'cart'
+const DrawerSupportCenter = lazy(() => import('../../features/support/SupportCenter'))
+
 function PublicHeader() {
   const navigate = useNavigate()
-  const { pathname } = useLocation()
+  const { pathname, search, key: locationKey } = useLocation()
+  const catalogPage = pathname === '/' || pathname.replace(/\/+$/, '') === '/services-numeriques'
+  const favoritePage = pathname.replace(/\/+$/, '') === '/favoris'
+  const showBottomNav = !/^\/services-numeriques\/[^/]+\/(?:offre|commande)(?:\/|$)/.test(pathname) && !/^\/(?:commande|panier\/commande)(?:\/|$)/.test(pathname)
   const accountPage = pathname.replace(/\/+$/, '') === '/profil'
 
   const {
@@ -84,23 +105,7 @@ const toastTimerRef = useRef<number | null>(null)
   ] =
     useState(false)
 
-  const [
-    isMenuOpen,
-    setIsMenuOpen,
-  ] =
-    useState(false)
-
-  const [
-    isAccountMenuOpen,
-    setIsAccountMenuOpen,
-  ] =
-    useState(false)
-
-  const [
-    isNotificationOpen,
-    setIsNotificationOpen,
-  ] =
-    useState(false)
+  const [drawer, setDrawer] = useState<DrawerKind | null>(null)
 
   const [
     searchQuery,
@@ -113,6 +118,15 @@ const toastTimerRef = useRef<number | null>(null)
     setIsSearchOpen,
   ] =
     useState(false)
+
+  useEffect(() => { setDrawer(null); setIsSearchOpen(false); setSearchQuery(new URLSearchParams(search).get('q') ?? '') }, [locationKey, search])
+  useEffect(() => {
+    const openCart = () => { setIsSearchOpen(false); setDrawer('cart') }
+    const openChat = () => { setIsSearchOpen(false); setDrawer('chat') }
+    window.addEventListener('teo-open-cart',openCart)
+    window.addEventListener('teo-open-chat',openChat)
+    return () => { window.removeEventListener('teo-open-cart',openCart); window.removeEventListener('teo-open-chat',openChat) }
+  }, [])
 
   const [
     notifications,
@@ -188,7 +202,7 @@ const toastTimerRef = useRef<number | null>(null)
   const activeLogo = darkBranding ? (storeBranding.logoDarkUrl || storeBranding.logoUrl) : storeBranding.logoUrl
   const [failedLogo, setFailedLogo] = useState('')
   const brandLogo = (size: 'desktop' | 'mobile') => (
-    <div className={`flex ${size === 'desktop' ? 'h-12 w-12' : 'h-11 w-11'} shrink-0 items-center justify-center`} style={{ background: 'transparent', border: 0, boxShadow: 'none' }}>
+    <div className={`flex ${size === 'desktop' ? 'h-10 w-10' : 'h-8 w-8'} shrink-0 items-center justify-center`} style={{ background: 'transparent', border: 0, boxShadow: 'none' }}>
       {activeLogo && failedLogo !== activeLogo ? (
         <img key={activeLogo} src={activeLogo} alt={storeBranding.storeName}
           className="h-full w-full object-contain" loading="eager"
@@ -201,6 +215,7 @@ const toastTimerRef = useRef<number | null>(null)
   )
 
   const getStatusLabel = (n: OrderNotification) => {
+    if(n.type==='tech_order')return isArabic?n.tech_title_ar??n.title:n.title
     const ar: Record<string, string> = {
       payment_partial: 'مطلوب إكمال الدفع', payment_confirmed: 'تم تأكيد الدفع',
       processing: 'طلبك قيد التجهيز', fulfillment_sent: 'خدمتك جاهزة',
@@ -210,6 +225,7 @@ const toastTimerRef = useRef<number | null>(null)
     return isArabic ? ar[n.type] ?? n.title : n.title
   }
   const getMessage = (n: OrderNotification) => {
+    if(n.type==='tech_order')return isArabic?n.tech_message_ar??n.message:n.message
     const ar: Record<string, string> = {
       payment_partial: 'يحتاج طلبك إلى إكمال المبلغ المتبقي.',
       payment_confirmed: 'تم التحقق من دفعتك بنجاح.', processing: 'طلبك قيد التجهيز.',
@@ -233,7 +249,9 @@ const toastTimerRef = useRef<number | null>(null)
         .eq('user_id',userId).order('created_at',{ascending:false}).limit(60).abortSignal(controller.signal)
       if (notificationOwner.current !== userId || version !== requestVersion.current) return
       if (error) throw error
-      rows = (data ?? []) as OrderNotification[]
+      const tech = await loadTechNotices(userId,controller.signal)
+      if (notificationOwner.current !== userId || version !== requestVersion.current) return
+      rows = [...((data ?? []) as OrderNotification[]),...tech].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))
       setNotificationError(false)
     } catch {
       if (notificationOwner.current === userId && version === requestVersion.current) {
@@ -358,6 +376,8 @@ const toastTimerRef = useRef<number | null>(null)
   }, [])
 
   const userId = currentUser?.id
+  const supportAlerts = useSupportAlerts(userId)
+  const cartLines = useCart()
   useEffect(() => {
     notificationOwner.current = userId ?? null
     knownIds.current = null
@@ -400,91 +420,15 @@ const toastTimerRef = useRef<number | null>(null)
   },[userId,loadNotifications])
 
   useEffect(() => {
-    const handleOutsideClick =
-      (
-        event: MouseEvent,
-      ) => {
-        const target =
-          event.target as Node
-
-        if (
-          !(target instanceof Element && target.closest("[data-teo-account]"))
-        ) {
-          setIsAccountMenuOpen(
-            false,
-          )
-        }
-
-        if (
-          !(target instanceof Element && target.closest("[data-teo-search]"))
-        ) {
-          setIsSearchOpen(
-            false,
-          )
-        }
-
-        if (
-          !(target instanceof Element && target.closest("[data-teo-notifications]"))
-        ) {
-          setIsNotificationOpen(
-            false,
-          )
-        }
-      }
-
-    document.addEventListener(
-      'mousedown',
-      handleOutsideClick,
-    )
-
-    return () => {
-      document.removeEventListener(
-        'mousedown',
-        handleOutsideClick,
-      )
+    const outside = (event: MouseEvent) => {
+      if (!(event.target instanceof Element && event.target.closest('[data-teo-search]'))) setIsSearchOpen(false)
     }
-  }, [])
-
-  useEffect(() => {
-    const handleEscape =
-      (
-        event:
-          KeyboardEvent,
-      ) => {
-        if (
-          event.key !==
-          'Escape'
-        ) {
-          return
-        }
-
-        setIsSearchOpen(
-          false,
-        )
-
-        setIsAccountMenuOpen(
-          false,
-        )
-
-        setIsNotificationOpen(
-          false,
-        )
-
-        setIsMenuOpen(
-          false,
-        )
-      }
-
-    document.addEventListener(
-      'keydown',
-      handleEscape,
-    )
-
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setIsSearchOpen(false) }
+    document.addEventListener('mousedown',outside)
+    document.addEventListener('keydown',escape)
     return () => {
-      document.removeEventListener(
-        'keydown',
-        handleEscape,
-      )
+      document.removeEventListener('mousedown',outside)
+      document.removeEventListener('keydown',escape)
     }
   }, [])
 
@@ -503,30 +447,24 @@ const toastTimerRef = useRef<number | null>(null)
   const unreadCount = notifications.filter(n => !n.is_read).length
   const markRead = async (id?: string) => {
     if (!userId) return
+    if(id?.startsWith('tech:')){const {error}=await markTechNotices(userId,id);if(notificationOwner.current!==userId)return;if(error){setNotificationError(true);return}await loadNotifications(userId);return}
     let query = supabase.from('customer_notifications').update({is_read:true,read_at:new Date().toISOString()}).eq('user_id',userId).eq('is_read',false)
     if (id) query = query.eq('id',id)
     const {error} = await query
+    const techError = !id?(await markTechNotices(userId)).error:null
     if (notificationOwner.current !== userId) return
-    if (error) { setNotificationError(true); return }
+    if (error||techError) { setNotificationError(true); return }
     await loadNotifications(userId)
-  }
-  const handleNotificationToggle = () => {
-    setIsNotificationOpen(v => !v)
-    setIsAccountMenuOpen(false)
-    setIsSearchOpen(false)
-    setIsMenuOpen(false)
-    if (userId) void loadNotifications(userId)
   }
   const handleNotificationSelect = (n: OrderNotification) => {
     void markRead(n.id)
-    setIsNotificationOpen(false)
+    setDrawer(null)
     setLiveToast(null)
     const url = n.order_number ? `/commande/${encodeURIComponent(n.order_number)}` : n.action_url
     navigate(url && /^\/(?![\/\\])/.test(url) ? url : '/profil?section=notifications')
   }
   const {catalog,loading:catalogLoading} = useLiveCatalog()
-  const {countries:searchCountries,loading:esimSearchLoading,error:esimSearchError}=useEsimCatalog(isSearchOpen&&!!searchQuery.trim())
-  const results = useMemo(() => searchCatalog(searchQuery,catalog,searchCountries,language),[searchQuery,catalog,searchCountries,language])
+  const results = useMemo(() => groupServices(publicServices(catalog)).filter(family=>familyMatches(family,searchQuery)).slice(0,10),[searchQuery,catalog])
 
   const isAuthenticated =
     Boolean(
@@ -561,30 +499,17 @@ const toastTimerRef = useRef<number | null>(null)
         false,
       )
 
-      setIsMenuOpen(
-        false,
-      )
+      setDrawer(null)
 
-      setIsAccountMenuOpen(
-        false,
-      )
-
-      setIsNotificationOpen(
-        false,
-      )
-
-      navigate(
-        href,
-      )
+      navigate(href, {state: catalogPage ? {teoCatalogBack:true}:undefined})
     }
 
   const handleSearchSubmit = () => {
     const q = searchQuery.trim()
-    if (!q) return
     setIsSearchOpen(false)
-    setIsMenuOpen(false)
+    setDrawer(null)
     setSearchQuery('')
-    navigate(`/services-numeriques?q=${encodeURIComponent(q)}`)
+    navigate(q?`/services-numeriques?q=${encodeURIComponent(q)}`:'/services-numeriques')
   }
 
   const handleLogout =
@@ -599,21 +524,13 @@ const toastTimerRef = useRef<number | null>(null)
         true,
       )
 
-      setIsMenuOpen(
-        false,
-      )
+      setDrawer(null)
 
       setIsSearchOpen(
         false,
       )
 
-      setIsAccountMenuOpen(
-        false,
-      )
-
-      setIsNotificationOpen(
-        false,
-      )
+      setDrawer(null)
 
       try {
         const {
@@ -650,23 +567,8 @@ const toastTimerRef = useRef<number | null>(null)
 
   const searchPlaceholder =
     isArabic
-      ? 'ابحث عن خدمة رقمية...'
-      : 'Rechercher un service numérique...'
-
-  const topItems =
-    isArabic
-      ? [
-          'دفع آمن',
-          'تسليم رقمي سريع',
-          'دعم العملاء',
-          'خدمات موثوقة',
-        ]
-      : [
-          'Paiement sécurisé',
-          'Livraison numérique rapide',
-          'Support client',
-          'Services vérifiés',
-        ]
+      ? 'ابحث عن اشتراك أو لعبة أو بطاقة…'
+      : 'Rechercher un abonnement, un jeu, une carte…'
 
   const renderSearchResults =
     () => {
@@ -691,11 +593,10 @@ const toastTimerRef = useRef<number | null>(null)
           }
           className="absolute left-0 right-0 top-[calc(100%+8px)] z-[120] overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900"
         >
-          {(catalogLoading||esimSearchLoading)&&<p className="p-3 text-xs">{isArabic?'جارٍ تحميل النتائج…':'Chargement des résultats…'}</p>}
-          {esimSearchError&&<p className="p-3 text-xs">{isArabic?'تعذر تحميل نتائج eSIM':'Résultats eSIM indisponibles'}</p>}
+          {(catalogLoading)&&<p className="p-3 text-xs">{isArabic?'جارٍ تحميل النتائج…':'Chargement des résultats…'}</p>}
           <div className="max-h-[50vh] overflow-y-auto p-2">
-            {results.map(result=><button key={result.id} type="button" onClick={()=>handleServiceSelect(result.href)} className="block w-full rounded-xl p-3 text-start hover:bg-blue-50 dark:hover:bg-slate-800">{result.digital&&<span className="mb-2 block h-16 w-16 overflow-hidden rounded-lg"><TeoPlanCover item={result.digital} language={language}/></span>}<span className="block break-words text-sm font-black text-slate-900 dark:text-white">{result.title}</span><span className="block text-xs text-slate-500">{result.subtitle}</span><span className="text-sm font-bold text-blue-600">{result.price}</span>{!result.available&&<span className="ms-2 text-xs">{isArabic?'غير متوفر':'Indisponible'}</span>}</button>)}
-            {!results.length&&!catalogLoading&&!esimSearchLoading&&<p className="p-4 text-sm">{isArabic?'لا توجد نتائج':'Aucun résultat'}</p>}
+            {results.map(service=><button key={service.key} type="button" onClick={()=>handleServiceSelect(familyHref(service))} className="teo-premium-search-result"><Search size={15}/><span>{service.brand??getLocalizedServiceName(service.primary,language)}</span></button>)}
+            {!results.length&&!catalogLoading&&<p className="p-4 text-sm">{isArabic?'لا توجد نتائج':'Aucun résultat'}</p>}
           </div>
           <button type="button" onClick={handleSearchSubmit} className="w-full border-t p-3 text-sm font-bold text-blue-600">{isArabic ? 'عرض جميع النتائج' : 'Voir tous les résultats'}</button>
         </div>
@@ -722,26 +623,14 @@ const toastTimerRef = useRef<number | null>(null)
             true,
           )
 
-          setIsAccountMenuOpen(
-            false,
-          )
-
-          setIsNotificationOpen(
-            false,
-          )
+          setDrawer(null)
         }}
         onFocus={() => {
           setIsSearchOpen(
             true,
           )
 
-          setIsAccountMenuOpen(
-            false,
-          )
-
-          setIsNotificationOpen(
-            false,
-          )
+          setDrawer(null)
         }}
         onKeyDown={(
           event,
@@ -756,6 +645,7 @@ const toastTimerRef = useRef<number | null>(null)
           }
         }}
         type="search"
+        aria-label={searchPlaceholder}
         placeholder={
           searchPlaceholder
         }
@@ -809,473 +699,94 @@ const toastTimerRef = useRef<number | null>(null)
     </div>
   )
 
-  const notificationButton = isAuthenticated ? (
-    <div data-teo-notifications className="relative">
-      <button type="button" onClick={handleNotificationToggle} aria-expanded={isNotificationOpen} aria-label={isArabic ? 'الإشعارات' : 'Notifications'} className="relative flex h-10 w-10 items-center justify-center rounded-[13px] border border-slate-200 bg-white text-slate-700 shadow-sm sm:h-11 sm:w-11">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" className="h-[18px] w-[18px]"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
-        {unreadCount > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-rose-500 px-1.5 text-[10px] font-black text-white">{unreadCount}</span>}
-      </button>
-      {isNotificationOpen && <div className="teo-notification-panel fixed inset-x-3 top-[68px] z-[150] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl xl:absolute xl:inset-x-auto xl:end-0 xl:top-full xl:w-[350px]">
-        <div className="flex items-center justify-between border-b border-slate-200 p-3"><strong>{isArabic ? 'الإشعارات' : 'Notifications'} ({unreadCount})</strong>{unreadCount > 0 && <button type="button" onClick={() => void markRead()} className="text-xs font-bold text-blue-600">{isArabic ? 'قراءة الكل' : 'Tout lire'}</button>}</div>
-        {notificationError && <div role="status" className="p-3 text-xs text-rose-600">{isArabic ? 'تعذر تحديث الإشعارات' : 'Impossible de synchroniser les notifications'} <button type="button" disabled={notificationsLoading} onClick={()=>{if(userId) void loadNotifications(userId,true,true)}} className="ms-2 font-bold underline disabled:opacity-50">{isArabic ? 'إعادة المحاولة' : 'Réessayer'}</button></div>}
-        <div className="max-h-[50dvh] overflow-y-auto p-2">
-          {notificationsLoading ? <p className="p-4 text-sm">{isArabic ? 'جار التحميل...' : 'Chargement...'}</p> : notifications.length ? notifications.map(n => <button key={n.id} type="button" onClick={() => handleNotificationSelect(n)} className={`block w-full rounded-xl p-3 text-start hover:bg-slate-50 ${!n.is_read ? 'bg-blue-50' : ''}`}><div className="flex items-center gap-2"><strong className="flex-1 text-sm">{getStatusLabel(n)}</strong>{!n.is_read && <span className="h-2 w-2 rounded-full bg-blue-600"/>}</div><p className="mt-1 text-xs text-slate-500">{getMessage(n)}</p><p className="mt-1 text-[10px] text-slate-500" dir="ltr">{n.order_number} · {formatNotificationDate(n.created_at)}</p></button>) : <p className="p-5 text-center text-sm">{isArabic ? 'لا توجد إشعارات' : 'Aucune notification'}</p>}
-        </div>
-        <Link to="/profil?section=notifications" onClick={() => setIsNotificationOpen(false)} className="block border-t border-slate-200 p-3 text-center text-sm font-bold text-blue-600">{isArabic ? 'جميع الإشعارات' : 'Toutes les notifications'}</Link>
-      </div>}
+  // TEO_COMPACT_HEADER_V1
+  // TEO_CART_CHAT_V1
+  // TEO_SIDE_HEADER_V1
+  // TEO_INTERFACE_V2
+  const openDrawer = (next: DrawerKind) => {
+    setIsSearchOpen(false)
+    setDrawer(next)
+    if (next === 'notifications' && userId) void loadNotifications(userId)
+  }
+  const closeDrawer = () => setDrawer(null)
+  const t = (ar: string, fr: string) => isArabic ? ar : fr
+  const badge = (count: number) => count > 0 && <span className="teo-count" aria-hidden="true">{count > 99 ? '99+' : count}</span>
+  const pill = (count: number) => count > 0 && <span className="teo-drawer-pill">{count > 99 ? '99+' : count}</span>
+  const ChevronEnd = isArabic ? ChevronLeft : ChevronRight
+  const menuLink = (Icon: typeof UserRound, href: string, label: string) => (
+    <Link key={href} to={href} onClick={closeDrawer} className="teo-drawer-link"><Icon aria-hidden="true"/><span className="teo-drawer-label">{label}</span><ChevronEnd size={15} aria-hidden="true"/></Link>
+  )
+  const accountItems = [
+    {Icon:UserRound,href:'/profil?section=account',ar:'ملفي الشخصي',fr:'Mon profil'},
+    {Icon:Package,href:'/profil?section=orders',ar:'طلباتي',fr:'Mes commandes'},
+    {Icon:Package,href:'/tech/commandes',ar:'طلبات TEO TECH',fr:'Commandes TEO TECH'},
+    // Subscription history is available from orders when records exist.
+    {Icon:Star,href:'/profil?section=loyalty',ar:'نقاطي',fr:'Mes points'},
+  ]
+  const languageButton = <button type="button" className="teo-drawer-link" onClick={toggleLanguage}><Languages aria-hidden="true"/><span className="teo-drawer-label">{t('اللغة','Langue')}</span><strong>{isArabic?'FR':'AR'}</strong></button>
+  const accountContent = <nav className="teo-drawer-list teo-account-list">
+    {isAuthenticated?<><div className="teo-drawer-user">
+      <span className="teo-user-avatar">{profileInitial}</span>
+      <div className="min-w-0 flex-1"><strong>{profileName}</strong>{currentUser?.email&&<p dir="ltr" className="teo-drawer-muted">{currentUser.email}</p>}</div>
     </div>
-  ) : null
+    {accountItems.map(({Icon,href,ar,fr})=>menuLink(Icon,href,t(ar,fr)))}
+    <button type="button" className="teo-drawer-link" onClick={()=>openDrawer('notifications')}><Bell/><span className="teo-drawer-label">{t('الإشعارات','Notifications')}</span>{pill(unreadCount)}</button>
+    <hr className="teo-drawer-rule"/>
+    </>:<>{menuLink(UserRound,'/connexion',t('تسجيل الدخول','Connexion'))}{menuLink(UserPlus,'/inscription',t('إنشاء حساب','Créer un compte'))}<hr className="teo-drawer-rule"/></>}
+    {menuLink(Home,'/',t('الرئيسية','Accueil'))}
+    {menuLink(LayoutGrid,'/services-numeriques',t('الخدمات الرقمية','Services numériques'))}
+    {menuLink(Package,'/tech','TEO TECH')}
+    {menuLink(Heart,'/favoris',t('المفضلة','Favoris'))}
+    <button type="button" className="teo-drawer-link" onClick={()=>openDrawer('chat')}><MessageCircle/><span className="teo-drawer-label">{t('الدعم والمحادثات','Assistance & messages')}</span>{pill(supportAlerts.count)}</button>
+    <hr className="teo-drawer-rule"/>
+    {languageButton}
+    {isAuthenticated&&<button type="button" className="teo-drawer-link" onClick={supportAlerts.toggleSound} aria-pressed={supportAlerts.soundEnabled}>{supportAlerts.soundEnabled?<Volume2/>:<VolumeX/>}<span className="teo-drawer-label">{t('صوت الرسائل','Son des messages')}</span><span className="teo-drawer-muted">{supportAlerts.soundEnabled?t('مفعّل','Activé'):t('متوقف','Désactivé')}</span></button>}
+    <ThemePreference arabic={isArabic}/>
+    {isAuthenticated&&<><hr className="teo-drawer-rule"/><button type="button" className="teo-drawer-link teo-danger" disabled={isLoggingOut} onClick={()=>void handleLogout()}><LogOut/><span>{t('تسجيل الخروج','Déconnexion')}</span></button></>}
+  </nav>
+  const notificationsContent = <NotificationCenter compact arabic={isArabic} notices={notifications} title={getStatusLabel} message={getMessage} date={formatNotificationDate} onSelect={handleNotificationSelect} onReadAll={()=>markRead()} loading={notificationsLoading} error={notificationError} onRetry={()=>userId&&loadNotifications(userId)} onViewAll={()=>{closeDrawer();navigate('/profil?section=notifications')}}/>
+  const drawerTitle=drawer==='chat'?t('المحادثات','Messages'):drawer==='cart'?t('سلتي','Mon panier'):drawer==='account'?t('حسابي','Mon compte'):drawer==='notifications'?t('الإشعارات','Notifications'):t('القائمة','Menu')
 
   return (
-    <div dir={isArabic ? 'rtl' : 'ltr'} className={accountPage ? "relative z-[60] xl:sticky xl:top-0" : "sticky top-0 z-[60]"}>
-      <style>{`html[data-teo-theme="dark"] .teo-notification-panel, html[data-teo-theme="dark"] .teo-notification-toast {background:#111827;color:#e2e8f0;border-color:#334155} html[data-teo-theme="dark"] .teo-notification-panel .bg-blue-50 {background:#172554} html[data-teo-theme="dark"] .teo-notification-panel button:hover {background:#1e293b} html[data-teo-theme="dark"] .teo-notification-panel .text-slate-500 {color:#a5b4c8}`}</style>
-      {liveToast && <button type="button" onClick={() => handleNotificationSelect(liveToast)} className="teo-notification-toast fixed end-3 top-3 z-[300] w-[calc(100%-1.5rem)] max-w-[300px] rounded-2xl border border-blue-100 bg-white p-4 text-start shadow-xl"><strong className="text-sm">{getStatusLabel(liveToast)}</strong><p className="mt-1 text-xs">{getMessage(liveToast)}</p></button>}
-
-      <div className={accountPage ? "hidden" : "hidden bg-[#06101f]/95 text-white lg:block"}>
+    <div dir={isArabic?'rtl':'ltr'} className={accountPage?'relative z-[60] lg:sticky lg:top-0':'sticky top-0 z-[60]'}>
+      <style>{`html[data-teo-theme="dark"] .teo-notification-toast{background:#111827;color:#e2e8f0;border-color:#334155}`}</style>
+      {liveToast&&<button type="button" onClick={()=>handleNotificationSelect(liveToast)} className="teo-notification-toast fixed end-3 top-3 z-[300] w-[calc(100%-1.5rem)] max-w-[300px] rounded-2xl border border-blue-100 bg-white p-3 text-start shadow-xl"><strong className="text-sm">{getStatusLabel(liveToast)}</strong><p className="mt-1 text-xs">{getMessage(liveToast)}</p></button>}
+      
+      <header className="teo-themed-header teo-public-header teo-side-header teo-premium-header border-b" style={{backgroundColor:'var(--color-surface)',color:'var(--color-text)',borderColor:'var(--color-border)'}}>
         <Container>
-          <div className="flex min-h-[34px] items-center justify-center gap-8 overflow-hidden py-1.5 text-xs font-bold text-white/70 xl:gap-14">
-            {topItems.map(
-              (
-                item,
-              ) => (
-                <div
-                  key={
-                    item
-                  }
-                  className="flex shrink-0 items-center gap-2"
-                >
-                  <span className="text-emerald-400">
-                    ✦
-                  </span>
-
-                  <span>
-                    {item}
-                  </span>
-                </div>
-              ),
-            )}
+          <div className="teo-header-row">
+            <Link to="/" className="teo-brand" onClick={()=>{closeDrawer();setIsSearchOpen(false)}} aria-label={storeBranding.storeName}>
+              {brandLogo('mobile')}<span className="teo-brand-label">{storeBranding.storeName}</span>
+            </Link>
+            <div className="teo-desktop-search">{searchBox}</div>
+            <div className="teo-compact-bar">
+              <button type="button" data-teo-search className={'teo-compact-control teo-mobile-search-trigger '+(catalogPage?'teo-catalog-search-hidden':'')} aria-label={t('بحث','Rechercher')} aria-expanded={isSearchOpen} onClick={()=>{
+                if(isSearchOpen){setIsSearchOpen(false);return}
+                setIsSearchOpen(true)
+                window.setTimeout(()=>document.querySelector<HTMLInputElement>('.teo-mobile-search input')?.focus(),0)
+              }}><Search aria-hidden="true"/></button>
+              {isAuthenticated&&<button type="button" className="teo-compact-control teo-notice-header-button" onClick={()=>openDrawer('notifications')} aria-label={t('الإشعارات','Notifications')+': '+unreadCount} title={t('الإشعارات','Notifications')}><Bell aria-hidden="true"/>{badge(unreadCount)}</button>}<button type="button" className="teo-compact-control teo-premium-message" onClick={()=>openDrawer('chat')} aria-label={t('المحادثات','Messages')+': '+supportAlerts.count} title={t('المحادثات','Messages')}><MessageCircle aria-hidden="true"/>{badge(supportAlerts.count)}</button>
+              <button type="button" className="teo-compact-control" onClick={()=>openDrawer('cart')} aria-label={t('السلة','Panier')+': '+cartLines.length} title={t('السلة','Panier')}><ShoppingCart aria-hidden="true"/>{badge(cartLines.length)}</button>
+              <button type="button" className="teo-compact-control teo-premium-language" onClick={toggleLanguage} aria-label={t('تغيير اللغة','Changer la langue')}>{isArabic?'FR':'AR'}</button>
+              <ThemeSwitch arabic={isArabic}/>
+              <button type="button" data-teo-account-trigger className={'teo-compact-control '+(isAuthenticated?'teo-avatar':'')} disabled={authLoading} onClick={()=>openDrawer('account')} aria-label={t('القائمة والحساب','Menu et compte')} title={isAuthenticated?profileName:t('القائمة','Menu')}>{isAuthenticated?profileInitial:<UserRound aria-hidden="true"/>}</button>
+            </div>
           </div>
+          {(catalogPage||isSearchOpen)&&<div className="teo-mobile-search">{searchBox}</div>}
         </Container>
-      </div>
-
-      {!accountPage && <CampaignBar />}
-      <header className="teo-themed-header teo-public-header border-b shadow-sm" style={{ backgroundColor: 'var(--color-surface)', color: 'var(--color-text)', borderColor: 'var(--color-border)' }}>
-        <Container>
-          <div className="hidden xl:block">
-            <div className="grid min-h-[76px] grid-cols-[215px_minmax(260px,1fr)_350px] items-center gap-6">
-              <Link
-                to="/"
-                onClick={() => {
-                  setIsSearchOpen(
-                    false,
-                  )
-
-                  setIsAccountMenuOpen(
-                    false,
-                  )
-
-                  setIsNotificationOpen(
-                    false,
-                  )
-                }}
-                className="flex items-center gap-3"
-              >
-                {brandLogo('desktop')}
-
-                <div>
-                  <p className="text-[17px] font-black text-slate-950">
-                    {storeBranding.storeName}
-                  </p>
-
-                  <p className="text-xs font-bold uppercase text-slate-400">
-                    Digital Services
-                  </p>
-                </div>
-              </Link>
-
-              <div className="mx-auto w-full max-w-[660px]">
-                {searchBox}
-              </div>
-
-              <div className="flex items-center justify-end gap-2">
-                <ThemeSwitch arabic={isArabic} />
-                {notificationButton}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    toggleLanguage()
-
-                    setIsNotificationOpen(
-                      false,
-                    )
-                  }}
-                  className="flex h-11 min-w-[50px] items-center justify-center rounded-[14px] border border-slate-200 bg-white px-3 text-xs font-black text-slate-700"
-                >
-                  {isArabic
-                    ? 'FR'
-                    : 'AR'}
-                </button>
-
-                {authLoading && (
-                  <div className="h-11 w-[110px] animate-pulse rounded-[14px] bg-slate-100" />
-                )}
-
-                {!authLoading &&
-                  !isAuthenticated && (
-                    <Link
-                      to="/connexion"
-                      className="flex h-11 items-center justify-center rounded-[14px] bg-blue-600 px-5 text-sm font-black text-white"
-                    >
-                      {isArabic
-                        ? 'تسجيل الدخول'
-                        : 'Connexion'}
-                    </Link>
-                  )}
-
-                {!authLoading &&
-                  isAuthenticated && (
-                    <div
-                      data-teo-account
-                      className="relative"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsAccountMenuOpen(
-                            (
-                              current,
-                            ) =>
-                              !current,
-                          )
-
-                          setIsNotificationOpen(
-                            false,
-                          )
-                        }}
-                        className="flex h-11 items-center gap-2 rounded-[14px] border border-slate-200 bg-white px-2.5"
-                      >
-                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-xs font-black text-white">
-                          {
-                            profileInitial
-                          }
-                        </span>
-
-                        <span className="max-w-[110px] truncate text-xs font-black text-slate-800">
-                          {
-                            profileName
-                          }
-                        </span>
-                      </button>
-
-                      {isAccountMenuOpen && (
-                        <div
-                          className={[
-                            'absolute top-[calc(100%+10px)] z-[140] w-[250px] rounded-[18px] border border-slate-200 bg-white p-2 shadow-xl',
-                            isArabic
-                              ? 'left-0'
-                              : 'right-0',
-                          ].join(
-                            ' ',
-                          )}
-                        >
-                          <div className="rounded-[14px] bg-slate-50 p-3">
-                            <p className="truncate text-sm font-black text-slate-950">
-                              {
-                                profileName
-                              }
-                            </p>
-
-                            {currentUser?.email && (
-                              <p
-                                dir="ltr"
-                                className="mt-1 truncate text-left text-xs text-slate-500"
-                              >
-                                {
-                                  currentUser.email
-                                }
-                              </p>
-                            )}
-                          </div>
-
-                          <Link
-                            to="/profil"
-                            onClick={() =>
-                              setIsAccountMenuOpen(
-                                false,
-                              )
-                            }
-                            className="mt-1 flex rounded-[12px] px-3 py-3 text-sm font-black text-slate-700 hover:bg-blue-50"
-                          >
-                            {isArabic
-                              ? 'حسابي'
-                              : 'Mon compte'}
-                          </Link>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handleLogout()
-                            }
-                            disabled={
-                              isLoggingOut
-                            }
-                            className="mt-1 w-full rounded-[12px] px-3 py-3 text-start text-sm font-black text-rose-600 hover:bg-rose-50 disabled:opacity-50"
-                          >
-                            {isArabic
-                              ? 'تسجيل الخروج'
-                              : 'Déconnexion'}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-center gap-4 border-t border-slate-100 py-2 text-sm font-semibold">
-              <Link to="/services-numeriques">{isArabic ? 'جميع الخدمات' : 'Catalogue'}</Link>
-              <Link to="/services-numeriques?category=ai">{isArabic ? 'الذكاء الاصطناعي' : 'IA'}</Link>
-              <Link to="/services-numeriques?category=gaming">Gaming</Link>
-              <Link to="/services-numeriques?category=streaming">Streaming</Link>
-              <Link to="/services-numeriques?category=gift-cards">{isArabic ? 'بطاقات الهدايا' : 'Cartes cadeaux'}</Link>
-              <Link to="/#teo-future">{isArabic ? 'قريبًا' : 'Bientôt'}</Link>
-            </div>
-          </div>
-
-          <div className="xl:hidden">
-            <div className="flex min-h-[64px] items-center justify-between gap-2">
-              <Link
-                to="/"
-                onClick={() => {
-                  setIsMenuOpen(
-                    false,
-                  )
-
-                  setIsSearchOpen(
-                    false,
-                  )
-
-                  setIsNotificationOpen(
-                    false,
-                  )
-                }}
-                className="flex min-w-0 items-center gap-2.5"
-              >
-                {brandLogo('mobile')}
-
-                <div className="min-w-0">
-                  <p className="truncate text-[15px] font-black text-slate-950">
-                    {storeBranding.storeName}
-                  </p>
-
-                  <p className="truncate text-xs text-slate-400">
-                    Digital Services
-                  </p>
-                </div>
-              </Link>
-
-              <div className="flex shrink-0 items-center gap-1.5">
-                <ThemeSwitch arabic={isArabic} />
-                {!authLoading &&
-                  isAuthenticated &&
-                  notificationButton}
-
-                {!authLoading &&
-                  isAuthenticated && (
-                    <Link
-                      to="/profil"
-                      onClick={() => {
-                        setIsMenuOpen(
-                          false,
-                        )
-
-                        setIsNotificationOpen(
-                          false,
-                        )
-                      }}
-                      className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-600 text-xs font-black text-white"
-                    >
-                      {
-                        profileInitial
-                      }
-                    </Link>
-                  )}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    toggleLanguage()
-
-                    setIsNotificationOpen(
-                      false,
-                    )
-                  }}
-                  className="flex h-10 min-w-[42px] items-center justify-center rounded-[13px] border border-slate-200 bg-white px-2.5 text-xs font-black text-slate-700"
-                >
-                  {isArabic
-                    ? 'FR'
-                    : 'AR'}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMenuOpen(
-                      (
-                        current,
-                      ) =>
-                        !current,
-                    )
-
-                    setIsNotificationOpen(
-                      false,
-                    )
-                  }}
-                  className="flex h-10 w-10 items-center justify-center rounded-[13px] border border-slate-200 bg-white text-slate-800"
-                  aria-label={
-                    isArabic
-                      ? 'القائمة'
-                      : 'Menu'
-                  }
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    className="h-5 w-5"
-                  >
-                    {isMenuOpen ? (
-                      <>
-                        <path d="M6 6l12 12" />
-
-                        <path d="M18 6L6 18" />
-                      </>
-                    ) : (
-                      <>
-                        <path d="M4 7h16" />
-
-                        <path d="M4 12h16" />
-
-                        <path d="M4 17h16" />
-                      </>
-                    )}
-                  </svg>
-                </button>
-              </div>
-            </div>
-
-            {!accountPage && <div className="pb-3">
-              {searchBox}
-            </div>}
-          </div>
-        </Container>
-
-        {isMenuOpen && (
-          <div className="border-t border-slate-100 bg-white xl:hidden">
-            <Container className="py-3">
-              <nav className="grid gap-2">
-                <Link to="/#teo-future" onClick={() => setIsMenuOpen(false)} className="rounded-[14px] border border-slate-200 px-4 py-3 text-sm font-black text-slate-800">{isArabic ? 'قريبًا — TEO MARKET' : 'Bientôt — TEO MARKET'}</Link>
-                <Link
-                  to="/"
-                  onClick={() =>
-                    setIsMenuOpen(
-                      false,
-                    )
-                  }
-                  className="rounded-[14px] border border-slate-200 px-4 py-3 text-sm font-black text-slate-800"
-                >
-                  {isArabic
-                    ? 'الرئيسية'
-                    : 'Accueil'}
-                </Link>
-
-                <Link
-                  to="/services-numeriques"
-                  onClick={() =>
-                    setIsMenuOpen(
-                      false,
-                    )
-                  }
-                  className="rounded-[14px] border border-blue-100 bg-blue-50 px-4 py-3 text-sm font-black text-blue-700"
-                >
-                  {isArabic
-                    ? 'الخدمات الرقمية'
-                    : 'Services numériques'}
-                </Link>
-
-                {!authLoading &&
-                  !isAuthenticated && (
-                    <>
-                      <Link
-                        to="/connexion"
-                        onClick={() =>
-                          setIsMenuOpen(
-                            false,
-                          )
-                        }
-                        className="rounded-[14px] border border-slate-200 px-4 py-3 text-center text-sm font-black text-slate-800"
-                      >
-                        {isArabic
-                          ? 'تسجيل الدخول'
-                          : 'Connexion'}
-                      </Link>
-
-                      <Link
-                        to="/inscription"
-                        onClick={() =>
-                          setIsMenuOpen(
-                            false,
-                          )
-                        }
-                        className="rounded-[14px] bg-blue-600 px-4 py-3 text-center text-sm font-black text-white"
-                      >
-                        {isArabic
-                          ? 'إنشاء حساب'
-                          : 'Créer un compte'}
-                      </Link>
-                    </>
-                  )}
-
-                {!authLoading &&
-                  isAuthenticated && (
-                    <>
-                      <Link
-                        to="/profil"
-                        onClick={() =>
-                          setIsMenuOpen(
-                            false,
-                          )
-                        }
-                        className="rounded-[14px] border border-slate-200 px-4 py-3 text-sm font-black text-slate-800"
-                      >
-                        {isArabic
-                          ? 'حسابي'
-                          : 'Mon compte'}
-                      </Link>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void handleLogout()
-                        }
-                        disabled={
-                          isLoggingOut
-                        }
-                        className="rounded-[14px] border border-rose-100 bg-rose-50 px-4 py-3 text-sm font-black text-rose-600 disabled:opacity-50"
-                      >
-                        {isArabic
-                          ? 'تسجيل الخروج'
-                          : 'Déconnexion'}
-                      </button>
-                    </>
-                  )}
-              </nav>
-            </Container>
-          </div>
-        )}
       </header>
+      {showBottomNav&&<nav className="teo-premium-bottom-nav" aria-label={t('التنقل الرئيسي','Navigation principale')}>
+       <Link to="/" aria-current={pathname==='/'?'page':undefined}><Home/><span>{t('الرئيسية','Accueil')}</span></Link>
+       <Link to="/services-numeriques" aria-current={pathname.startsWith('/services-numeriques')?'page':undefined}><LayoutGrid/><span>{t('الخدمات','Services')}</span></Link>
+       <button type="button" onClick={()=>openDrawer('cart')} aria-current={pathname==='/panier'||drawer==='cart'?'page':undefined}><ShoppingCart/>{badge(cartLines.length)}<span>{t('سلتي','Panier')}</span></button>
+       <Link to="/favoris" aria-current={favoritePage?'page':undefined}><Heart/><span>{t('المفضلة','Favoris')}</span></Link>
+       <Link to={isAuthenticated?'/profil':'/connexion'} onClick={closeDrawer} aria-current={accountPage?'page':undefined}><UserRound/><span>{t('حسابي','Compte')}</span></Link>
+      </nav>}
+      {drawer&&<HeaderDrawer key={drawer} kind={drawer} title={drawerTitle} arabic={isArabic} onClose={closeDrawer}>
+        {drawer==='cart'?<CartDrawer uid={userId} onClose={closeDrawer}/>:
+        drawer==='chat'?<Suspense fallback={<p className="teo-drawer-muted p-3">{t('جار التحميل…','Chargement…')}</p>}><DrawerSupportCenter embedded/></Suspense>:
+        drawer==='notifications'&&isAuthenticated?notificationsContent:accountContent}
+      </HeaderDrawer>}
     </div>
   )
 }

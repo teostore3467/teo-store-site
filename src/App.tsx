@@ -1,10 +1,12 @@
+// TEO_TECH_V1
 import { lazy } from 'react'
+import { FavoritesProvider } from './features/home/favorites/FavoritesContext'
 
 import PageLoadBoundary from './components/layout/PageLoadBoundary'
 import ReferralCapture from './features/auth/ReferralCapture'
 import CustomerPackageGuard from './features/auth/CustomerPackageGuard'
 
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 
 // Public layout
 import PublicFooter from './components/layout/PublicFooter'
@@ -16,6 +18,11 @@ import AdminProtectedRoute from './features/admin/components/AdminProtectedRoute
 
 // Home
 const HomePage = lazy(() => import('./features/home/pages/HomePage'))
+const TechStorePage = lazy(() => import('./features/tech/TechStorePage'))
+const TechOrderPage = lazy(() => import('./features/tech/TechOrderPage'))
+const TechOrdersPage = lazy(() => import('./features/tech/TechOrderPage').then(m=>({default:m.TechOrdersPage})))
+const AdminTechPage = lazy(() => import('./features/tech/AdminTechPage'))
+const FavoritesPage = lazy(() => import('./features/home/favorites/FavoritesPage'))
 
 const AdminProPage = lazy(() => import('./features/admin/pages/AdminProPage'))
 const SupportCenter = lazy(() => import('./features/support/SupportCenter'))
@@ -28,9 +35,7 @@ const RegisterPage = lazy(() => import('./features/auth/pages/RegisterPage'))
 const ResetPasswordPage = lazy(() => import('./features/auth/pages/ResetPasswordPage'))
 const AdminLayout = lazy(() => import('./features/admin/layout/AdminLayout'))
 const AdminDashboardPage = lazy(() => import('./features/admin/pages/AdminDashboardPage'))
-const AdminVisitorCenter = lazy(() => import('./features/admin/pages/AdminVisitorCenter'))
 const AdminDigitalStockPage = lazy(() => import('./features/admin/pages/AdminDigitalStockPage'))
-const AdminEsimPage = lazy(() => import('./features/admin/pages/AdminEsimPage'))
 const AdminLoginPage = lazy(() => import('./features/admin/pages/AdminLoginPage'))
 const AdminOrdersPage = lazy(() => import('./features/admin/pages/AdminOrdersPage'))
 const AdminPaymentsPage = lazy(() => import('./features/admin/pages/AdminPaymentsPage'))
@@ -38,18 +43,17 @@ const AdminPlansPage = lazy(() => import('./features/admin/pages/AdminPlansPage'
 const AdminServiceEditPage = lazy(() => import('./features/admin/pages/AdminServiceEditPage'))
 const AdminServicesPage = lazy(() => import('./features/admin/pages/AdminServicesPage'))
 const AdminSettingsPage = lazy(() => import('./features/admin/pages/AdminSettingsPage'))
-const AdminCreativeStudio = lazy(() => import('./features/admin/pages/AdminCreativeStudio'))
 const AdminTeoRequests = lazy(() => import('./features/admin/pages/AdminTeoRequests'))
 const TeoRequestPage = lazy(() => import('./features/digital-commerce/pages/TeoRequestPage'))
 const AdminSuppliersPage = lazy(() => import('./features/admin/pages/AdminSuppliersPage'))
 const AdminStoreReviewsPage = lazy(() => import('./features/admin/pages/AdminStoreReviewsPage'))
 const DigitalCheckoutPage = lazy(() => import('./features/digital-commerce/pages/DigitalCheckoutPage'))
+const DigitalCartPage = lazy(() => import('./features/digital-commerce/pages/DigitalCartPage'))
+const CartOrderPage = lazy(() => import('./features/digital-commerce/pages/CartOrderPage'))
 const DigitalOrderStatusPage = lazy(() => import('./features/digital-commerce/pages/DigitalOrderStatusPage'))
 const ServiceOffersPage = lazy(() => import('./features/digital-commerce/pages/ServiceOffersPage'))
 const DigitalProductDetailsPage = lazy(() => import('./features/digital-commerce/pages/DigitalProductDetailsPage'))
 const DigitalStorePage = lazy(() => import('./features/digital-commerce/pages/DigitalStorePage'))
-const EsimCheckoutPage = lazy(() => import('./features/digital-commerce/pages/EsimCheckoutPage'))
-const EsimCountryPage = lazy(() => import('./features/digital-commerce/pages/EsimCountryPage'))
 
 function App() {
   return (
@@ -68,10 +72,11 @@ function App() {
         {/* PROTECTED ADMIN */}
         <Route element={<AdminProtectedRoute />}>
           <Route path="/admin" element={<AdminLayout />}>
-            <Route path="visitors" element={<AdminVisitorCenter />} />
+            <Route path="visitors" element={<Navigate to="/admin" replace />} />
             <Route path="pro" element={<AdminProPage />} />
             <Route path="suppliers" element={<AdminSuppliersPage />} />
-            <Route path="creative-studio" element={<AdminCreativeStudio />} />
+            <Route path="tech" element={<AdminTechPage />} />
+            <Route path="creative-studio" element={<Navigate to="/admin" replace />} />
             <Route path="service-requests" element={<AdminTeoRequests />} />
             <Route path="support" element={<SupportCenter admin />} />
             <Route path="footer" element={<AdminContent />} />
@@ -101,10 +106,6 @@ function App() {
               element={<AdminPlansPage />}
             />
 
-            <Route
-              path="esim"
-              element={<AdminEsimPage />}
-            />
 
             <Route
               path="orders"
@@ -133,7 +134,8 @@ function App() {
           path="*"
           element={
             <>
-              <div className="flex min-h-screen flex-col">
+              <FavoritesProvider>
+              <div className="teo-premium-public flex min-h-screen flex-col">
               <PublicHeader />
               
 
@@ -141,6 +143,13 @@ function App() {
               <PageLoadBoundary>
               <Routes>
                 <Route path="/assistance" element={<SupportCenter />} />
+                <Route path="/favoris" element={<FavoritesPage />} />
+                <Route path="/tech" element={<TechStorePage />} />
+                <Route path="/tech/produit/:productId" element={<TechStorePage />} />
+                <Route path="/tech/commande/:orderId" element={<TechOrderPage />} />
+                <Route path="/tech/commandes" element={<TechOrdersPage />} />
+                <Route path="/panier" element={<DigitalCartPage />} />
+                <Route path="/panier/commande/:batchId" element={<CartOrderPage />} />
                 <Route path="/demande-service" element={<TeoRequestPage />} />
                 <Route path="/information/:slug" element={<StoreContent />} />
                 <Route
@@ -175,15 +184,6 @@ function App() {
                   element={<DigitalOrderStatusPage />}
                 />
 
-                <Route
-                  path="/esim/:countrySlug"
-                  element={<CustomerPackageGuard><EsimCountryPage /></CustomerPackageGuard>}
-                />
-
-                <Route
-                  path="/esim/:countrySlug/commande"
-                  element={<CustomerPackageGuard><EsimCheckoutPage /></CustomerPackageGuard>}
-                />
 
                 <Route
                   path="/connexion"
@@ -211,6 +211,7 @@ function App() {
               </div>
               <PublicFooter />
               </div>
+              </FavoritesProvider>
             </>
           }
         />

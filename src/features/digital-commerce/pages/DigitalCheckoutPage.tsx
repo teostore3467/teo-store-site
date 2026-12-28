@@ -1,5 +1,7 @@
-import { useSignedPaymentAssets, SignedPaymentQr } from '../components/SignedPaymentAssets'
-import { copyText } from '../../../lib/copyText'
+// TEO_FINAL_EXPERIENCE_V1
+import { validSocialField, socialFieldError, checkoutDeliveryHint } from '../utils/socialOrderFields'
+import { MissingCheckoutContact, SimplePaymentPicker, SimpleTransfer, SimpleProof, SimpleConsent, readCheckoutContact, saveMissingCheckoutContact } from '../components/SimpleCheckout'
+import { checkoutRequestId } from '../components/checkoutRequestId'
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Container from '../../../components/layout/Container'
@@ -8,10 +10,7 @@ import { supabase } from '../../../lib/supabase'
 import TeoPlanCover from '../components/TeoPlanCover'
 import { fetchPublicServiceBySlug, type PublicServiceCatalogItem } from '../data/supabaseServiceCatalog'
 import {
-  getLocalizedCategory,
   getLocalizedCustomerField,
-  getLocalizedFulfillmentInstructions,
-  getLocalizedFulfillmentLabel,
   getLocalizedFulfillmentWarning,
   getLocalizedGroupShortName,
   getLocalizedPlanLabel,
@@ -89,7 +88,7 @@ function checkoutCouponError(code: string, ar: boolean): string {
     INVALID_FREE_COUPON: ['الكوبون المجاني غير صالح لهذا الطلب.', 'Ce coupon gratuit n’est pas valide pour cette commande.'],
   }
   const message = messages[code.trim()]
-  return message ? `${message[ar ? 0 : 1]} (${code.trim()})` : (ar ? 'تعذر التحقق من السعر أو الكوبون. أعد المحاولة أو تواصل مع الدعم.' : 'Prix ou code non validé. Réessayez ou contactez le support.')
+  return message ? message[ar ? 0 : 1] : (ar ? 'تعذر التحقق من السعر أو الكوبون. أعد المحاولة أو تواصل مع الدعم.' : 'Prix ou code non validé. Réessayez ou contactez le support.')
 }
 
 const PAYMENT_PROOFS_BUCKET = 'payment-proofs'
@@ -100,24 +99,8 @@ function isDatabaseId(value: string | undefined): value is string {
   return typeof value === 'string' && uuidPattern.test(value)
 }
 
-function PaymentLogo({ method }: { method: PaymentMethod }) {
-  const url = useSignedPaymentAssets([method.image_path])[method.image_path ?? '']
-  return url
-    ? <img src={url} alt={method.name} className="h-full w-full rounded-full object-contain p-0.5" style={{ backgroundColor: '#ffffff' }} />
-    : <span className="text-xs font-bold" style={{ color: '#0f172a' }}>{method.name.slice(0, 2).toUpperCase()}</span>
-}
-
-const panel = 'rounded-[20px] border border-slate-200 bg-white p-4 shadow-sm sm:p-5'
+const panel = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4'
 const inputClass = 'mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-950 outline-none focus:border-blue-500'
-const smallTitle = 'text-xs font-black uppercase tracking-wide'
-
-function SectionTitle({ number, title, subtitle }: { number: number; title: string; subtitle: string }) {
-  return <div className="flex items-center gap-3">
-    <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-black text-white ${['bg-blue-600', 'bg-indigo-600', 'bg-emerald-600'][number - 1]}`}>{number}</div>
-    <div><h2 className="text-sm font-black text-slate-950 sm:text-base">{title}</h2>
-      <p className="mt-0.5 text-xs text-slate-400 sm:text-xs">{subtitle}</p></div>
-  </div>
-}
 
 const checkoutStyles = `html[data-teo-theme="dark"] .teo-checkout { background:#0b1220; color:#e2e8f0; }
 html[data-teo-theme="dark"] .teo-checkout :is(.bg-white,.bg-slate-50) { background:#152033; color:#e2e8f0; }
@@ -157,17 +140,9 @@ function DigitalCheckoutPage() {
   const [snapProfileFile, setSnapProfileFile] = useState<File | null>(null)
   const [paymentProofFile, setPaymentProofFile] = useState<File | null>(null)
   const [paymentSenderNumber, setPaymentSenderNumber] = useState('')
-  const [paymentNumberCopied, setPaymentNumberCopied] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const submittingRef = useRef(false)
   const [uncertainSubmission, setUncertainSubmission] = useState(false)
-  const [proofPreview, setProofPreview] = useState('')
-  useEffect(() => {
-    if (!paymentProofFile) { setProofPreview(''); return }
-    const url = URL.createObjectURL(paymentProofFile)
-    setProofPreview(url)
-    return () => URL.revokeObjectURL(url)
-  }, [paymentProofFile])
   const [submissionError, setSubmissionError] = useState<string | null>(null)
   const [paymentLoadError, setPaymentLoadError] = useState(false)
   const [paymentChanged, setPaymentChanged] = useState(false)
@@ -190,7 +165,6 @@ function DigitalCheckoutPage() {
         if (!next || next.payment_number !== previous.payment_number || next.beneficiary_name !== previous.beneficiary_name || next.qr_image_path !== previous.qr_image_path || next.payment_network !== previous.payment_network || next.payment_type !== previous.payment_type) {
           setPaymentChanged(true)
           setSelectedPaymentCode('')
-          setPaymentNumberCopied(false)
           paymentSnapshot.current = null
         }
       }
@@ -241,11 +215,9 @@ function DigitalCheckoutPage() {
       }
       const user = data.user
       setAuthenticatedUserId(user.id)
-      const name = user.user_metadata?.full_name
-      if (typeof name === 'string' && name.trim()) setCustomerName(current => current || name.trim())
-      const metaPhone = user.user_metadata?.phone
-      const phone = user.phone?.trim() || (typeof metaPhone === 'string' ? metaPhone.trim() : '')
-      if (phone) setCustomerPhone(current => current || phone)
+      const contact = readCheckoutContact(user)
+      setCustomerName(contact.name)
+      setCustomerPhone(contact.phone)
       setAuthChecking(false)
     }
     void checkAuthentication()
@@ -253,7 +225,7 @@ function DigitalCheckoutPage() {
   }, [location.pathname, location.search, navigate])
 
   useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+    // Global scroll continuity handles route entry and reload restoration.
     setCustomerValues({})
     paymentSnapshot.current = null
     setPaymentChanged(false)
@@ -261,7 +233,6 @@ function DigitalCheckoutPage() {
     setSelectedPaymentCode('')
     setPaymentProofFile(null)
     setPaymentSenderNumber('')
-    setPaymentNumberCopied(false)
     setSubmissionError(null)
   }, [productSlug, groupId, planId])
 
@@ -315,14 +286,6 @@ function DigitalCheckoutPage() {
     event.target.value = ''
   }
 
-  async function copyPaymentNumber() {
-    if (!selectedPayment) return
-    const number = selectedPayment.payment_number
-    try { await copyText(number) } catch { setSubmissionError(t('تعذر النسخ، حدد الرقم وانسخه يدويًا.', 'Copie impossible. Sélectionnez le numéro pour le copier.')); return }
-    setPaymentNumberCopied(true)
-    window.setTimeout(() => setPaymentNumberCopied(false), 1800)
-  }
-
   if (authChecking || catalogLoading) {
     return <main className="teo-checkout flex min-h-[60vh] items-center justify-center bg-[#f7f9fc] text-center">
       <style>{checkoutStyles}</style><div><div className="mx-auto h-9 w-9 animate-spin rounded-full border-4 border-slate-200 border-t-blue-600" />
@@ -344,14 +307,11 @@ function DigitalCheckoutPage() {
   const serviceName = getLocalizedServiceName(service, language)
   const groupName = getLocalizedGroupShortName(selectedGroup, language)
   const planLabel = getLocalizedPlanLabel(selectedPlan, language)
-  const category = getLocalizedCategory(service.category, language)
-  const fulfillmentType = selectedGroup.fulfillment.type
   const isSnapGift = service.slug === 'snapchat-plus' && selectedGroup.fulfillment.giftActivation === 'snapchat'
-  const fulfillmentLabel = isSnapGift ? t('تفعيل عن طريق هدية','Activation par cadeau') : getLocalizedFulfillmentLabel(fulfillmentType, language)
   const warning = getLocalizedFulfillmentWarning(service.slug, selectedGroup, language)
-  const instructions = (language==='ar'?selectedPlan.instructions_ar:selectedPlan.instructions_fr)?.trim() || (selectedGroup.instructions_enabled===false?'':getLocalizedFulfillmentInstructions(service.slug, selectedGroup, language) || (language==='ar'?service.instructions_ar:service.instructions_fr))
   const fields = isSnapGift ? [{id:'snapchat-username',label:t('اسم مستخدم Snapchat','Nom d’utilisateur Snapchat'),type:'text' as const,required:true,placeholder:'username'},{id:'snapchat-no-active',label:t('أؤكد عدم وجود اشتراك Snapchat+ نشط على حسابي','Je confirme que mon compte ne possède aucun abonnement Snapchat+ actif.'),type:'checkbox' as const,required:true}] : selectedGroup.fulfillment.customerFields
   const localizedFields = fields.map(field => getLocalizedCustomerField(service.slug, selectedGroup.id, field, language))
+  const deliveryHint = isSnapGift?'':checkoutDeliveryHint(selectedGroup.fulfillment.type,fields.map(f=>f.id),isArabic)
   const price = new Intl.NumberFormat(isArabic ? 'ar-MR-u-nu-latn' : 'fr-FR-u-nu-latn', {
     numberingSystem: 'latn', maximumFractionDigits: 2,
   }).format(quote?.total_mru ?? Number(selectedPlan.price))
@@ -359,6 +319,7 @@ function DigitalCheckoutPage() {
   const snapUsername = String(customerValues['snapchat-username'] ?? '').trim().replace(/^@/,'')
   const fieldsComplete = (!isSnapGift || (!!snapProfileFile && /^[A-Za-z0-9][A-Za-z0-9._-]{0,29}$/.test(snapUsername) && customerValues['snapchat-no-active']===true)) && fields.every(field => {
     const value = customerValues[field.id]
+    if (!validSocialField(field.id,value)) return false
     if (field.type === 'email' && typeof value === 'string' && value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())) return false
     return !field.required || (field.type === 'checkbox' ? value === true : typeof value === 'string' && value.trim().length > 0)
   })
@@ -382,11 +343,12 @@ function DigitalCheckoutPage() {
         return
       }
       if (auth.user.id !== authenticatedUserId) throw new Error(t('تغير الحساب. أعد فتح الطلب قبل المتابعة.', 'Le compte a changé. Rouvrez la commande avant de continuer.'))
+      await saveMissingCheckoutContact(auth.user,customerName,customerPhone)
       const valuesForOrder = { ...customerValues }
       if (isSnapGift) {
         if (!snapProfileFile) throw new Error(t('صورة الحساب مطلوبة','Capture du profil obligatoire'))
         const ext = snapProfileFile.type==='image/png'?'png':snapProfileFile.type==='image/webp'?'webp':'jpg'
-        const profilePath = `${auth.user.id}/${crypto.randomUUID()}.${ext}`
+        const profilePath = `${auth.user.id}/${checkoutRequestId()}.${ext}`
         const uploaded = await supabase.storage.from('teo-snapchat-profiles').upload(profilePath,snapProfileFile,{contentType:snapProfileFile.type,upsert:false})
         if (uploaded.error) throw new Error(uploaded.error.message)
         valuesForOrder['snapchat-profile-path'] = profilePath
@@ -501,77 +463,12 @@ function DigitalCheckoutPage() {
     } finally { submittingRef.current = false; setIsSubmitting(false) }
   }
 
-  const fulfillmentNotes: Record<string, string> = {
-    automatic_chat: t('بعد تأكيد الدفع، ستُفتح محادثة مع إدارة TEO STORE لإكمال طلبك.', "Après confirmation du paiement, une discussion avec l’administration TEO STORE permettra de terminer votre commande."),
-    account_credentials: t('بعد تأكيد الدفع، سيرسل لك TEO STORE معلومات الحساب الخاصة بالخدمة.', 'Après confirmation du paiement, TEO STORE vous transmettra les informations de votre compte.'),
-    activation_code: t('بعد تأكيد الدفع، سيرسل لك TEO STORE الكود أو المفتاح الرقمي مع التعليمات.', 'Après confirmation du paiement, TEO STORE vous transmettra votre code ou clé numérique avec les instructions.'),
-    activation_link: t('بعد تأكيد الدفع، سيتم تجهيز رابط التفعيل حسب الخطة.', 'Après confirmation du paiement, votre lien d’activation sera préparé selon la formule.'),
-    activation_code_or_link: t('بعد تأكيد الدفع، سيرسل لك TEO STORE كودًا أو رابط تفعيل حسب الخطة.', 'Après confirmation du paiement, TEO STORE vous transmettra un code ou un lien d’activation selon la formule.'),
-    customer_email: t('سيتم تنفيذ التفعيل باستخدام البريد الإلكتروني الذي أدخلته في هذا الطلب.', 'Votre activation sera effectuée à partir de l’adresse e-mail indiquée dans cette commande.'),
-    player_id_verification: t('بعد الدفع، سيتحقق TEO STORE من Player ID قبل تنفيذ الشحن.', 'Après paiement, TEO STORE vérifiera votre Player ID avant la recharge.'),
-  }
-  const paymentSteps = selectedPayment ? [
-    t(`افتح تطبيق ${selectedPayment.name} على هاتفك.`, `Ouvrez l’application ${selectedPayment.name} sur votre téléphone.`),
-    t('سجّل الدخول إلى حسابك.', 'Connectez-vous à votre compte.'),
-    t('اختر التحويل أو إرسال الأموال.', 'Choisissez le transfert ou l’envoi d’argent.'),
-    t(`أدخل بيانات المستفيد الخاصة بـ TEO STORE: ${selectedPayment.payment_number}.`, `Saisissez l’identifiant bénéficiaire TEO STORE : ${selectedPayment.payment_number}.`),
-    t(`أدخل مبلغ الطلب بالضبط: ${totalLabel}.`, `Saisissez exactement le montant : ${totalLabel}.`),
-    t('راجع رقم المستفيد والمبلغ جيدًا ثم أكد التحويل.', 'Vérifiez soigneusement le numéro et le montant puis confirmez le transfert.'),
-    t('بعد نجاح العملية، التقط صورة واضحة لإثبات الدفع.', 'Après le paiement, faites une capture d’écran claire de la transaction.'),
-    t('ارجع إلى TEO STORE، أدخل الرقم الذي دفعت منه، ارفع الصورة ثم أكد الطلب.', 'Revenez sur TEO STORE, indiquez le numéro utilisé, ajoutez la capture puis confirmez la commande.'),
-  ] : []
   const updateField = (id: string, value: string | boolean) => {
     setCustomerValues(previous => ({ ...previous, [id]: value }))
     setSubmissionError(null)
   }
 
-  return <main dir={isArabic ? 'rtl' : 'ltr'} className="teo-checkout min-h-screen bg-[#f7f9fc]">
-    <style>{checkoutStyles}</style>
-    <section className="border-b border-slate-200 bg-white">
-      <Container className="py-3">
-        <div className="flex min-w-0 items-center gap-2 overflow-hidden text-xs font-semibold text-slate-400 sm:text-xs">
-          <Link to="/services-numeriques">{t('الخدمات الرقمية', 'Services numériques')}</Link><span>/</span>
-          <Link className="truncate" to={`/services-numeriques/${service.slug}`}>{serviceName}</Link><span>/</span>
-          <span className="text-slate-700">{t('الطلب', 'Commande')}</span>
-        </div>
-      </Container>
-    </section>
-    <section className="py-5 sm:py-9 lg:py-12"><Container><div className="mx-auto max-w-6xl">
-      <div className="inline-flex items-center gap-2 rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-xs font-black text-blue-600">
-        <span className="h-1.5 w-1.5 rounded-full bg-blue-600" />{t('طلب رقمي', 'COMMANDE DIGITALE')}
-      </div>
-      <h1 className="mt-3 text-[26px] font-black tracking-tight text-slate-950 sm:text-3xl lg:text-4xl">{t('أكمل طلبك', 'Finalisez votre commande')}</h1>
-      <p className="mt-2 max-w-xl text-sm leading-5 text-slate-500 sm:text-sm">{t('أدخل معلوماتك، ادفع من تطبيقك، ثم ارفع إثبات الدفع.', 'Renseignez vos informations, payez depuis votre application puis ajoutez votre preuve de paiement.')}</p>
-      <div className="mt-5 grid grid-cols-3 gap-2" aria-label={t('مراحل الطلب', 'Étapes de commande')}>
-        {[[t('معلوماتك','Coordonnées'), Boolean(customerName.trim() && customerPhone.trim())], [t('الخدمة','Service'), fieldsComplete], [t('الدفع','Paiement'), Boolean(freeQuote || (selectedPayment && paymentSenderNumber.trim() && paymentProofFile))]].map(([label, done], index) => <div key={index} className="rounded-xl border border-slate-200 bg-white p-3 text-xs font-bold"><span className={done ? 'text-emerald-600' : 'text-blue-600'}>{done ? '✓' : index + 1}</span> {label}</div>)}
-      </div>
-      <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
-        <fieldset disabled={isSubmitting || uncertainSubmission} className="min-w-0 space-y-4">
-          <section className={panel}>
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#192638] font-black text-white">
-                <TeoPlanCover item={{service,group:selectedGroup,plan:selectedPlan}} language={language}/>
-              </div>
-              <div className="min-w-0"><p className={`${smallTitle} text-blue-600`}>{category}</p>
-                <h2 className="truncate text-sm font-black text-slate-950 sm:text-base">{serviceName}</h2>
-                <p className="text-xs text-slate-400">{groupName} · {planLabel}</p></div>
-              <p dir="ltr" className="ms-auto shrink-0 text-sm font-black text-blue-600">{totalLabel}</p>
-            </div>
-          </section>
-          <section className={panel}>
-            <SectionTitle number={1} title={t('معلوماتك', 'Vos informations')} subtitle={t('بيانات التواصل', 'Informations de contact')} />
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <label className="block text-xs font-black text-slate-600">{t('الاسم', 'Nom')} <span className="text-red-500">*</span>
-                <input className={inputClass} value={customerName} placeholder={t('اسمك', 'Votre nom')} onChange={e => { setCustomerName(e.target.value); setSubmissionError(null) }} />
-              </label>
-              <label className="block text-xs font-black text-slate-600">{t('الهاتف', 'Téléphone')} <span className="text-red-500">*</span>
-                <input dir="ltr" className={inputClass} type="tel" inputMode="tel" value={customerPhone} placeholder="+222 ..." onChange={e => { setCustomerPhone(e.target.value); setSubmissionError(null) }} />
-              </label>
-            </div>
-          </section>
-          <section className={panel}>
-            <SectionTitle number={2} title={t('معلومات الخدمة', 'Informations du service')} subtitle={fulfillmentLabel} />
-            {localizedFields.length > 0 ? <div className="mt-4 space-y-3">{localizedFields.map(field => {
+  const renderField = (field: typeof localizedFields[number]) => {
               const value = customerValues[field.id]
               if (field.type === 'checkbox') return <label key={field.id} className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <input type="checkbox" checked={value === true} onChange={e => updateField(field.id, e.target.checked)} />
@@ -579,24 +476,22 @@ function DigitalCheckoutPage() {
               </label>
               return <label key={field.id} className="block text-xs font-black text-slate-600">{field.label} {field.required && <span className="text-red-500">*</span>}
                 <input className={inputClass} type={field.type === 'email' ? 'email' : 'text'} value={typeof value === 'string' ? value : ''} placeholder={field.placeholder ?? ''} onChange={e => updateField(field.id, e.target.value)} />
+                {socialFieldError(field.id,value,isArabic)&&<small role="alert" className="mt-1 block text-rose-600">{socialFieldError(field.id,value,isArabic)}</small>}
                 {field.helpText && <small className="mt-1.5 block font-normal text-slate-400">{field.helpText}</small>}
               </label>
-            })}</div> : fulfillmentNotes[fulfillmentType] && <div className="mt-4 rounded-2xl border border-blue-100 bg-blue-50/60 p-4 text-xs leading-5 text-slate-600">{fulfillmentNotes[fulfillmentType]}</div>}
-            {isSnapGift && <div className="mt-3 space-y-2 rounded-xl border border-amber-300/50 p-3"><label className="block text-xs font-bold">{t('لقطة شاشة ملف Snapchat *','Capture du profil Snapchat *')}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={isSubmitting||uncertainSubmission} className="mt-2 block w-full text-xs" onChange={e=>{const f=e.currentTarget.files?.[0];setSnapProfileFile(null);if(f&&['image/png','image/jpeg','image/webp'].includes(f.type)&&f.size>0&&f.size<=5*1024*1024){setSnapProfileFile(f);setSubmissionError(null)}else if(f){setSubmissionError(t('صورة JPG أو PNG أو WEBP بحد أقصى 5 MB','Image JPG, PNG ou WEBP, 5 Mo maximum'));e.currentTarget.value=''}}}/></label>{snapProfileFile&&<p role="status" className="break-all text-xs font-bold text-emerald-600">✓ {snapProfileFile.name}</p>}<p className="text-xs">{t('ارفع صورة يظهر فيها اسم المستخدم فقط، دون محادثات أو بيانات حساسة. بعد الدفع اقبل طلب صداقتنا على Snapchat ثم فعّل الهدية. لا كلمة مرور أو رمز تحقق.','Importez une capture montrant votre nom d’utilisateur, sans messages privés ni données sensibles. Après paiement, acceptez notre demande d’ajout Snapchat puis activez le cadeau. Aucun mot de passe ni code de vérification.')}</p></div>}
-            {warning && <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-700"><strong>{t('مهم', 'Important')}</strong><p>{warning}</p></div>}
-            {instructions && <div className="mt-3 rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs leading-5 text-slate-600"><strong>{t('التعليمات', 'Instructions')}</strong><p className="whitespace-pre-wrap break-words">{instructions}</p></div>}
-          </section>
-          <section className={panel}>
-            <SectionTitle number={3} title={t('الدفع', 'Paiement')} subtitle={freeQuote ? t('كوبون مجاني صالح — لا يلزم دفع', 'Coupon gratuit valide — aucun paiement requis') : t('اختر تطبيق الدفع واتبع الخطوات', 'Choisissez votre application et suivez les étapes')} />
-            <section className="mt-4 space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-slate-800" aria-labelledby="digital-cancellation-terms-title">
-              <h3 id="digital-cancellation-terms-title" className="font-black">{t('شروط الإلغاء والاسترجاع', 'Conditions d’annulation et de remboursement')}</h3>
-              <p className="text-xs leading-5">{t('بمجرد بدء تجهيز طلبك، لا يمكنك إلغاؤه أو طلب استرجاع المبلغ لمجرد تغيير رأيك. تبقى حقوقك المتعلقة بالضمان وعدم التسليم والخدمة المعيبة محفوظة.', 'Dès le début de la préparation, vous ne pouvez plus annuler la commande ni demander un remboursement pour un simple changement d’avis. Vos droits liés à la garantie, à la non-livraison et à un service défectueux restent préservés.')}</p>
-              <label className="flex cursor-pointer items-start gap-2 text-xs font-bold leading-5">
-                <input type="checkbox" required disabled={isSubmitting || uncertainSubmission} checked={acceptedCancellationTerms} onChange={e => setAcceptedCancellationTerms(e.currentTarget.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-blue-600" />
-                <span>{t('قرأت الشروط وأوافق عليها (إلزامي).', 'J’ai lu et j’accepte ces conditions (obligatoire).')}</span>
-              </label>
-            </section>
-            <div className="mt-4 rounded-xl border border-slate-200 p-3 text-sm">
+              }
+  const contactReady = Boolean(customerName.trim() && customerPhone.trim())
+  const transferReady = contactReady && fieldsComplete && acceptedCancellationTerms
+  const nextHint = !contactReady ? t('أكمل بيانات التواصل.', 'Complétez vos coordonnées.') : !fieldsComplete ? t('أكمل البيانات المطلوبة للخدمة.', 'Complétez les informations du service.') : !acceptedCancellationTerms ? t('وافق على الشروط للمتابعة.', 'Acceptez les conditions pour continuer.') : !quoteReady ? t('انتظر تأكيد السعر.', 'Attendez la confirmation du prix.') : !selectedPayment ? t('اختر وسيلة الدفع.', 'Choisissez votre moyen de paiement.') : !paymentSenderNumber.trim() ? t('أدخل رقم المرسل.', 'Indiquez le numéro expéditeur.') : t('أضف إثبات الدفع.', 'Ajoutez le justificatif de paiement.')
+  return <main dir={isArabic?'rtl':'ltr'} className="teo-checkout min-h-[65vh] bg-[#f7f9fc] py-4 sm:py-7">
+    <style>{checkoutStyles}</style><Container><div className="mx-auto max-w-xl space-y-3">
+      <div className="flex items-center justify-between gap-3"><h1 className="text-xl font-black">{t('الدفع','Paiement')}</h1><Link to={`/services-numeriques/${service.slug}`} className="text-xs font-bold text-blue-600">{t('العودة للخدمة','Retour au service')}</Link></div>
+      <fieldset disabled={isSubmitting||uncertainSubmission} className="min-w-0 space-y-3">
+        <section className={panel+' space-y-3'}>
+          <div className="flex items-center gap-3"><div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-[#192638]"><TeoPlanCover item={{service,group:selectedGroup,plan:selectedPlan}} language={language}/></div><div className="min-w-0"><h2 className="break-words text-sm font-black">{serviceName}</h2><p className="text-xs opacity-70">{groupName} · {planLabel}</p></div></div>
+          <div className="flex items-center justify-between gap-3 border-t border-slate-200 pt-3"><span className="text-sm font-semibold">{t('الإجمالي','Total à payer')}</span><span dir="ltr" className="text-lg font-black text-blue-600">{quoteReady?totalLabel:'—'}</span></div>
+          {quoteReady&&quote&&quote.discount_mru>0&&<p className="text-xs text-emerald-600">{t('التخفيض','Réduction')} : {quote.discount_mru} MRU</p>}
+          {(quoteBusy||!quoteReady||quoteError||quote?.discount_type!=='flash_sale')&&<div className="space-y-2 border-t border-slate-200 pt-2">
               {quote?.checkout_enabled === false &&
   <p role="alert" className="mb-3 rounded-xl bg-amber-100 p-3 font-bold text-amber-900">
     {t(
@@ -607,92 +502,47 @@ function DigitalCheckoutPage() {
 }
 {quoteBusy && <p role="status">{t('جارٍ التحقق من السعر...', 'Vérification du prix…')}</p>}
               {!quoteBusy && !quoteReady && <><p role="alert">{t('تعذر تأكيد السعر. لا تدفع الآن.', 'Prix non confirmé. Ne payez pas maintenant.')}</p><button type="button" className="mt-2 font-bold text-blue-600" onClick={() => void applyCoupon(null)} disabled={Boolean(selectedPaymentCode)}>{t('إعادة المحاولة', 'Réessayer')}</button></>}
-              {quoteReady && quote?.checkout_enabled && quote.discount_type !== 'flash_sale' && <><label className="font-bold">{t('رمز التخفيض', 'Code promotionnel')}</label><div className="mt-2 flex gap-2"><input className={inputClass} maxLength={40} value={couponInput} disabled={Boolean(selectedPaymentCode) || quote.discount_type === 'flash_sale'} onChange={e => setCouponInput(e.target.value)} /><button type="button" className="rounded-xl bg-blue-600 px-3 text-white disabled:opacity-50" disabled={Boolean(selectedPaymentCode) || quoteBusy || quote.discount_type === 'flash_sale'} onClick={() => void applyCoupon(couponInput.trim().toUpperCase())}>{t('تطبيق', 'Appliquer')}</button></div>{appliedCoupon && <p className="mt-2 text-sm font-semibold text-emerald-600">{t('الكوبون المطبق', 'Code appliqué')} : {appliedCoupon}</p>}{appliedCoupon && <button type="button" disabled={Boolean(selectedPaymentCode)} className="mt-2 text-blue-600" onClick={() => void applyCoupon(null)}>{t('إزالة الكوبون', 'Retirer le code')}</button>}{quote.discount_mru > 0 && <p className="mt-2 font-bold text-emerald-600">{t('التخفيض', 'Réduction')} : {quote.discount_mru} MRU</p>}</>}
-              {quoteError && <p role="alert" className="mt-2 text-red-600">{checkoutCouponError(quoteError, t('ar','fr') === 'ar')}{isDatabaseId(planDatabaseId) && <span className="block text-xs opacity-80">{t('مرجع الباقة','Réf. offre')} : #{planDatabaseId.slice(0,8)}</span>}</p>}
-            </div>
-            {freeQuote ? <div role="status" className="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm font-bold text-emerald-800">{t('خصم 100% — إجمالي الطلب 0 MRU. لا تحول أي مبلغ ولا ترفع إثبات دفع.', 'Remise de 100 % — total 0 MRU. Aucun virement ni justificatif requis.')}</div> : paymentMethodsLoading ? <div className="mt-5 rounded-2xl bg-slate-50 p-5 text-center text-xs">{t('جارٍ تحميل وسائل الدفع...', 'Chargement des moyens de paiement...')}</div>
-              : paymentLoadError ? <div role="alert" className="mt-4 rounded-xl border border-amber-500/40 p-4 text-sm"><p>{t('تعذر التحقق من وسائل الدفع. لا تحول أي مبلغ الآن.', 'Impossible de vérifier les moyens de paiement. Ne faites aucun virement pour le moment.')}</p><button type="button" className="mt-2 font-bold text-blue-500" onClick={() => void loadPaymentMethods()}>{t('إعادة المحاولة','Réessayer')}</button></div>
-              : paymentChanged ? <div role="alert" className="mt-4 space-y-3 rounded-xl border border-amber-500/40 p-4 text-sm"><p>{t('تغيرت بيانات الدفع. إذا دفعت بالفعل، تواصل مع الدعم ولا تدفع مرة أخرى.', 'Les coordonnées de paiement ont changé. Si vous avez déjà payé, contactez le support sans repayer.')}</p><Link to="/assistance" className="block font-bold text-blue-500">{t('الدعم','Assistance')}</Link><button type="button" className="rounded-lg border border-slate-500 px-3 py-2 font-bold" onClick={() => { setPaymentChanged(false); setPaymentProofFile(null); setPaymentSenderNumber('') }}>{t('لم أدفع بعد — اختيار وسيلة دفع','Je n’ai pas encore payé — choisir un moyen')}</button></div>
-              : paymentMethods.length ? <div className="mt-4 grid grid-cols-4 gap-x-1 gap-y-3 sm:grid-cols-5 sm:gap-x-2">{paymentMethods.map(method => {
-                const selected = method.code === selectedPaymentCode
-                return <button type="button" key={method.id} aria-pressed={selected}
-                  className={`group relative min-w-0 rounded-lg px-0.5 py-1.5 text-center bg-transparent transition hover:bg-blue-500/5 focus-visible:ring-2 focus-visible:ring-blue-500`}
-                  disabled={!quoteReady} onClick={() => { if (!quoteReady) return; if (method.code !== selectedPaymentCode) { setPaymentProofFile(null); setPaymentSenderNumber('') }; paymentSnapshot.current = method; setSelectedPaymentCode(method.code); setPaymentNumberCopied(false); setSubmissionError(null) }}>
-                  <span className={`relative mx-auto flex h-8 w-8 items-center justify-center rounded-full ring-2 transition ${selected ? 'ring-blue-600' : 'ring-slate-300/70'}`} style={{ backgroundColor: '#ffffff' }}><span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full" style={{ color: '#0f172a' }}><PaymentLogo method={method} /></span>{selected && <span aria-hidden="true" className="absolute -end-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-blue-600 text-[10px] font-bold text-white ring-2 ring-white">✓</span>}</span>
-                  <span className="mt-1.5 block break-words text-[10px] leading-tight font-semibold sm:text-xs">{(isArabic ? method.name_ar : method.name_fr) || method.name}</span>
-                </button>
-              })}</div> : <div className="mt-4 rounded-2xl bg-amber-50 p-4 text-center text-xs text-amber-700">{t('لا توجد وسيلة دفع متاحة حاليًا.', 'Aucun moyen de paiement n’est disponible actuellement.')}</div>}
-            {!freeQuote && quoteReady && !paymentMethodsLoading && !paymentLoadError && !paymentChanged && selectedPayment && <div className="mt-5 space-y-4">
-              <div className="overflow-hidden rounded-[22px] bg-slate-950 text-white">
-                <div className="p-4 sm:p-5"><div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-2xl bg-white"><PaymentLogo method={selectedPayment} /></div>
-                  <div><p className={`${smallTitle} text-white/50`}>{t('طريقة الدفع', 'Paiement via')}</p><p className="mt-1 font-black">{selectedPayment.name}</p></div>
-                </div><p className="mt-4 text-xs leading-5 text-white/60">{(isArabic ? selectedPayment.instructions_ar : selectedPayment.instructions_fr)?.trim() ||
-                  t(`قم بتحويل مبلغ الطلب من تطبيق ${selectedPayment.name} إلى رقم TEO STORE ثم ارفع إثبات الدفع.`, `Effectuez le transfert depuis ${selectedPayment.name} vers le numéro TEO STORE puis ajoutez votre preuve de paiement.`)}</p></div>
-                {selectedPayment.beneficiary_name && <p className="px-4 pb-2 text-sm">{t('المستفيد', 'Bénéficiaire')}: {selectedPayment.beneficiary_name}</p>}{selectedPayment.payment_network && <p className="px-4 pb-2 text-sm">{t('الشبكة', 'Réseau')}: {selectedPayment.payment_network}</p>}{selectedPayment.qr_image_path && <SignedPaymentQr path={selectedPayment.qr_image_path} className="mx-auto mb-4 h-32 w-32 rounded-xl bg-white object-contain" />}
-                <div className="grid border-t border-white/10 sm:grid-cols-2">
-                  <div className="p-4"><p className={smallTitle}>{t('المبلغ المطلوب', 'Montant à envoyer')}</p><p dir="ltr" className="mt-2 text-xl font-black">{totalLabel}</p></div>
-                  <div className="p-4"><p className={smallTitle}>{(isArabic ? selectedPayment.receiver_label_ar : selectedPayment.receiver_label_fr) || t('بيانات المستفيد', 'Identifiant bénéficiaire')}</p><p dir="ltr" className="mt-2 break-all text-xl font-black">{selectedPayment.payment_number}</p></div>
-                </div>
-                <div className="border-t border-white/10 p-3"><button type="button" onClick={() => void copyPaymentNumber()} className={`h-11 w-full rounded-xl text-xs font-black ${paymentNumberCopied ? 'bg-emerald-500 text-white' : 'bg-white text-slate-950'}`}>
-                  {paymentNumberCopied ? t('تم نسخ الرقم ✓', 'Numéro copié ✓') : t('نسخ رقم المستفيد', 'Copier le numéro')}
-                </button></div>
-              </div>
-              <details className="rounded-[20px] border border-blue-100 bg-blue-50/50 p-4">
-                <summary className="cursor-pointer text-sm font-black">{t('كيف أدفع؟', 'Comment payer ?')}</summary><p className="text-xs text-slate-400">{t(`خطوات الدفع عبر ${selectedPayment.name}`, `Étapes de paiement avec ${selectedPayment.name}`)}</p>
-                <ol className="mt-4 space-y-3">{paymentSteps.map((step, index) => <li className="flex items-start gap-3 text-xs leading-5 text-slate-600" key={index}>
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white font-black text-blue-600">{index + 1}</span>{step}
-                </li>)}</ol>
-                <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">{t('تأكد من رقم المستفيد والمبلغ قبل تأكيد التحويل. لا ترسل مبلغًا إلى رقم آخر.', 'Vérifiez le numéro du bénéficiaire et le montant avant de confirmer. N’envoyez pas le paiement vers un autre numéro.')}</p>
-              </details>
-              <label className="block rounded-[20px] border border-slate-200 bg-slate-50 p-4 text-xs font-black">
-                {(isArabic ? selectedPayment.sender_label_ar : selectedPayment.sender_label_fr) || t('رقم المرسل أو مرجع التحويل', 'Identifiant expéditeur ou référence')} <span className="text-red-500">*</span>
-                <small className="mt-1 block font-normal text-slate-400">{t(`أدخل معرف المرسل أو مرجع التحويل عبر ${selectedPayment.name}.`, `Indiquez votre identifiant ou référence de transfert ${selectedPayment.name}.`)}</small>
-                <input dir="ltr" className={inputClass} type="text" value={paymentSenderNumber} onChange={e => { setPaymentSenderNumber(e.target.value); setSubmissionError(null) }} />
-              </label>
-              <div><p className="text-xs font-black">{t('إثبات الدفع', 'Preuve de paiement')} <span className="text-red-500">*</span></p>
-                <p className="mt-1 text-xs text-slate-400">{t('بعد نجاح الدفع، ارفع صورة واضحة تظهر عملية التحويل.', 'Après le paiement, ajoutez une capture d’écran claire de la transaction.')}</p>
-                <label className={`mt-3 flex min-h-[130px] cursor-pointer flex-col items-center justify-center rounded-[18px] border border-dashed p-4 text-center ${paymentProofFile ? 'border-emerald-300 bg-emerald-50' : 'border-slate-300 bg-slate-50'}`}>
-                  <input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp" onChange={handlePaymentProofChange} onClick={e => { e.currentTarget.value = '' }} />
-                  <span className={`flex h-11 w-11 items-center justify-center rounded-xl text-lg font-black shadow-sm ${paymentProofFile ? 'bg-emerald-500 text-white' : 'bg-white text-blue-600'}`}>{paymentProofFile ? '✓' : '↑'}</span>
-                  <span className="mt-3 max-w-[280px] truncate text-xs font-black">{paymentProofFile?.name || t('اضغط لاختيار صورة الدفع', 'Appuyez pour choisir la capture du paiement')}</span>
-                  <span className="mt-1 text-xs text-slate-400">JPG · PNG · WEBP · 5 MB max</span>
-                </label>
-                {paymentProofFile && proofPreview && <div className="mt-3 rounded-xl border border-slate-200 p-3">
-                  <img src={proofPreview} alt={t('معاينة إثبات الدفع','Aperçu de la preuve')} className="mx-auto max-h-64 max-w-full rounded-lg object-contain" />
-                  <div className="mt-2 flex items-center justify-between gap-2 text-xs"><span>{(paymentProofFile.size / 1024).toFixed(0)} KB</span><button type="button" className="font-bold text-red-600" onClick={() => setPaymentProofFile(null)}>{t('حذف الصورة','Supprimer la capture')}</button></div>
-                </div>}
-              </div>
+              {quoteReady && quote?.checkout_enabled && quote.discount_type !== 'flash_sale' && <details open={appliedCoupon||quoteError?true:undefined}><summary className="cursor-pointer text-sm font-semibold text-blue-600">{t('لديك كوبون؟', 'Vous avez un code promo ?')}</summary><div className="mt-2 text-xs opacity-70">{t('قبل اختيار طريقة الدفع', 'Avant de choisir le moyen de paiement')}</div><><div className="mt-2 flex gap-2"><input className={inputClass} placeholder={t('رمز التخفيض', 'Code promo')} aria-label={t('رمز التخفيض', 'Code promo')} maxLength={40} value={couponInput} disabled={Boolean(selectedPaymentCode) || quote.discount_type === 'flash_sale'} onChange={e => setCouponInput(e.target.value)} /><button type="button" className="rounded-xl bg-blue-600 px-3 text-white disabled:opacity-50" disabled={Boolean(selectedPaymentCode) || quoteBusy || quote.discount_type === 'flash_sale'} onClick={() => void applyCoupon(couponInput.trim().toUpperCase())}>{t('تطبيق', 'Appliquer')}</button></div>{appliedCoupon && <p className="mt-2 text-sm font-semibold text-emerald-600">{t('الكوبون المطبق', 'Code appliqué')} : {appliedCoupon}</p>}{appliedCoupon && <button type="button" disabled={Boolean(selectedPaymentCode)} className="mt-2 text-blue-600" onClick={() => void applyCoupon(null)}>{t('إزالة الكوبون', 'Retirer le code')}</button>}</></details>}
+              {quoteError && <p role="alert" className="mt-2 text-red-600">{checkoutCouponError(quoteError, t('ar','fr') === 'ar')}</p>}
+</div>}
+        </section>
+        <MissingCheckoutContact key={authenticatedUserId} ar={isArabic} name={customerName} phone={customerPhone} onName={setCustomerName} onPhone={setCustomerPhone} disabled={isSubmitting||uncertainSubmission}/>
+        {(localizedFields.length>0||isSnapGift||warning||deliveryHint)&&<section className={panel+' space-y-3'}><h2 className="text-sm font-bold">{t('بيانات الخدمة','Informations du service')}</h2>
+{deliveryHint&&<p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-600">{deliveryHint}</p>}{localizedFields.length > 0 && <div className="space-y-3">
+              {localizedFields.filter(field=>field.required).map(renderField)}
+              {localizedFields.some(field=>!field.required)&&<details><summary className="cursor-pointer text-xs font-semibold text-blue-600">{t('معلومات إضافية (اختيارية)','Informations facultatives')}</summary><div className="mt-2 space-y-3">{localizedFields.filter(field=>!field.required).map(renderField)}</div></details>}
             </div>}
-            {submissionError && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-bold text-red-600">{submissionError}</p>}
-          </section>
-        </fieldset>
-        <aside className="lg:sticky lg:top-24">
-          <div className="overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-sm">
-            <div className="border-b border-slate-100 p-5"><p className={`${smallTitle} text-blue-600`}>{t('ملخص الطلب', 'RÉCAPITULATIF')}</p>
-              <h2 className="mt-2 text-base font-black">{serviceName}</h2><p className="mt-1 text-xs text-slate-400">{groupName} · {planLabel}</p></div>
-            <div className="space-y-3 p-5">
-              {[[t('الخدمة', 'Service'), serviceName], [t('الخطة', 'Formule'), planLabel], [t('طريقة التسليم','Mode de livraison'), fulfillmentLabel]].map(([label, value]) => <div key={label} className="flex items-center justify-between gap-4 rounded-xl bg-slate-50 p-3 text-xs"><span className="text-slate-400">{label}</span><strong>{value}</strong></div>)}
-              {!freeQuote && selectedPayment && <div className="flex items-center gap-3 rounded-xl bg-emerald-50 p-3"><div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white"><PaymentLogo method={selectedPayment} /></div>
-                <div className="text-xs text-emerald-800"><p>{t('طريقة الدفع', 'Paiement')}</p><strong>{selectedPayment.name}</strong></div></div>}
-              {quoteReady && quote && quote.discount_mru > 0 && <div className="space-y-2 text-sm"><div className="flex justify-between"><span>{t('السعر الأصلي', 'Prix initial')}</span><del>{quote.original_price} MRU</del></div><div className="flex justify-between text-emerald-600"><span>{t('التخفيض', 'Réduction')}</span><strong>−{quote.discount_mru} MRU</strong></div></div>}
-              <div className="flex items-center justify-between gap-4 rounded-xl bg-slate-950 p-4 text-white"><span className={smallTitle}>{t('المبلغ المطلوب', 'Montant à payer')}</span><strong dir="ltr" className="text-lg">{totalLabel}</strong></div>
-              <button type="button" disabled={!canConfirmPayment} onClick={() => void handleSubmitOrder()} className="h-12 w-full rounded-[14px] bg-blue-600 text-xs font-black text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400">
-                {isSubmitting ? t('جارٍ إرسال الطلب...', 'Envoi en cours...') : freeQuote ? t('تأكيد الطلب المجاني', 'Confirmer ma commande gratuite') : t('إرسال الطلب للمراجعة', 'Envoyer la commande')}
-              </button>
-              {uncertainSubmission && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">{t('قد يكون الطلب قد سُجل. تحقق من طلباتك أو تواصل مع الدعم قبل إعادة المحاولة. لا تدفع مرة أخرى.', 'La commande a peut-être été enregistrée. Vérifiez vos commandes ou contactez le support avant de réessayer. Ne payez pas à nouveau.')}</p>}
-              {submissionError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-xs text-red-600">{submissionError}</p>}
-              {!isSubmitting && !uncertainSubmission && <p className={`text-center text-xs ${canConfirmPayment ? 'font-bold text-emerald-600' : 'text-slate-400'}`}>{canConfirmPayment ? t('كل شيء جاهز لإرسال الطلب ✓', 'Tout est prêt pour envoyer la commande ✓') : !acceptedCancellationTerms ? t('وافق على شروط الإلغاء والاسترجاع في قسم الدفع للمتابعة.', 'Acceptez les conditions d’annulation et de remboursement dans la section Paiement pour continuer.') : freeQuote ? t('أكمل معلومات الزبون والخدمة لتأكيد الطلب المجاني.', 'Complétez les informations client et service pour confirmer la commande gratuite.') : t('أكمل المعلومات واختر طريقة الدفع وارفع الإثبات لتفعيل الزر.', 'Complétez les informations, choisissez un moyen de paiement et ajoutez la preuve.')}</p>}
-            </div>
-          </div>
-          <div className="mt-4 rounded-[18px] border border-slate-200 bg-white p-4">
-            <p className={`${smallTitle} text-slate-400`}>{t('بعد إرسال الطلب', 'Après la commande')}</p>
-            <p className="mt-2 text-xs leading-5 text-slate-500">{t('سيظهر طلبك في حسابك وستتمكن من متابعة التحقق من الدفع وتجهيز الخدمة والتسليم داخل TEO STORE.', 'Votre commande apparaîtra dans votre compte. Vous pourrez suivre la vérification du paiement, le traitement et la livraison directement dans TEO STORE.')}</p>
-          </div>
-        </aside>
-      </div>
-    </div></Container></section>
-  </main>
+            {isSnapGift && <div className="mt-3 space-y-2 rounded-xl border border-amber-300/50 p-3"><label className="block text-xs font-bold">{t('لقطة شاشة ملف Snapchat *','Capture du profil Snapchat *')}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={isSubmitting||uncertainSubmission} className="mt-2 block w-full text-xs" onChange={e=>{const f=e.currentTarget.files?.[0];setSnapProfileFile(null);if(f&&['image/png','image/jpeg','image/webp'].includes(f.type)&&f.size>0&&f.size<=5*1024*1024){setSnapProfileFile(f);setSubmissionError(null)}else if(f){setSubmissionError(t('صورة JPG أو PNG أو WEBP بحد أقصى 5 MB','Image JPG, PNG ou WEBP, 5 Mo maximum'));e.currentTarget.value=''}}}/></label>{snapProfileFile&&<p role="status" className="break-all text-xs font-bold text-emerald-600">✓ {snapProfileFile.name}</p>}<p className="text-xs">{t('ارفع صورة يظهر فيها اسم المستخدم فقط، دون محادثات أو بيانات حساسة. بعد الدفع اقبل طلب صداقتنا على Snapchat ثم فعّل الهدية. لا كلمة مرور أو رمز تحقق.','Importez une capture montrant votre nom d’utilisateur, sans messages privés ni données sensibles. Après paiement, acceptez notre demande d’ajout Snapchat puis activez le cadeau. Aucun mot de passe ni code de vérification.')}</p></div>}
+            {warning && <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-700"><strong>{t('مهم', 'Important')}</strong><p>{warning}</p></div>}
+</section>}
+<section className={panel+' space-y-3'}><h2 className="text-sm font-bold">{t('وسيلة الدفع','Moyen de paiement')}</h2>
+            {freeQuote ? <div role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm font-bold text-emerald-800">{t('خصم 100% — إجمالي الطلب 0 MRU. لا تحول أي مبلغ ولا ترفع إثبات دفع.', 'Remise de 100 % — total 0 MRU. Aucun virement ni justificatif requis.')}</div> : paymentMethodsLoading ? <div className="rounded-2xl bg-slate-50 p-5 text-center text-xs">{t('جارٍ تحميل وسائل الدفع...', 'Chargement des moyens de paiement...')}</div>
+              : paymentLoadError ? <div role="alert" className="rounded-xl border border-amber-500/40 p-4 text-sm"><p>{t('تعذر التحقق من وسائل الدفع. لا تحول أي مبلغ الآن.', 'Impossible de vérifier les moyens de paiement. Ne faites aucun virement pour le moment.')}</p><button type="button" className="mt-2 font-bold text-blue-500" onClick={() => void loadPaymentMethods()}>{t('إعادة المحاولة','Réessayer')}</button></div>
+              : paymentChanged ? <div role="alert" className="mt-4 space-y-3 rounded-xl border border-amber-500/40 p-4 text-sm"><p>{t('تغيرت بيانات الدفع. إذا دفعت بالفعل، تواصل مع الدعم ولا تدفع مرة أخرى.', 'Les coordonnées de paiement ont changé. Si vous avez déjà payé, contactez le support sans repayer.')}</p><Link to="/assistance" className="block font-bold text-blue-500">{t('الدعم','Assistance')}</Link><button type="button" className="rounded-lg border border-slate-500 px-3 py-2 font-bold" onClick={() => { setPaymentChanged(false); setPaymentProofFile(null); setPaymentSenderNumber('') }}>{t('لم أدفع بعد — اختيار وسيلة دفع','Je n’ai pas encore payé — choisir un moyen')}</button></div>
+              : paymentMethods.length ? <SimplePaymentPicker ar={isArabic} methods={paymentMethods} selectedCode={selectedPaymentCode} disabled={!quoteReady} onChoose={method=>{
+                if(!quoteReady)return
+                if(method.code!==selectedPaymentCode){
+                  if(selectedPaymentCode&&(transferReady||paymentProofFile||paymentSenderNumber.trim())&&!window.confirm(t('إذا دفعت بالفعل، لا تغير وسيلة الدفع. هل أنت متأكد أنك لم تدفع؟','Si vous avez déjà payé, ne changez pas de moyen. Confirmez-vous ne pas avoir payé ?')))return
+                  setPaymentProofFile(null);setPaymentSenderNumber('')
+                }
+                paymentSnapshot.current=method;setSelectedPaymentCode(method.code);setSubmissionError(null)
+              }}/> : <div className="mt-4 rounded-2xl bg-amber-50 p-4 text-center text-xs text-amber-700">{t('لا توجد وسيلة دفع متاحة حاليًا.', 'Aucun moyen de paiement n’est disponible actuellement.')}</div>}
+            <SimpleConsent ar={isArabic} accepted={acceptedCancellationTerms} onChange={setAcceptedCancellationTerms} disabled={isSubmitting||uncertainSubmission}/>
+            {!freeQuote && quoteReady && !paymentMethodsLoading && !paymentLoadError && !paymentChanged && selectedPayment && transferReady && <div className="teo-simple-stack">
+              <SimpleTransfer ar={isArabic} method={selectedPayment} amount={totalLabel} disabled={isSubmitting||uncertainSubmission} onError={setSubmissionError}/>
+              <label className="teo-simple-field"><span>{(isArabic?selectedPayment.sender_label_ar:selectedPayment.sender_label_fr)||t('رقم المرسل','Numéro de l’expéditeur')}</span>
+                <input dir="ltr" className="teo-simple-input" inputMode={selectedPayment.payment_type==='phone_number'?'tel':'text'} autoComplete="off" type="text" maxLength={100} required value={paymentSenderNumber} onChange={e=>{setPaymentSenderNumber(e.target.value);setSubmissionError(null)}} placeholder={t('رقم الحساب الذي دفعت منه','Compte ayant effectué le transfert')}/>
+              </label>
+              <SimpleProof ar={isArabic} proof={paymentProofFile} onChange={handlePaymentProofChange} onRemove={()=>setPaymentProofFile(null)} disabled={isSubmitting||uncertainSubmission}/>
+            </div>}
+{!freeQuote&&selectedPayment&&<button type="button" className="text-xs font-semibold text-blue-600" onClick={()=>{if(!window.confirm(t('تأكد أنك لم تحول أي مبلغ قبل تغيير الطلب. هل تريد المتابعة؟','Vérifiez que vous n’avez effectué aucun transfert avant de modifier la commande. Continuer ?')))return;setSelectedPaymentCode('');paymentSnapshot.current=null;setPaymentSenderNumber('');setPaymentProofFile(null)}}>{t('تغيير الاختيار قبل الدفع','Modifier avant paiement')}</button>}
+        </section>
+      </fieldset>
+      {submissionError&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-xs font-bold text-red-600">{submissionError}</p>}
+      {uncertainSubmission&&<p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm">{t('قد يكون الطلب قد سُجل. تحقق من طلباتك أو تواصل مع الدعم قبل إعادة المحاولة. لا تدفع مرة أخرى.', 'La commande a peut-être été enregistrée. Vérifiez vos commandes ou contactez le support avant de réessayer. Ne payez pas à nouveau.')}</p>}
+      {!canConfirmPayment&&!isSubmitting&&!uncertainSubmission&&<p className="text-center text-xs opacity-80">{nextHint}</p>}
+      <button type="button" disabled={!canConfirmPayment} onClick={()=>void handleSubmitOrder()} className="h-12 w-full rounded-xl bg-blue-600 text-sm font-bold text-white disabled:opacity-40">{isSubmitting?t('جارٍ إرسال الطلب…','Envoi…'):freeQuote?t('تأكيد الطلب المجاني','Confirmer la commande gratuite'):t('إرسال الطلب','Envoyer la commande')}</button>
+      <p className="text-center text-xs opacity-75">{freeQuote?t('تابع الطلب من حسابك.','Suivez votre commande depuis votre compte.'):t('بعد تأكيد الدفع، تابع استلام الخدمة من طلباتك.','Après validation du paiement, retrouvez votre service dans Mes commandes.')}</p>
+    </div></Container></main>
 }
-
 export default DigitalCheckoutPage

@@ -1,8 +1,11 @@
+import AdminServiceLibrary from '../components/AdminServiceLibrary'
+import { isRetiredService, serviceCategory } from '../../home/pages/premiumCatalog'
+import { categoryTitle } from '../../home/pages/categoryTaxonomy'
+import CategoryPicker from '../../home/pages/CategoryPicker'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLanguage } from '../../../i18n/LanguageContext'
 import { supabase } from '../../../lib/supabase'
-import { serviceCatalog } from '../../digital-commerce/data/serviceCatalog'
 
 type Availability = 'available' | 'out_of_stock' | 'coming_soon'
 type Service = {
@@ -52,7 +55,7 @@ export default function AdminServicesPage() {
         supabase.from('service_logos').select('service_slug, logo_path'),
       ])
       if (result.error) throw result.error
-      setServices((result.data ?? []) as Service[])
+      setServices(((result.data ?? []) as Service[]).filter(s=>!isRetiredService(s)))
       setLoadFailed(false)
       if (!logoResult.error) {
         const next: Record<string, string> = {}
@@ -95,11 +98,11 @@ export default function AdminServicesPage() {
   }
   const current = useMemo(() => services.filter(s => !s.deleted_at), [services])
   const trash = useMemo(() => services.filter(s => Boolean(s.deleted_at)), [services])
-  const categories = [...new Set((tab === 'current' ? current : trash).map(s => s.category).filter(Boolean))].sort()
+  const categories = [...new Set((tab === 'current' ? current : trash).map(s => serviceCategory(s)))].sort()
   const visible = (() => {
     const q = query.trim().toLocaleLowerCase()
     return (tab === 'current' ? current : trash).filter(s =>
-      (!categoryFilter || s.category === categoryFilter) &&
+      (!categoryFilter || serviceCategory(s) === categoryFilter) &&
       (tab === 'trash' || availabilityFilter === 'all' || catalogStatus(s).ok === (availabilityFilter === 'ready')) &&
       (tab === 'trash' || statusFilter === 'all' || (statusFilter === 'active' ? s.active : !s.active)) &&
       (!q || [s.name, s.slug, s.name_ar ?? '', s.name_fr ?? '', s.category, s.description ?? ''].some(v => v.toLocaleLowerCase().includes(q)))
@@ -134,6 +137,7 @@ export default function AdminServicesPage() {
     if (!slug || !draft.name.trim() || !draft.category.trim()) {
       setMessage({ error: true, text: 'Slug, nom et catégorie sont obligatoires.' }); return
     }
+    if(isRetiredService({slug,name:draft.name,name_ar:draft.name_ar,name_fr:draft.name_fr})){setMessage({error:true,text:tr('Ce service est retiré du catalogue.','هذه الخدمة أزيلت من الكتالوج.')});return}
     setBusy('create')
     try {
       const { data, error } = await supabase.from('digital_services').insert({
@@ -148,19 +152,6 @@ export default function AdminServicesPage() {
       setMessage({ error: false, text: 'Service créé (désactivé). Configurez-le avant de l’activer.' })
     } catch (error) {
       setMessage({ error: true, text: error instanceof Error ? error.message : 'Création impossible.' })
-    } finally { setBusy(null) }
-  }
-
-  const importCatalog = async () => {
-    if (busy || loading || loadFailed || services.length || !window.confirm('Importer le catalogue local dans une base vide ?')) return
-    setBusy('import')
-    try {
-      const { error } = await supabase.rpc('import_digital_service_catalog', { p_catalog: serviceCatalog })
-      if (error) throw error
-      await load()
-      setMessage({ error: false, text: 'Catalogue importé.' })
-    } catch (error) {
-      setMessage({ error: true, text: error instanceof Error ? error.message : 'Import impossible.' })
     } finally { setBusy(null) }
   }
 
@@ -197,16 +188,16 @@ export default function AdminServicesPage() {
         <div className="mt-3 flex flex-wrap gap-2">
           <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Rechercher un service..." aria-label="Rechercher un service" className={`${inputClass} flex-1 sm:min-w-64`} />
           {tab === 'current' && <select value={statusFilter} onChange={e => setStatusFilter(e.target.value as 'all' | 'active' | 'inactive')} aria-label="Filtrer par activation" className={`${inputClass} sm:w-48`}><option value="all">Tous les états</option><option value="active">Activés</option><option value="inactive">Désactivés</option></select>}
-          <select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)} aria-label="Catégorie" className={`${inputClass} sm:w-48`}><option value="">{tr('Toutes les catégories','جميع التصنيفات')}</option>{categories.map(c => <option key={c} value={c}>{c}</option>)}</select>
+          <select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)} aria-label="Catégorie" className={`${inputClass} sm:w-48`}><option value="">{tr('Toutes les catégories','جميع التصنيفات')}</option>{categories.map(c => <option key={c} value={c}>{categoryTitle(c,ar)}</option>)}</select>
           {tab === 'current' && <select value={availabilityFilter} onChange={e => setAvailabilityFilter(e.target.value as 'all' | 'ready' | 'not_ready')} aria-label="Disponibilité du catalogue" className={`${inputClass} sm:w-56`}><option value="all">{tr('Toute disponibilité','جميع حالات التوفر')}</option><option value="ready">{tr('Catalogue disponible','متوفر في الكتالوج')}</option><option value="not_ready">{tr('À configurer / indisponible','يحتاج إعدادًا / غير متوفر')}</option></select>}
           <button type="button" className="rounded-xl border border-slate-200 px-3 py-2 text-xs" onClick={() => { setQuery(''); setCategoryFilter(''); setStatusFilter('all'); setAvailabilityFilter('all'); }}>{tr('Réinitialiser','إعادة ضبط')}</button>
         </div><p className="mt-2 text-xs text-slate-500">{visible.length} / {tab === 'current' ? current.length : trash.length}</p>
       </div>
 
+      {tab==='current'&&<AdminServiceLibrary ar={ar} services={services} disabled={loading||loadFailed||!!busy} onCreated={load}/>}
       {loading ? <div className="py-16 text-center text-sm text-slate-500">Chargement des services...</div> : visible.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-14 text-center text-sm text-slate-500">
           {tab === 'trash' ? 'La corbeille est vide.' : 'Aucun service correspondant.'}
-          {tab === 'current' && !loadFailed && services.length === 0 && <div className="mt-4"><button type="button" disabled={Boolean(busy)} onClick={() => void importCatalog()} className="rounded-xl bg-blue-600 px-4 py-2 font-semibold text-white disabled:opacity-50">Importer le catalogue initial</button></div>}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -215,7 +206,7 @@ export default function AdminServicesPage() {
               <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 text-base font-bold text-slate-500">
                 {logos[service.slug] ? <img src={logos[service.slug]} alt="" loading="lazy" className="h-full w-full object-contain" /> : service.name.slice(0, 2).toUpperCase()}
               </div>
-              <div className="min-w-0 flex-1"><h2 className="truncate text-sm font-bold text-slate-900" title={service.name}>{service.name}</h2><p className="truncate text-xs text-slate-500">{service.category}</p></div>
+              <div className="min-w-0 flex-1"><h2 className="truncate text-sm font-bold text-slate-900" title={service.name}>{service.name}</h2><p className="truncate text-xs text-slate-500">{categoryTitle(serviceCategory(service),ar)}</p></div>
               <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${service.deleted_at ? 'bg-slate-400' : service.active ? 'bg-emerald-500' : 'bg-amber-400'}`} title={service.deleted_at ? 'Corbeille' : service.active ? 'Activé' : 'Désactivé'} />
             </div>
             <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
@@ -239,7 +230,7 @@ export default function AdminServicesPage() {
           <label className="block text-sm text-slate-700">الاسم بالعربية<input dir="rtl" className={`${inputClass} mt-1`} value={draft.name_ar} onChange={e=>setDraft(d=>({...d,name_ar:e.target.value}))}/></label>
           <label className="block text-sm text-slate-700">Nom français<input className={`${inputClass} mt-1`} value={draft.name_fr} onChange={e=>setDraft(d=>({...d,name_fr:e.target.value}))}/></label>
           <label className="block text-sm text-slate-700">Slug (identifiant URL)<input className={`${inputClass} mt-1`} value={draft.slug} onChange={e => setDraft(d => ({ ...d, slug: e.target.value }))} placeholder="exemple-service" /></label>
-          <label className="block text-sm text-slate-700">Catégorie<input className={`${inputClass} mt-1`} value={draft.category} onChange={e => setDraft(d => ({ ...d, category: e.target.value }))} /></label>
+          <label className="block text-sm text-slate-700">{tr('Catégorie','التصنيف')}<CategoryPicker className={`${inputClass} mt-1`} service={draft} value={draft.category} arabic={ar} onChange={value=>setDraft(d=>({...d,category:value}))}/></label>
           <label className="block text-sm text-slate-700">Disponibilité<select className={`${inputClass} mt-1`} value={draft.availability} onChange={e => setDraft(d => ({ ...d, availability: e.target.value as Availability }))}><option value="available">Disponible</option><option value="out_of_stock">Rupture</option><option value="coming_soon">Bientôt</option></select></label>
           <label className="block text-sm text-slate-700">Description<textarea rows={3} className={`${inputClass} mt-1`} value={draft.description} onChange={e => setDraft(d => ({ ...d, description: e.target.value }))} /></label>
           <div className="flex justify-end gap-2"><button type="button" onClick={() => setCreateOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm">Annuler</button><button type="button" disabled={Boolean(busy)} onClick={() => void createService()} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy === 'create' ? 'Création...' : 'Créer'}</button></div>

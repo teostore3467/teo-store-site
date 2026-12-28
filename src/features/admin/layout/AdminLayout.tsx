@@ -1,14 +1,14 @@
-import ThemeSwitch from '../../../components/layout/ThemeSwitch'
+// TEO_TECH_V1
 import { useLanguage } from '../../../i18n/LanguageContext'
 import {
+  type CSSProperties,
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from 'react'
 import {
-  NavLink,
+  Link,
   Outlet,
   useLocation,
   useNavigate,
@@ -20,24 +20,21 @@ import {
   Star,
   Boxes,
   Layers,
-  Smartphone,
   Settings,
-  Menu,
-  X,
   LogOut,
-  ChevronDown,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Search,
   Headphones,
   Globe,
-  ExternalLink,
-  FileText,
-  RefreshCw,
+  Tag,
+  Wallet,
+  Truck,
   UserCircle,
+  ChevronRight,
+  ChevronLeft,
+  Users,
 } from 'lucide-react'
 import { supabase } from '../../../lib/supabase'
 import TeoAdminOrderBell from '../components/TeoAdminOrderBell'
+import './AdminSimpleShell.css'
 
 type AdminProfile = {
   email: string
@@ -46,17 +43,10 @@ type AdminProfile = {
 
 type NavigationItem = {
   label: string
-  description: string
   to: string
-  end?: boolean
+  matches?: string[]
   icon: typeof LayoutDashboard
   badge?: number
-}
-
-type NavigationGroup = {
-  key: string
-  label: string
-  items: NavigationItem[]
 }
 
 function AdminLayout() {
@@ -75,12 +65,33 @@ function AdminLayout() {
     useState<AdminProfile | null>(null)
 
   const [hasSession, setHasSession] = useState(false)
+  const [supportUserId, setSupportUserId] = useState('')
+  const [supportUnread, setSupportUnread] = useState({owner:'',count:0})
+  const supportBadge = supportUnread.owner===supportUserId ? supportUnread.count : 0
+  useEffect(()=>{
+    if(!supportUserId)return
+    let live=true, running=false, pending=false
+    async function update(){
+      if(!live)return
+      if(running){pending=true;return}
+      running=true
+      try{
+        const r=await supabase.from('teo_support_notifications').select('id',{count:'exact',head:true}).eq('user_id',supportUserId).eq('is_read',false)
+        if(live&&!r.error)setSupportUnread({owner:supportUserId,count:r.count??0})
+      }catch{/* Keep last successful count. */}
+      finally{running=false;if(live&&pending){pending=false;void update()}}
+    }
+    const channel=supabase.channel('teo-admin-support-badge-'+supportUserId).on('postgres_changes',{event:'*',schema:'public',table:'teo_support_notifications',filter:'user_id=eq.'+supportUserId},()=>void update()).subscribe()
+    const refresh=()=>void update()
+    void update()
+    const interval=window.setInterval(refresh,10000)
+    window.addEventListener('teo-support-read',refresh)
+    window.addEventListener('focus',refresh)
+    return()=>{live=false;window.clearInterval(interval);window.removeEventListener('teo-support-read',refresh);window.removeEventListener('focus',refresh);void supabase.removeChannel(channel)}
+  },[supportUserId])
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [isProfileOpen, setIsProfileOpen] = useState(false)
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [newReviewsCount, setNewReviewsCount] = useState(0)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [refreshing, setRefreshing] = useState(false)
 
   const [isOnline, setIsOnline] = useState(
     () => typeof navigator === 'undefined' || navigator.onLine,
@@ -89,16 +100,6 @@ function AdminLayout() {
   const [dark, setDark] = useState(
     () => document.documentElement.dataset.teoTheme === 'dark',
   )
-
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem('teo-admin-sidebar') === 'collapsed'
-    } catch {
-      return false
-    }
-  })
-
-  const [closedGroups, setClosedGroups] = useState<string[]>([])
 
   const [branding, setBranding] = useState({
     name: 'TEO STORE',
@@ -137,17 +138,6 @@ function AdminLayout() {
 
     return () => observer.disconnect()
   }, [])
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        'teo-admin-sidebar',
-        collapsed ? 'collapsed' : 'expanded',
-      )
-    } catch {
-      // Storage unavailable.
-    }
-  }, [collapsed])
 
   const loadBranding = useCallback(async () => {
     const { data, error } = await supabase
@@ -240,6 +230,7 @@ function AdminLayout() {
     const applyUser = (
       user:
         | {
+            id?: string
             email?: string
             user_metadata?: Record<string, unknown>
           }
@@ -249,6 +240,7 @@ function AdminLayout() {
       if (!mounted) return
 
       setHasSession(Boolean(user))
+      setSupportUserId(user?.id||'')
 
       if (!user) {
         setAdminProfile(null)
@@ -351,14 +343,12 @@ function AdminLayout() {
   }, [])
 
   useEffect(() => {
-    setIsMobileMenuOpen(false)
     setIsProfileOpen(false)
-    setSearchQuery('')
 
     if (hasSession) {
       void loadNewReviewsCount()
     }
-  }, [location.pathname, hasSession, loadNewReviewsCount])
+  }, [location.pathname, location.search, hasSession, loadNewReviewsCount])
 
   useEffect(() => {
     const outside = (event: MouseEvent) => {
@@ -372,8 +362,7 @@ function AdminLayout() {
 
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setIsMobileMenuOpen(false)
-        setIsProfileOpen(false)
+            setIsProfileOpen(false)
       }
     }
 
@@ -386,171 +375,51 @@ function AdminLayout() {
     }
   }, [])
 
-  useEffect(() => {
-    if (!isMobileMenuOpen) return
-
-    const previous = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-
-    const resize = () => {
-      if (window.innerWidth >= 1024) {
-        setIsMobileMenuOpen(false)
-      }
-    }
-
-    window.addEventListener('resize', resize)
-
-    return () => {
-      document.body.style.overflow = previous
-      window.removeEventListener('resize', resize)
-    }
-  }, [isMobileMenuOpen])
-
-  const groups: NavigationGroup[] = useMemo(
-    () => [
-      {
-        key: 'overview',
-        label: ar ? 'نظرة عامة' : 'Vue générale',
-        items: [
-          { label: 'TEO VISITOR CENTER', description: ar ? '\u0625\u062d\u0635\u0627\u0626\u064a\u0627\u062a \u0627\u0644\u0632\u0648\u0627\u0631' : 'Statistiques des visiteurs', to: '/admin/visitors', icon: LayoutDashboard },
-          {
-            label: ar ? 'لوحة القيادة' : 'Dashboard',
-            description: ar ? 'الإحصائيات العامة' : 'Vue générale',
-            to: '/admin',
-            end: true,
-            icon: LayoutDashboard,
-          },
-        ],
-      },
-      {
-        key: 'sales',
-        label: ar ? 'المبيعات والمالية' : 'Ventes & finances',
-        items: [
-          { label: 'TEO REQUEST', description: ar ? 'طلبات توفير الخدمات' : 'Demandes de services', to: '/admin/service-requests', icon: FileText },
-          { label: 'TEO CREATIVE STUDIO', description: ar ? 'التصاميم والجمعة وجدول النشر' : 'Création, vendredi et planning', to: '/admin/creative-studio', icon: FileText },
-          { label: 'TEO ADMIN PRO', description: ar ? 'المالية والتسويق والأنظمة الجديدة' : 'Finance, marketing et nouveaux modules', to: '/admin/pro', icon: LayoutDashboard },
-          {
-            label: ar ? 'الطلبات' : 'Commandes',
-            description: ar ? 'إدارة طلبات العملاء' : 'Suivi des commandes',
-            to: '/admin/orders',
-            icon: ShoppingBag,
-          },
-          {
-            label: ar ? 'المدفوعات' : 'Paiements',
-            description: ar ? 'مراجعة عمليات الدفع' : 'Contrôle des règlements',
-            to: '/admin/payments',
-            icon: CreditCard,
-          },
-        ],
-      },
-      {
-        key: 'catalog',
-        label: ar ? 'المنتجات والخدمات' : 'Catalogue',
-        items: [
-          {
-            label: ar ? 'الخدمات الرقمية' : 'Services',
-            description: ar ? 'إدارة المنتجات' : 'Catalogue numérique',
-            to: '/admin/services',
-            icon: Boxes,
-          },
-          {
-            label: ar ? 'الموردون' : 'Fournisseurs',
-            description: ar ? 'دليل روابط الموردين' : 'Annuaire des fournisseurs',
-            to: '/admin/suppliers',
-            icon: Boxes,
-          },
-          {
-            label: ar ? 'الباقات والأسعار' : 'Plans',
-            description: ar ? 'العروض والتسعير' : 'Offres et tarifs',
-            to: '/admin/plans',
-            icon: Layers,
-          },
-          {
-            label: 'eSIM',
-            description: ar ? 'الدول والباقات' : 'Pays et forfaits',
-            to: '/admin/esim',
-            icon: Smartphone,
-          },
-        ],
-      },
-      {
-        key: 'customers',
-        label: ar ? 'خدمة العملاء' : 'Relation client',
-        items: [
-          {
-            label: ar ? 'مركز الدعم' : 'Messagerie',
-            description: ar ? 'المحادثات والشكاوى' : 'Support client',
-            to: '/admin/support',
-            icon: Headphones,
-          },
-          {
-            label: ar ? 'التقييمات' : 'Avis',
-            description: ar ? 'تقييمات العملاء' : 'Évaluations des clients',
-            to: '/admin/store-reviews',
-            icon: Star,
-            badge: newReviewsCount,
-          },
-        ],
-      },
-      {
-        key: 'configuration',
-        label: ar ? 'إدارة الموقع' : 'Configuration',
-        items: [
-          {
-            label: ar ? 'المحتوى والسياسات' : 'Footer & contenu',
-            description: ar ? 'الصفحات والأسئلة الشائعة' : 'Pages et FAQ',
-            to: '/admin/footer',
-            icon: FileText,
-          },
-          {
-            label: ar ? 'الإعدادات' : 'Paramètres',
-            description: ar ? 'إعدادات المتجر' : 'Configuration du magasin',
-            to: '/admin/settings',
-            icon: Settings,
-          },
-        ],
-      },
-    ],
-    [ar, newReviewsCount],
-  )
-
-  const allItems = useMemo(
-    () => groups.flatMap(group => group.items),
-    [groups],
-  )
-
-  const activeItem = [...allItems]
-    .sort((a, b) => b.to.length - a.to.length)
-    .find(item =>
-      item.end
-        ? location.pathname === item.to
-        : location.pathname === item.to ||
-          location.pathname.startsWith(`${item.to}/`),
-    )
-
-  const pageTitle =
-    activeItem?.label ?? t('لوحة الإدارة', 'Administration')
-
-  const activeGroup = groups.find(group =>
-    group.items.some(item => item.to === activeItem?.to),
-  )
-
-  const filteredGroups = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase()
-
-    if (!query) return groups
-
-    return groups
-      .map(group => ({
-        ...group,
-        items: group.items.filter(item =>
-          `${group.label} ${item.label} ${item.description} ${item.to}`
-            .toLowerCase()
-            .includes(query),
-        ),
-      }))
-      .filter(group => group.items.length > 0)
-  }, [groups, searchQuery])
+  const groups: {id:string;label:string;icon:typeof LayoutDashboard;links:NavigationItem[];badge?:number}[] = [
+    {id:'home',label:t('الرئيسية','Accueil'),icon:LayoutDashboard,links:[
+      {label:t('الرئيسية','Accueil'),to:'/admin',icon:LayoutDashboard},
+    ]},
+    {id:'sales',label:t('الطلبات','Commandes'),icon:ShoppingBag,links:[
+      {label:t('الطلبات','Commandes'),to:'/admin/orders',icon:ShoppingBag},
+      {label:t('المدفوعات','Paiements'),to:'/admin/payments',icon:CreditCard},
+    ]},
+    {id:'catalogue',label:t('الخدمات','Services'),icon:Layers,links:[
+      {label:t('الخدمات','Services'),to:'/admin/services',icon:Layers},
+      {label:'TEO TECH',to:'/admin/tech',icon:Boxes},
+      {label:t('الباقات والأسعار','Forfaits'),to:'/admin/plans',icon:Tag},
+      {label:t('المخزون','Stock'),to:'/admin/stock',icon:Boxes},
+      {label:t('الموردون','Fournisseurs'),to:'/admin/suppliers',icon:Truck},
+    ]},
+    {id:'customers',label:t('الزبائن','Clients'),icon:Users,badge:supportBadge+newReviewsCount,links:[
+      {label:t('الزبائن','Clients'),to:'/admin/pro?section=clients',icon:Users},
+      {label:t('طلبات الخدمات','Demandes'),to:'/admin/service-requests',icon:Layers},
+      {label:t('المحادثات','Messages'),to:'/admin/support',icon:Headphones,badge:supportBadge},
+      {label:t('التقييمات','Avis'),to:'/admin/store-reviews',icon:Star,badge:newReviewsCount},
+    ]},
+    {id:'manage',label:t('الإعدادات','Paramètres'),icon:Settings,links:[
+      {label:t('الإعدادات','Paramètres'),to:'/admin/settings',icon:Settings},
+      {label:t('الكوبونات','Coupons'),to:'/admin/pro?section=coupons',icon:Tag},
+      {label:t('العروض','Promotions'),to:'/admin/pro?section=promotions',icon:Tag},
+      {label:t('المالية','Finance'),to:'/admin/pro?section=finance',icon:Wallet},
+      {label:t('المحتوى','Contenu'),to:'/admin/footer',icon:Layers},
+      {label:t('التحكم','Contrôle'),to:'/admin/pro?section=system',icon:Settings},
+    ]},
+  ]
+  const rawSection=new URLSearchParams(location.search).get('section')
+  const section=rawSection==='finance'||rawSection==='system'||rawSection==='clients'||rawSection==='coupons'?rawSection:'promotions'
+  const matchesPath=(route:string)=>location.pathname===route||location.pathname.startsWith(route+'/')
+  const isSelected=(item:NavigationItem)=>{
+    if(item.to==='/admin')return location.pathname==='/admin'
+    if(item.to.includes('?'))return location.pathname==='/admin/pro'&&('section='+section)===item.to.split('?')[1]
+    return matchesPath(item.to)||Boolean(item.matches?.some(matchesPath))
+  }
+  const activeGroup=groups.find(group=>group.links.some(isSelected))
+  const activeItem=activeGroup?.links.find(isSelected)
+  const pageTitle=location.pathname==='/admin/plans'?t('الباقات والأسعار','Forfaits et tarifs'):
+    location.pathname==='/admin/footer'?t('المحتوى والسياسات','Contenu et politiques'):
+    activeItem?.label??t('لوحة الإدارة','Administration')
+  const Arrow=ar?ChevronLeft:ChevronRight
+  const badge=(count?:number)=>(count??0)>0?<span className="teo-simple-badge" dir="ltr">{(count??0)>99?'99+':count}</span>:null
 
   const profileInitial =
     adminProfile?.name.trim().charAt(0).toUpperCase() || 'A'
@@ -571,29 +440,6 @@ function AdminLayout() {
     ? branding.darkLogo || branding.logo
     : branding.logo
 
-  const toggleGroup = (key: string) => {
-    setClosedGroups(current =>
-      current.includes(key)
-        ? current.filter(value => value !== key)
-        : [...current, key],
-    )
-  }
-
-  const handleRefresh = async () => {
-    if (refreshing) return
-
-    setRefreshing(true)
-
-    try {
-      await Promise.all([
-        loadBranding(),
-        hasSession ? loadNewReviewsCount() : Promise.resolve(),
-      ])
-    } finally {
-      setRefreshing(false)
-    }
-  }
-
   const handleLogout = async () => {
     if (isLoggingOut) return
 
@@ -605,8 +451,7 @@ function AdminLayout() {
       if (error) throw error
 
       setIsProfileOpen(false)
-      setIsMobileMenuOpen(false)
-
+  
       navigate('/admin/login', { replace: true })
     } catch (error) {
       console.error('Logout failed:', error)
@@ -622,209 +467,27 @@ function AdminLayout() {
     }
   }
 
-  const identity = (compact = false) => (
-    <div className="flex min-w-0 items-center gap-3">
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center">
-        {activeLogo && failedLogo !== activeLogo ? (
-          <img
-            src={activeLogo}
-            alt={branding.name}
-            className="h-full w-full object-contain"
-            onError={() => setFailedLogo(activeLogo)}
-          />
-        ) : (
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 text-xl font-black text-white">
-            T
-          </div>
-        )}
-      </div>
-
-      {!compact && (
-        <div className="min-w-0">
-          <p className="truncate text-base font-black">
-            {branding.name}
-          </p>
-          <p
-            className="mt-0.5 text-[10px] font-semibold"
-            style={{ color: colors.muted }}
-          >
-            {t('مركز إدارة المتجر', 'Admin Control Center')}
-          </p>
-        </div>
-      )}
-    </div>
+  const identity = (
+    <Link to="/admin" className="teo-simple-brand">
+      <span className="teo-simple-logo">
+        {activeLogo&&failedLogo!==activeLogo?<img src={activeLogo} alt="" onError={()=>setFailedLogo(activeLogo)}/>:<b>T</b>}
+      </span>
+      <span><strong>{branding.name}</strong><small>{t('لوحة التحكم','Administration')}</small></span>
+    </Link>
   )
-
-  const searchBox = (
-    <div
-      className="flex items-center gap-2 rounded-xl border px-3"
-      style={{
-        background: colors.soft,
-        borderColor: colors.border,
-      }}
-    >
-      <Search size={17} style={{ color: colors.muted }} />
-
-      <input
-        type="search"
-        value={searchQuery}
-        onChange={event => setSearchQuery(event.target.value)}
-        placeholder={t('ابحث عن قسم...', 'Rechercher un menu...')}
-        aria-label={t('البحث في القائمة', 'Rechercher un menu')}
-        className="h-11 min-w-0 flex-1 bg-transparent text-xs outline-none"
-        style={{ color: colors.text }}
-      />
-
-      {searchQuery && (
-        <button
-          type="button"
-          onClick={() => setSearchQuery('')}
-          aria-label={t('مسح البحث', 'Effacer')}
-        >
-          <X size={15} />
-        </button>
-      )}
-    </div>
+  const navigation = (mobile=false) => (
+    <nav aria-label={t('أقسام الإدارة','Espaces de gestion')} className={mobile?'teo-simple-bottom':'teo-simple-nav'}>
+      {groups.map(group=>{
+        const Icon=group.icon,active=activeGroup?.id===group.id
+        const selected=group.links.find(isSelected)
+        return <Link key={group.id} to={selected?location.pathname+location.search:group.links[0].to}
+          aria-current={active?'page':undefined} className="teo-simple-nav-link">
+          <span className="teo-simple-nav-icon"><Icon size={21} strokeWidth={1.9}/>{mobile&&badge(group.badge)}</span>
+          <span>{group.label}</span>{!mobile&&badge(group.badge)}
+        </Link>
+      })}
+    </nav>
   )
-
-  const navigation = (mobile = false) => {
-    const compact = collapsed && !mobile
-
-    return (
-      <nav
-        aria-label={t('قائمة الإدارة', 'Navigation administration')}
-        className="space-y-4"
-      >
-        {(compact ? groups : filteredGroups).map(group => {
-          const groupClosed =
-            !compact &&
-            !searchQuery &&
-            closedGroups.includes(group.key) &&
-            !group.items.some(item => item.to === activeItem?.to)
-
-          return (
-            <div key={group.key}>
-              {!compact && (
-                <button
-                  type="button"
-                  onClick={() => toggleGroup(group.key)}
-                  aria-expanded={!groupClosed}
-                  className="mb-2 flex w-full items-center justify-between gap-2 px-2 py-1 text-[11px] font-bold"
-                  style={{ color: colors.muted }}
-                >
-                  {group.label}
-                  <ChevronDown
-                    size={14}
-                    className={`transition-transform ${
-                      groupClosed ? '-rotate-90' : ''
-                    }`}
-                  />
-                </button>
-              )}
-
-              {!groupClosed && (
-                <div className="space-y-1">
-                  {group.items.map(item => {
-                    const ItemIcon = item.icon
-
-                    return (
-                      <NavLink
-                        key={item.to}
-                        to={item.to}
-                        end={item.end}
-                        title={item.label}
-                        onClick={() => {
-                          if (mobile) setIsMobileMenuOpen(false)
-                        }}
-                        className={({ isActive }) =>
-                          `relative flex min-h-[48px] items-center rounded-xl border transition-colors ${
-                            compact
-                              ? 'justify-center px-1 py-2'
-                              : 'gap-3 px-2.5 py-2'
-                          } ${
-                            isActive
-                              ? 'font-bold'
-                              : 'font-medium hover:opacity-80'
-                          }`
-                        }
-                        style={({ isActive }) => ({
-                          background: isActive
-                            ? colors.active
-                            : 'transparent',
-                          borderColor: isActive
-                            ? colors.border
-                            : 'transparent',
-                          color: isActive
-                            ? colors.blue
-                            : colors.text,
-                        })}
-                      >
-                        {({ isActive }) => (
-                          <>
-                            <span
-                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
-                              style={{
-                                background: isActive
-                                  ? '#2563eb'
-                                  : colors.soft,
-                                color: isActive
-                                  ? '#ffffff'
-                                  : colors.muted,
-                              }}
-                            >
-                              <ItemIcon size={18} strokeWidth={1.8} />
-                            </span>
-
-                            {!compact && (
-                              <span className="min-w-0 flex-1">
-                                <span className="block truncate text-[13px] font-bold">
-                                  {item.label}
-                                </span>
-                                <span
-                                  className="mt-0.5 block truncate text-[10px]"
-                                  style={{ color: colors.muted }}
-                                >
-                                  {item.description}
-                                </span>
-                              </span>
-                            )}
-
-                            {(item.badge ?? 0) > 0 && (
-                              <span
-                                dir="ltr"
-                                className={`flex min-h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-black text-white ${
-                                  compact
-                                    ? 'absolute -end-1 -top-1'
-                                    : ''
-                                }`}
-                              >
-                                {(item.badge ?? 0) > 99
-                                  ? '99+'
-                                  : item.badge}
-                              </span>
-                            )}
-                          </>
-                        )}
-                      </NavLink>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
-          )
-        })}
-
-        {!compact && filteredGroups.length === 0 && (
-          <p
-            className="px-3 py-6 text-center text-xs"
-            style={{ color: colors.muted }}
-          >
-            {t('لا توجد نتائج', 'Aucun résultat')}
-          </p>
-        )}
-      </nav>
-    )
-  }
 
   const profileAvatar = (
     <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-black text-white">
@@ -840,422 +503,55 @@ function AdminLayout() {
   )
 
   return (
-    <div
-      dir={ar ? 'rtl' : 'ltr'}
-      className="min-h-screen"
-      style={{
-        background: colors.background,
-        color: colors.text,
-      }}
-    >
-      <div className="flex min-h-screen">
-
-        {/* DESKTOP SIDEBAR */}
-
-        <aside
-          className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-e transition-[width] duration-200 lg:flex ${
-            collapsed ? 'w-[82px]' : 'w-[272px] xl:w-[286px]'
-          }`}
-          style={{
-            background: colors.surface,
-            borderColor: colors.border,
-          }}
-        >
-          <div
-            className={`flex min-h-[78px] items-center border-b ${
-              collapsed ? 'justify-center px-2' : 'px-4'
-            }`}
-            style={{ borderColor: colors.border }}
-          >
-            {identity(collapsed)}
-          </div>
-
-          <div className="p-3">
-            <button
-              type="button"
-              onClick={() => setCollapsed(value => !value)}
-              title={collapsed ? t('توسيع القائمة', 'Développer') : t('طي القائمة', 'Réduire')}
-              aria-label={collapsed ? t('توسيع القائمة', 'Développer') : t('طي القائمة', 'Réduire')}
-              className={`flex h-10 w-full items-center rounded-xl ${
-                collapsed ? 'justify-center' : 'gap-3 px-3'
-              }`}
-              style={{
-                background: colors.soft,
-                color: colors.muted,
-              }}
-            >
-              {collapsed
-                ? <PanelLeftOpen size={19} />
-                : <PanelLeftClose size={19} />}
-
-              {!collapsed && (
-                <span className="text-xs font-bold">
-                  {t('طي القائمة', 'Réduire le menu')}
-                </span>
-              )}
-            </button>
-
-            {!collapsed && (
-              <div className="mt-3">{searchBox}</div>
-            )}
-          </div>
-
-          <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-5">
-            {navigation()}
-          </div>
-
-          <div
-            className="space-y-2 border-t p-3"
-            style={{ borderColor: colors.border }}
-          >
-            <a
-              href="/"
-              target="_blank"
-              rel="noopener noreferrer"
-              title={t('عرض المتجر', 'Voir la boutique')}
-              className={`flex min-h-10 items-center rounded-xl ${
-                collapsed ? 'justify-center' : 'gap-3 px-3'
-              }`}
-              style={{
-                background: colors.soft,
-                color: colors.blue,
-              }}
-            >
-              <ExternalLink size={18} />
-
-              {!collapsed && (
-                <span className="text-xs font-bold">
-                  {t('عرض المتجر', 'Voir la boutique')}
-                </span>
-              )}
-            </a>
-
-            <button
-              type="button"
-              onClick={() => navigate('/admin/settings')}
-              title={t('حساب الإدارة', 'Compte administrateur')}
-              className={`flex w-full items-center rounded-xl py-2 ${
-                collapsed ? 'justify-center' : 'gap-3 px-2'
-              }`}
-            >
-              {profileAvatar}
-
-              {!collapsed && (
-                <span className="min-w-0 flex-1 text-start">
-                  <span className="block truncate text-xs font-black">
-                    {adminProfile?.name ?? t('المدير', 'Administrateur')}
-                  </span>
-                  <span
-                    className="mt-1 block truncate text-[10px]"
-                    style={{ color: colors.muted }}
-                  >
-                    {adminProfile?.email ?? connectionLabel}
-                  </span>
-                </span>
-              )}
-            </button>
-          </div>
-        </aside>
-
-        {/* MAIN CONTENT */}
-
-        <div className="min-w-0 flex-1">
-
-          {/* HEADER */}
-
-          <header
-            className="teo-themed-header sticky top-0 z-40 border-b"
-            style={{
-              background: colors.surface,
-              borderColor: colors.border,
-            }}
-          >
-            <div className="mx-auto flex min-h-[68px] max-w-[1800px] items-center justify-between gap-2 px-3 sm:px-5 lg:px-7">
-
-              <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-                <button
-                  type="button"
-                  onClick={() => setIsMobileMenuOpen(true)}
-                  aria-label={t('فتح القائمة', 'Ouvrir le menu')}
-                  aria-expanded={isMobileMenuOpen}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border lg:hidden"
-                  style={{
-                    background: colors.soft,
-                    borderColor: colors.border,
-                  }}
-                >
-                  <Menu size={21} />
-                </button>
-
-                <div className="min-w-0">
-                  <p
-                    className="truncate text-[10px] font-bold"
-                    style={{ color: colors.blue }}
-                  >
-                    {activeGroup?.label ?? 'ADMIN'}
-                  </p>
-
-                  <h1 className="mt-0.5 truncate text-sm font-black sm:text-lg">
-                    {pageTitle}
-                  </h1>
-                </div>
-              </div>
-
-              <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-
-                <span
-                  title={connectionLabel}
-                  className="hidden items-center gap-2 rounded-full px-3 py-2 text-[11px] font-semibold xl:flex"
-                  style={{
-                    background: colors.soft,
-                    color: colors.muted,
-                  }}
-                >
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ background: connectionColor }}
-                  />
-                  {connectionLabel}
-                </span>
-
-                <button
-                  type="button"
-                  onClick={() => void handleRefresh()}
-                  disabled={refreshing}
-                  title={t('تحديث بيانات القائمة', 'Actualiser le menu')}
-                  aria-label={t('تحديث بيانات القائمة', 'Actualiser le menu')}
-                  className="hidden h-10 w-10 items-center justify-center rounded-xl border sm:flex"
-                  style={{
-                    background: colors.soft,
-                    borderColor: colors.border,
-                  }}
-                >
-                  <RefreshCw
-                    size={17}
-                    className={refreshing ? 'animate-spin' : ''}
-                  />
-                </button>
-
-                <ThemeSwitch arabic={ar} />
-
-                <button
-                  type="button"
-                  onClick={toggleLanguage}
-                  aria-label={t('اللغة الفرنسية', 'Langue arabe')}
-                  className="flex h-10 min-w-9 items-center justify-center rounded-xl border px-2 text-xs font-black"
-                  style={{
-                    background: colors.soft,
-                    borderColor: colors.border,
-                  }}
-                >
-                  {ar ? 'FR' : 'AR'}
-                </button>
-
-                {hasSession && <TeoAdminOrderBell ar={ar} newReviewsCount={newReviewsCount} />}
-
-                <div ref={profileMenuRef} className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setIsProfileOpen(value => !value)}
-                    aria-label={t('حساب المدير', 'Compte administrateur')}
-                    aria-expanded={isProfileOpen}
-                  >
-                    {profileAvatar}
-                  </button>
-
-                  {isProfileOpen && (
-                    <div
-                      className="absolute end-0 top-[calc(100%+12px)] z-[70] w-[min(280px,calc(100vw-24px))] rounded-2xl border p-2 shadow-2xl"
-                      style={{
-                        background: colors.surface,
-                        borderColor: colors.border,
-                      }}
-                    >
-                      <div
-                        className="rounded-xl p-4"
-                        style={{ background: colors.soft }}
-                      >
-                        <div className="flex items-center gap-3">
-                          {profileAvatar}
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-black">
-                              {adminProfile?.name ?? t('المدير', 'Administrateur')}
-                            </p>
-                            <p
-                              dir="ltr"
-                              className="mt-1 truncate text-xs"
-                              style={{ color: colors.muted }}
-                            >
-                              {adminProfile?.email ?? branding.name}
-                            </p>
-                          </div>
-                        </div>
-
-                        <p
-                          className="mt-3 text-xs"
-                          style={{ color: connectionColor }}
-                        >
-                          {connectionLabel}
-                        </p>
-                      </div>
-
-                      <NavLink
-                        to="/admin/settings"
-                        onClick={() => setIsProfileOpen(false)}
-                        className="mt-2 flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold"
-                      >
-                        <UserCircle size={18} />
-                        {t('إعدادات الإدارة', 'Paramètres')}
-                      </NavLink>
-
-                      <a
-                        href="/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold"
-                      >
-                        <Globe size={18} />
-                        {t('زيارة المتجر', 'Voir la boutique')}
-                      </a>
-
-                      <button
-                        type="button"
-                        onClick={() => void handleLogout()}
-                        disabled={isLoggingOut}
-                        className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-start text-sm font-bold text-rose-500 disabled:opacity-50"
-                      >
-                        <LogOut size={18} />
-                        {isLoggingOut
-                          ? t('جارٍ تسجيل الخروج...', 'Déconnexion...')
-                          : t('تسجيل الخروج', 'Déconnexion')}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </header>
-
-          {!isOnline && (
-            <div className="bg-amber-100 px-4 py-2 text-center text-xs font-bold text-amber-800">
-              {t(
-                'انقطع الاتصال بالإنترنت. تحقق من الشبكة.',
-                'Connexion Internet interrompue. Vérifiez votre réseau.',
-              )}
-            </div>
-          )}
-
-          {/* ACTIVE ADMIN PAGE */}
-
-          <main className="min-w-0 px-3 pb-10 pt-4 sm:px-5 lg:px-7 lg:pt-6">
-            <div className="mx-auto w-full min-w-0 max-w-[1700px]">
-              <Outlet />
-            </div>
-          </main>
+    <div dir={ar?'rtl':'ltr'} className="teo-simple-shell" style={{
+      '--shell-bg':colors.background,'--shell-surface':colors.surface,
+      '--shell-soft':colors.soft,'--shell-line':colors.border,
+      '--shell-ink':colors.text,'--shell-muted':colors.muted,
+      '--shell-active':colors.active,'--shell-blue':colors.blue,
+    } as CSSProperties}>
+      <aside className="teo-simple-sidebar">
+        {identity}
+        {navigation()}
+        <div className="teo-simple-sidebar-footer">
+          <a href="/" target="_blank" rel="noopener noreferrer"><Globe size={19}/>{t('عرض المتجر','Voir la boutique')}<Arrow size={16}/></a>
         </div>
+      </aside>
+      <div className="teo-simple-content">
+        <header className="teo-simple-header">
+          <div className="teo-simple-heading">
+            <Link to="/admin" className="teo-simple-mobile-logo" aria-label={t('الرئيسية','Accueil')}>{activeLogo&&failedLogo!==activeLogo?<img src={activeLogo} alt="" onError={()=>setFailedLogo(activeLogo)}/>:<b>T</b>}</Link>
+            <h1>{pageTitle}</h1>
+          </div>
+          <div className="teo-simple-controls">
+            {hasSession&&<TeoAdminOrderBell ar={ar} newReviewsCount={newReviewsCount}/>}
+            <div ref={profileMenuRef} className="relative">
+              <button type="button" className="teo-simple-profile-button" aria-label={t('حساب المدير','Compte administrateur')} aria-expanded={isProfileOpen} onClick={()=>setIsProfileOpen(v=>!v)}>{profileAvatar}</button>
+              {isProfileOpen&&<div className="teo-simple-profile-menu">
+                <div className="teo-simple-account">
+                  {profileAvatar}<div><strong>{adminProfile?.name??t('المدير','Administrateur')}</strong><small dir="ltr">{adminProfile?.email??branding.name}</small><small style={{color:connectionColor}}>{connectionLabel}</small></div>
+                </div>
+                <button className="teo-simple-menu-row" type="button" onClick={toggleLanguage}><Globe size={19}/>{t('اللغة الفرنسية','Langue arabe')}<b>{ar?'FR':'AR'}</b></button>
+                <Link className="teo-simple-menu-row" to="/admin/settings" onClick={()=>setIsProfileOpen(false)}><UserCircle size={19}/>{t('الإعدادات','Paramètres')}</Link>
+                <a className="teo-simple-menu-row" href="/" target="_blank" rel="noopener noreferrer"><Globe size={19}/>{t('زيارة المتجر','Voir la boutique')}</a>
+                <button type="button" className="teo-simple-menu-row teo-simple-logout" disabled={isLoggingOut} onClick={()=>void handleLogout()}><LogOut size={19}/>{isLoggingOut?t('جارٍ تسجيل الخروج…','Déconnexion…'):t('تسجيل الخروج','Déconnexion')}</button>
+              </div>}
+            </div>
+          </div>
+        </header>
+        {!isOnline&&<p className="teo-simple-offline" role="alert">{t('انقطع الاتصال بالإنترنت','Connexion Internet interrompue')}</p>}
+        <main className="teo-simple-main">
+          {activeGroup&&activeGroup.links.length>1&&
+            <nav className="teo-simple-subnav" aria-label={activeGroup.label}>
+              {activeGroup.links.map(item=>{
+                const Icon=item.icon
+                return <Link key={item.to} to={item.to} aria-current={isSelected(item)?'page':undefined}><Icon size={17}/><span>{item.label}</span>{badge(item.badge)}</Link>
+              })}
+            </nav>}
+          {!activeGroup&&<Link to="/admin" className="teo-simple-back">{t('العودة إلى الرئيسية','Retour à l’accueil')}</Link>}
+          <Outlet/>
+        </main>
       </div>
-
-      {/* MOBILE SIDEBAR */}
-
-      {isMobileMenuOpen && (
-        <div className="fixed inset-0 z-[100] lg:hidden">
-
-          <button
-            type="button"
-            aria-label={t('إغلاق القائمة', 'Fermer le menu')}
-            onClick={() => setIsMobileMenuOpen(false)}
-            className="absolute inset-0 bg-slate-950/60"
-          />
-
-          <aside
-            role="dialog"
-            aria-modal="true"
-            aria-label={t('قائمة الإدارة', 'Menu administration')}
-            className="absolute inset-y-0 start-0 flex w-[min(88vw,340px)] flex-col shadow-2xl"
-            style={{
-              background: colors.surface,
-              color: colors.text,
-            }}
-          >
-            <div
-              className="flex items-center justify-between gap-2 border-b p-4"
-              style={{ borderColor: colors.border }}
-            >
-              {identity()}
-
-              <button
-                type="button"
-                onClick={() => setIsMobileMenuOpen(false)}
-                aria-label={t('إغلاق', 'Fermer')}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-                style={{ background: colors.soft }}
-              >
-                <X size={21} />
-              </button>
-            </div>
-
-            <div className="p-3">{searchBox}</div>
-
-            <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-5">
-              {navigation(true)}
-            </div>
-
-            <div
-              className="space-y-3 border-t p-3"
-              style={{
-                borderColor: colors.border,
-                paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
-              }}
-            >
-              <div
-                className="flex items-center gap-3 rounded-xl p-3"
-                style={{ background: colors.soft }}
-              >
-                {profileAvatar}
-
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-black">
-                    {adminProfile?.name ?? t('المدير', 'Administrateur')}
-                  </p>
-
-                  <p
-                    className="mt-1 text-xs"
-                    style={{ color: colors.muted }}
-                  >
-                    {connectionLabel}
-                  </p>
-                </div>
-              </div>
-
-              <a
-                href="/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-bold"
-                style={{
-                  background: colors.soft,
-                  color: colors.blue,
-                }}
-              >
-                <ExternalLink size={17} />
-                {t('زيارة المتجر', 'Voir la boutique')}
-              </a>
-
-              <button
-                type="button"
-                disabled={isLoggingOut}
-                onClick={() => void handleLogout()}
-                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-rose-600/10 text-sm font-black text-rose-500 disabled:opacity-50"
-              >
-                <LogOut size={18} />
-                {isLoggingOut
-                  ? t('جارٍ تسجيل الخروج...', 'Déconnexion...')
-                  : t('تسجيل الخروج', 'Déconnexion')}
-              </button>
-            </div>
-          </aside>
-        </div>
-      )}
+      {navigation(true)}
     </div>
   )
 }

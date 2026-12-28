@@ -1,3 +1,4 @@
+import { isRetiredService } from '../../home/pages/premiumCatalog'
 import { supabase } from '../../../lib/supabase'
 
 import {
@@ -11,6 +12,7 @@ import type {
 } from '../types/serviceFulfillment'
 
 export type PublicServicePlan = ServicePlan & {
+  image_url?: string | null
   databaseId?: string
   description_ar?: string | null
   description_fr?: string | null
@@ -89,6 +91,7 @@ type GroupRow = {
 }
 
 type PlanRow = {
+  image_url?: string | null
   description_ar?: string | null
   description_fr?: string | null
   instructions_ar?: string | null
@@ -130,7 +133,7 @@ function mapCatalog(
   for (const plan of plans) {
     const parsedPrice = Number(plan.price)
 
-    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+    if (!Number.isFinite(parsedPrice) || parsedPrice <= 0 || plan.currency !== 'MRU') {
       console.warn('Invalid service plan price:', plan.id)
       continue
     }
@@ -140,6 +143,7 @@ function mapCatalog(
     current.push({
       id: plan.plan_key,
       databaseId: plan.id,
+      image_url: plan.image_url,
       description_ar: plan.description_ar,
       description_fr: plan.description_fr,
       instructions_ar: plan.instructions_ar,
@@ -165,6 +169,7 @@ function mapCatalog(
   const groupsByService = new Map<string, PublicServiceGroup[]>()
 
   for (const group of groups) {
+    if (!plansByGroup.get(group.id)?.length) continue
     const current = groupsByService.get(group.service_id) ?? []
 
     current.push({
@@ -188,7 +193,7 @@ function mapCatalog(
     groupsByService.set(group.service_id, current)
   }
 
-  return services.map((service) => ({
+  return services.filter(service=>groupsByService.get(service.id)?.length).map((service) => ({
     databaseId: service.id,
     slug: service.slug,
     name_ar: service.name_ar, name_fr: service.name_fr, image_url: service.image_url,
@@ -209,16 +214,22 @@ function mapCatalog(
 
 let catalogInFlight: Promise<PublicServiceCatalogItem[]> | null = null
 
-export function fetchPublicServiceCatalog(): Promise<PublicServiceCatalogItem[]> {
+export function fetchPublicCatalogStrict(): Promise<PublicServiceCatalogItem[]> {
   if (!catalogInFlight) {
     catalogInFlight = loadPublicServiceCatalog().finally(() => { catalogInFlight = null })
   }
   return catalogInFlight
 }
 
-async function loadPublicServiceCatalog(): Promise<PublicServiceCatalogItem[]> {
+// Preserve the existing contract for the cart and checkout. Browsing uses the
+// strict request to distinguish a legitimate empty catalog from a failed fetch.
+export function fetchPublicServiceCatalog(): Promise<PublicServiceCatalogItem[]> {
+  return fetchPublicCatalogStrict().catch(()=>[])
+}
+
+async function loadPublicServiceCatalog(detailSlug?:string): Promise<PublicServiceCatalogItem[]> {
   try {
-    const servicesResult = await supabase
+    const servicesQuery = supabase
       .from('digital_services')
       .select(`
         id,
@@ -239,14 +250,14 @@ async function loadPublicServiceCatalog(): Promise<PublicServiceCatalogItem[]> {
       `)
       .eq('active', true)
       .is('deleted_at', null)
-      .order('sort_order', { ascending: true })
+    const servicesResult = await (detailSlug ? servicesQuery.eq('slug', detailSlug) : servicesQuery).order('sort_order', { ascending: true })
 
     if (servicesResult.error) {
       console.error('Unable to load digital_services:', servicesResult.error)
-      return []
+      throw servicesResult.error
     }
 
-    const services = (servicesResult.data ?? []) as ServiceRow[]
+    const services = ((servicesResult.data ?? []) as ServiceRow[]).filter(s=>!isRetiredService(s))
 
     if (services.length === 0) {
       return []
@@ -279,7 +290,7 @@ async function loadPublicServiceCatalog(): Promise<PublicServiceCatalogItem[]> {
         'Unable to load digital_service_groups:',
         groupsResult.error,
       )
-      return []
+      throw groupsResult.error
     }
 
     const groups = (groupsResult.data ?? []) as GroupRow[]
@@ -290,12 +301,13 @@ async function loadPublicServiceCatalog(): Promise<PublicServiceCatalogItem[]> {
 
     const groupIds = groups.map((group) => group.id)
 
-    const plansResult = await supabase
+    const queryPlans = (includeImage: boolean) => supabase
       .from('digital_service_plans')
-      .select(`
+      .select<string>(`
         id,
         group_id,
         plan_key,
+        ${includeImage ? "image_url," : ""}
         label_ar, label_fr, old_price, duration_value, duration_unit,
         description_ar, description_fr, instructions_ar, instructions_fr,
         label,
@@ -313,20 +325,22 @@ async function loadPublicServiceCatalog(): Promise<PublicServiceCatalogItem[]> {
       .eq('active', true)
       .order('sort_order', { ascending: true })
 
+    let plansResult = await queryPlans(true)
+    if (plansResult.error && ["42703","PGRST204"].includes(plansResult.error.code) && plansResult.error.message.includes("image_url")) plansResult = await queryPlans(false)
     if (plansResult.error) {
       console.error(
         'Unable to load digital_service_plans:',
         plansResult.error,
       )
-      return []
+      throw plansResult.error
     }
 
-    const plans = (plansResult.data ?? []) as PlanRow[]
+    const plans = (plansResult.data ?? []) as unknown as PlanRow[]
 
     return mapCatalog(services, groups, plans)
   } catch (error) {
     console.error('Unable to load public service catalog:', error)
-    return []
+    throw error
   }
 }
 
@@ -399,4 +413,16 @@ export async function fetchPublicServiceReviews(
     console.error('Unable to load digital service reviews:', error)
     return []
   }
+}
+// TEO_DETAIL_SCOPED_V3 — fresh request scoped to one service; deduplicates concurrent detail mounts.
+const detailRequests=new Map<string,Promise<PublicServiceCatalogItem|null>>()
+export function fetchPublicServiceForDetails(slug:string):Promise<PublicServiceCatalogItem|null>{
+ const exact=slug.trim()
+ if(!exact)return Promise.resolve(null)
+ const running=detailRequests.get(exact)
+ if(running)return running
+ const existing=catalogInFlight
+ const pending=(existing??loadPublicServiceCatalog(exact)).then(items=>items.find(s=>s.slug.trim().toLowerCase()===exact.toLowerCase())??(existing?null:fetchPublicServiceBySlug(exact))).finally(()=>{detailRequests.delete(exact)})
+ detailRequests.set(exact,pending)
+ return pending
 }

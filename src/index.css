@@ -320,3 +320,87 @@ html[data-teo-theme="dark"] :is(button,a,input,select,textarea,summary):focus-vi
 /* V10 final pass: match native controls and browser scrolling to the permanent dark theme. */
 html[data-teo-theme="dark"] { color-scheme: dark; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto !important; } }
+
+
+/* TEO_SERVICE_HEADING_THEME_V1_START
+   Service details header only, compatible with both original ServiceLogo and
+   PremiumServiceArt variants. Preserve the uploaded logos and catalog cards. */
+.teo-offers-heading {
+  --teo-heading-logo-surface: #e8eef6;
+  --teo-heading-logo-border: #dbe3ef;
+  --teo-heading-logo-ink: #111827;
+  --teo-heading-logo-mono: brightness(0);
+}
+html[data-teo-theme="dark"] .teo-offers-heading {
+  --teo-heading-logo-surface: #192638;
+  --teo-heading-logo-border: #26374b;
+  --teo-heading-logo-ink: #ffffff;
+  --teo-heading-logo-mono: brightness(0) invert(1);
+}
+html[data-teo-theme] .teo-offers-heading > div:first-child {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: clamp(76px, 23vw, 112px) !important;
+  height: auto !important;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--teo-heading-logo-border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--teo-heading-logo-surface) !important;
+  color: var(--teo-heading-logo-ink) !important;
+}
+html[data-teo-theme] .teo-offers-heading > div:first-child :is(.teo-premium-art, .teo-service-cover-inner, .teo-unified-service-icon > span) {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  color: var(--teo-heading-logo-ink) !important;
+}
+html[data-teo-theme] .teo-offers-heading > div:first-child :is(.teo-premium-art, .teo-unified-service-icon > span) {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  aspect-ratio: 4 / 3 !important;
+}
+html[data-teo-theme] .teo-offers-heading > div:first-child .teo-service-cover-logo {
+  width: 74% !important;
+  height: 78% !important;
+  display: grid;
+  place-items: center;
+}
+html[data-teo-theme] .teo-offers-heading > div:first-child .teo-service-cover-curve {
+  display: none;
+}
+html[data-teo-theme] .teo-offers-heading > div:first-child img {
+  background: transparent !important;
+  object-fit: contain !important;
+}
+html[data-teo-theme] .teo-offers-heading > div:first-child > img,
+html[data-teo-theme] .teo-offers-heading > div:first-child .teo-unified-service-icon > span > img {
+  max-width: 76% !important;
+  max-height: 78% !important;
+  margin: auto !important;
+}
+/* Recolor only images already identified as monochrome by ServiceLogo.
+   Explicitly uploaded day/night icons and multicolored artwork stay intact. */
+html[data-teo-theme] .teo-offers-heading > div:first-child img[data-teo-logo-kind="mono"] {
+  filter: var(--teo-heading-logo-mono) !important;
+}
+html[data-teo-theme] .teo-offers-heading > div:first-child :is([data-teo-logo-fallback], span.bg-\[\#192638\]),
+html[data-teo-theme] .teo-offers-heading > div:first-child > span:not(.teo-service-cover-logo) {
+  background: transparent !important;
+  color: var(--teo-heading-logo-ink) !important;
+}
+.teo-offers-heading > div:last-child { min-width: 0; }
+.teo-offers-heading h1 { overflow-wrap: anywhere; }
+/* TEO_SERVICE_HEADING_THEME_V1_END */
+
+/* TEO_LAUNCH_HEADER_LOGO_V2 */
+html[data-teo-theme="light"] .teo-offers-heading > div:first-child {background:#e8eef6!important;color:#111827!important;}
+html[data-teo-theme="dark"] .teo-offers-heading > div:first-child {background:#192638!important;color:#fff!important;}
+html[data-teo-theme="light"] .teo-offers-heading img[data-teo-logo-kind="mono"] {filter:brightness(0)!important;}
+html[data-teo-theme="dark"] .teo-offers-heading img[data-teo-logo-kind="mono"] {filter:brightness(0) invert(1)!important;}
+.teo-offers-heading img {background:transparent!important;object-fit:contain!important;}
+.teo-offers-heading [data-teo-logo-fallback] {color:inherit!important;background:transparent!important;}

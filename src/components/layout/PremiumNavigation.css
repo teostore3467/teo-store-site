@@ -1,0 +1,56 @@
+html[data-teo-theme=dark]{--color-bg:#0D1523;--color-surface:#121d2e;--color-border:#29384d;--color-primary:#93c5fd;background:#0D1523}
+html[data-teo-theme=dark] body,html[data-teo-theme=dark] #root{background:#0D1523}
+.teo-premium-header .teo-header-row{min-height:51px;gap:5px}
+.teo-premium-header .teo-brand-label{font-size:13px}
+.teo-premium-header .teo-compact-bar .teo-compact-control{width:34px;height:36px;min-width:0}
+.teo-premium-header .teo-compact-bar{gap:2px}
+.teo-premium-language{font-weight:750;font-size:12px}
+.teo-premium-theme{position:relative;display:inline-grid;place-items:center;width:38px;height:38px;color:var(--color-text);border-radius:10px;flex:none;cursor:pointer}
+.teo-premium-theme:active{background:#2563eb18}
+.teo-premium-theme:focus-within{outline:2px solid #2563eb}
+.teo-premium-header .teo-mobile-search{padding-bottom:8px}
+.teo-premium-header input[type=search]{background:var(--color-bg);border:1px solid var(--color-border);color:var(--color-text);font-weight:450;outline-offset:0}
+.teo-premium-header .teo-mobile-search input[type=search],.teo-premium-header .teo-desktop-search input[type=search]{height:40px;border-radius:12px}
+.teo-premium-header .teo-mobile-search button.bg-slate-950,.teo-premium-header .teo-desktop-search button.bg-slate-950{background:#2563eb;color:white}
+.teo-premium-search-result{display:flex;align-items:center;gap:9px;min-height:44px;width:100%;text-align:start;padding:8px 12px;border-radius:10px;color:var(--color-text)}
+.teo-premium-search-result:hover{background:#2563eb15}
+.teo-premium-search-result svg{color:#6699ee;flex:none}
+.teo-premium-bottom-nav{display:none}
+.teo-premium-header .teo-catalog-search-hidden{display:none!important}
+@media(max-width:1023px){
+ .teo-premium-header .teo-premium-desktop-action{display:none!important}
+ .teo-premium-header .teo-header-row{min-height:50px}
+ .teo-premium-header .teo-brand-label{font-size:12px}
+ .teo-premium-header .teo-premium-theme{width:32px;height:36px}
+ .teo-premium-header .teo-compact-bar .teo-compact-control{width:33px}
+ .teo-premium-bottom-nav{position:fixed;bottom:0;inset-inline:0;z-index:65;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--color-bg);border-top:1px solid var(--color-border);padding:5px 4px max(5px,env(safe-area-inset-bottom));box-shadow:0 -6px 18px #00000012}
+ .teo-premium-bottom-nav>a,.teo-premium-bottom-nav>button{position:relative;display:flex;align-items:center;flex-direction:column;justify-content:center;gap:4px;padding:5px 0;min-height:49px;min-width:0;border-radius:9px;text-decoration:none;color:var(--color-text-muted);font-size:11px;font-weight:600;white-space:nowrap}
+ .teo-premium-bottom-nav svg{width:20px;height:20px;stroke-width:1.8}
+ .teo-premium-bottom-nav [aria-current=page]{color:#2563eb}
+ html[data-teo-theme=dark] .teo-premium-bottom-nav [aria-current=page]{color:#83adff}
+ .teo-premium-bottom-nav .teo-count{position:absolute;top:1px;inset-inline-start:calc(50% + 5px);font-size:9px;line-height:14px;min-width:14px;border-radius:9px;background:#dc2626;color:white;text-align:center}
+ .teo-premium-public:has(.teo-premium-bottom-nav){padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))}
+ .teo-premium-public:has(.teo-premium-bottom-nav) footer .fixed:not([data-teo-assistant-host]){bottom:calc(78px + env(safe-area-inset-bottom,0px))!important}
+ .teo-premium-public:has(.teo-premium-home) footer .fixed:not([data-teo-assistant-host]){display:none!important}
+ .teo-premium-public:has(.teo-premium-home) footer{margin-top:5px}
+}
+/* TEO customer messages: preserve all controls without wrapping on narrow phones. */
+@media(max-width:420px){
+ .teo-premium-header .teo-header-row{gap:3px}
+ .teo-premium-header .teo-brand{flex:1;min-width:0;gap:4px}
+ .teo-premium-header .teo-brand>div:first-child{flex-shrink:0}
+ .teo-premium-header .teo-compact-bar{gap:1px}
+ .teo-premium-header .teo-compact-bar .teo-compact-control{width:31px;height:38px}
+ .teo-premium-header .teo-compact-bar .teo-avatar{width:29px;height:29px}
+ .teo-premium-header .teo-premium-theme{width:30px;height:38px}
+}
+@media(max-width:350px){.teo-premium-header .teo-brand-label{font-size:11px}.teo-premium-header .teo-compact-bar .teo-compact-control{width:29px}.teo-premium-header .teo-premium-theme{width:27px}.teo-premium-bottom-nav span{font-size:10px}}
+@media(min-width:1024px){.teo-premium-header .teo-header-row{min-height:62px;gap:18px}.teo-premium-header .teo-brand-label{font-size:16px}.teo-premium-header .teo-compact-bar .teo-compact-control{width:39px;height:39px}}
+
+/* TEO_MOBILE_NAV_V1 — compact navigation; 44px minimum touch targets. */
+@media(max-width:1023px){
+ .teo-premium-bottom-nav{padding:2px 4px max(2px,env(safe-area-inset-bottom,0px))}
+ .teo-premium-bottom-nav>a,.teo-premium-bottom-nav>button{min-height:44px;gap:2px;padding:3px 0;line-height:1.15;font-size:10px}
+ .teo-premium-bottom-nav svg{width:18px;height:18px}
+ .teo-premium-public:has(.teo-premium-bottom-nav){padding-bottom:calc(54px + env(safe-area-inset-bottom,0px))}
+}
