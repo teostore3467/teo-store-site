@@ -33,7 +33,8 @@ export default function AdminServicesPage() {
   const ar = language === 'ar'
   const tr=(fr:string,a:string)=>ar?a:fr
   const [services, setServices] = useState<Service[]>([])
-  const [logos, setLogos] = useState<Record<string, string>>({})
+  // TEO_FAST_RESPONSE_V2: prefer the stored light variant in ADMIN.
+  const [logos, setLogos] = useState<Record<string, {url:string; tone:'light'|'dark'|'shared'}>>({})
   const [tab, setTab] = useState<'current' | 'trash'>('current')
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all')
@@ -52,15 +53,22 @@ export default function AdminServicesPage() {
         supabase.from('digital_services')
           .select('id, slug, name, name_ar, name_fr, image_url, category, availability, description, active, sort_order, deleted_at, digital_service_groups(id, active, availability, digital_service_plans(id, active, availability, price, currency))')
           .order('sort_order', { ascending: true }).order('name', { ascending: true }),
-        supabase.from('service_logos').select('service_slug, logo_path'),
+        supabase.from('service_logos').select('service_slug, logo_path, logo_light_path, logo_dark_path'),
       ])
       if (result.error) throw result.error
       setServices(((result.data ?? []) as Service[]).filter(s=>!isRetiredService(s)))
       setLoadFailed(false)
       if (!logoResult.error) {
-        const next: Record<string, string> = {}
+        const next: Record<string, {url:string; tone:'light'|'dark'|'shared'}> = {}
         for (const row of logoResult.data ?? []) {
-          next[String(row.service_slug)] = supabase.storage.from('service-logos').getPublicUrl(String(row.logo_path)).data.publicUrl
+          const light = row.logo_light_path
+          const dark = row.logo_dark_path
+          const chosen = light || dark || row.logo_path
+          if (!chosen) continue
+          next[String(row.service_slug)] = {
+            url: supabase.storage.from('service-logos').getPublicUrl(String(chosen)).data.publicUrl,
+            tone: light ? 'light' : dark ? 'dark' : 'shared'
+          }
         }
         setLogos(next)
       }
@@ -79,6 +87,12 @@ export default function AdminServicesPage() {
       .subscribe()
     return () => { void supabase.removeChannel(channel) }
   }, [load])
+
+  useEffect(() => {
+    if (loading || loadFailed) return
+    const timer = window.setTimeout(() => { void import('./AdminServiceEditPage').catch(() => {}) }, 900)
+    return () => window.clearTimeout(timer)
+  }, [loading, loadFailed])
 
   const catalogStatus = (s: Service): { ok: boolean; text: string } => {
     const groups = s.digital_service_groups ?? []
@@ -203,8 +217,8 @@ export default function AdminServicesPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {visible.map(service => <div key={service.id} className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition hover:border-blue-200 hover:shadow-md">
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 text-base font-bold text-slate-500">
-                {logos[service.slug] ? <img src={logos[service.slug]} alt="" loading="lazy" className="h-full w-full object-contain" /> : service.name.slice(0, 2).toUpperCase()}
+              <div data-logo-tone={logos[service.slug]?.tone} className="teo-admin-service-logo flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 text-base font-bold text-slate-500">
+                {logos[service.slug] ? <img src={logos[service.slug].url} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" /> : service.name.slice(0, 2).toUpperCase()}
               </div>
               <div className="min-w-0 flex-1"><h2 className="truncate text-sm font-bold text-slate-900" title={service.name}>{service.name}</h2><p className="truncate text-xs text-slate-500">{categoryTitle(serviceCategory(service),ar)}</p></div>
               <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${service.deleted_at ? 'bg-slate-400' : service.active ? 'bg-emerald-500' : 'bg-amber-400'}`} title={service.deleted_at ? 'Corbeille' : service.active ? 'Activé' : 'Désactivé'} />

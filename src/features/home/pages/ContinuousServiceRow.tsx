@@ -35,6 +35,8 @@ export default function ContinuousServiceRow<T>({ items, renderCard, itemKey, rt
     if (!viewport || !track || !count) return
     const cells = Array.from(track.children) as HTMLElement[]
     let activeCells = cells
+    // TEO_FAST_RESPONSE_V2: animate one common layer; update only wrap offsets.
+    const lastWrap = new Map<HTMLElement, number>()
     // Keep buffer cards usable by touch/mouse but never duplicate keyboard stops.
     const copySelector = 'a,button,input,select,textarea,[tabindex]'
     cells.filter(cell => cell.classList.contains('teo-loop-copy')).forEach(cell => {
@@ -51,9 +53,15 @@ export default function ContinuousServiceRow<T>({ items, renderCard, itemKey, rt
     const paint = () => {
       if (!canLoop || !span) return
       offset = wrapLoop(offset, span)
+      track.style.transform = 'translate3d(' + (-direction * offset).toFixed(3) + 'px,0,0)'
       for (let i = 0; i < activeCells.length; i++) {
-        const shift = direction * (loopPosition(i, offset, step, activeCells.length) - i * step)
-        activeCells[i].style.transform = 'translateX(' + shift.toFixed(3) + 'px)'
+        const cell = activeCells[i]
+        const wraps = Math.round((loopPosition(i, offset, step, activeCells.length) - i * step + offset) / span)
+        const shift = direction * wraps * span
+        if (lastWrap.get(cell) !== shift) {
+          cell.style.transform = shift ? 'translate3d(' + shift.toFixed(3) + 'px,0,0)' : ''
+          lastWrap.set(cell, shift)
+        }
       }
     }
     const stop = () => {
@@ -87,6 +95,7 @@ export default function ContinuousServiceRow<T>({ items, renderCard, itemKey, rt
       const gap = parseFloat(getComputedStyle(track).columnGap) || 0
       step = width + gap
       activeCells = cells.filter(cell => getComputedStyle(cell).display !== 'none')
+      lastWrap.clear()
       cells.filter(cell => !activeCells.includes(cell)).forEach(cell => { cell.style.transform = '' })
       span = step * activeCells.length
       // 1–2 services stay static. The buffer provides a safe offscreen seam
@@ -98,6 +107,8 @@ export default function ContinuousServiceRow<T>({ items, renderCard, itemKey, rt
         paint()
       } else {
         offset = 0
+        track.style.transform = ''
+        lastWrap.clear()
         cells.forEach(cell => { cell.style.transform = '' })
       }
       wake()
@@ -114,7 +125,7 @@ export default function ContinuousServiceRow<T>({ items, renderCard, itemKey, rt
       const dx = event.clientX - drag.x, dy = event.clientY - drag.y
       if (!drag.active) {
         if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { drag = null; settle(); return }
-        if (Math.abs(dx) < 7 || Math.abs(dx) <= Math.abs(dy)) return
+        if (Math.abs(dx) < (event.pointerType === 'touch' ? 12 : 7) || Math.abs(dx) <= Math.abs(dy)) return
         drag.active = true
         suppressClick = true
         viewport.classList.add('teo-loop-dragging')
@@ -151,7 +162,7 @@ export default function ContinuousServiceRow<T>({ items, renderCard, itemKey, rt
     const onFocus = (event: FocusEvent) => {
       if (!(event.target instanceof HTMLElement)) return
       // A pointer-tapped copy must not retain accessibility focus.
-      if (event.target.closest('.teo-loop-copy')) { event.target.blur(); return }
+      if (event.target.closest('.teo-loop-copy')) { if (event.target.matches(':focus-visible')) event.target.blur(); return }
       if (!event.target.matches(':focus-visible')) return
       keyboardFocus = true
       if (canLoop) {
@@ -172,7 +183,7 @@ export default function ContinuousServiceRow<T>({ items, renderCard, itemKey, rt
       }
     }
     const onMouseDown = (event: MouseEvent) => {
-      if (event.target instanceof Element && event.target.closest('.teo-loop-copy')) event.preventDefault()
+      if (window.matchMedia('(hover: hover) and (pointer: fine)').matches && event.target instanceof Element && event.target.closest('.teo-loop-copy')) event.preventDefault()
     }
     const onNativeDrag = (event: DragEvent) => { if (canLoop) event.preventDefault() }
     const onNativeScroll = () => { if (viewport.scrollLeft || viewport.scrollTop) viewport.scrollTo(0, 0) }
@@ -224,6 +235,8 @@ export default function ContinuousServiceRow<T>({ items, renderCard, itemKey, rt
       preference.removeEventListener('change', onPreference)
       document.removeEventListener('visibilitychange', wake)
       viewport.classList.remove('teo-loop-dragging')
+      track.style.transform = ''
+      lastWrap.clear()
       cells.forEach(cell => { cell.style.transform = '' })
       controlRef.current = () => {}
     }

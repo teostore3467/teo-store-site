@@ -1,3 +1,4 @@
+import { usePublicRouteWarmup } from './publicRouteWarmup'
 // TEO_TECH_V1
 import { lazy } from 'react'
 import { FavoritesProvider } from './features/home/favorites/FavoritesContext'
@@ -56,6 +57,7 @@ const DigitalProductDetailsPage = lazy(() => import('./features/digital-commerce
 const DigitalStorePage = lazy(() => import('./features/digital-commerce/pages/DigitalStorePage'))
 
 function App() {
+  usePublicRouteWarmup()
   return (
     <div className="min-h-screen" style={{ background: 'var(--color-bg)', color: 'var(--color-text)' }}>
       <ScrollToTop />
