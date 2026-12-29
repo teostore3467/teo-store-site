@@ -1,3 +1,5 @@
+// TEO_SUPPLIER_DISPLAY_V2
+import ServiceLogo from '../../digital-commerce/components/ServiceLogo'
 import AdminServiceLibrary from '../components/AdminServiceLibrary'
 import { isRetiredService, serviceCategory } from '../../home/pages/premiumCatalog'
 import { categoryTitle } from '../../home/pages/categoryTaxonomy'
@@ -217,8 +219,8 @@ export default function AdminServicesPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {visible.map(service => <div key={service.id} className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition hover:border-blue-200 hover:shadow-md">
             <div className="flex items-center gap-3">
-              <div data-logo-tone={logos[service.slug]?.tone} className="teo-admin-service-logo flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 text-base font-bold text-slate-500">
-                {logos[service.slug] ? <img src={logos[service.slug].url} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" /> : service.name.slice(0, 2).toUpperCase()}
+              <div className="teo-admin-service-logo flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl">
+                <ServiceLogo serviceSlug={service.slug} fallback={service.name} fallbackUrl={logos[service.slug]?.url||service.image_url} adminTile coverMode adaptiveTone />
               </div>
               <div className="min-w-0 flex-1"><h2 className="truncate text-sm font-bold text-slate-900" title={service.name}>{service.name}</h2><p className="truncate text-xs text-slate-500">{categoryTitle(serviceCategory(service),ar)}</p></div>
               <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${service.deleted_at ? 'bg-slate-400' : service.active ? 'bg-emerald-500' : 'bg-amber-400'}`} title={service.deleted_at ? 'Corbeille' : service.active ? 'Activé' : 'Désactivé'} />

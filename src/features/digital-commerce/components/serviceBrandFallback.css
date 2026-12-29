@@ -1,0 +1,38 @@
+/* TEO_MONO_BRANDS_V4 — transparent original-brand monograms, not app tiles. */
+.teo-brand-fallback {
+ width:100%;height:100%;display:flex;align-items:center;justify-content:center;
+ color:inherit;background:transparent;overflow:hidden;text-align:center;container-type:inline-size;
+}
+.teo-real-brand-mark {
+ display:block;width:91%;height:91%;object-fit:contain;object-position:center;
+ border-radius:0;box-sizing:border-box;filter:brightness(0) invert(1)!important;
+}
+.teo-brand-word {
+ font-size:clamp(8px,14cqw,20px);font-weight:700;line-height:1.15;
+ overflow-wrap:anywhere;max-width:96%;
+}
+/* Runway-like admin presentation: black mark on the existing pale tile. */
+div.teo-admin-service-logo {
+ background:#eef2f7!important;color:#0b1321!important;box-sizing:border-box;
+ padding:0!important;isolation:isolate;
+}
+div.teo-admin-service-logo>img {
+ width:100%!important;height:100%!important;object-fit:contain!important;
+ padding:12%!important;box-sizing:border-box;background:transparent!important;
+}
+div.teo-admin-service-logo>img[data-teo-logo-kind="mono"]{filter:brightness(0)!important}
+div.teo-admin-service-logo>img[data-teo-logo-kind="dark-tile"]{filter:grayscale(1) invert(1) contrast(3) brightness(1.3)!important}
+div.teo-admin-service-logo>.teo-brand-fallback {color:#0b1321!important}
+div.teo-admin-service-logo .teo-real-brand-mark{width:84%;height:84%;filter:brightness(0)!important}
+.teo-plan-cover .teo-brand-fallback{color:inherit}
+.teo-supplier-home-price{
+ display:block;font-size:clamp(10px,2.7vw,13px);font-weight:600;
+ color:var(--teo-muted,#91a4c0);line-height:1.22;margin-top:3px;
+}
+html[data-teo-theme="light"] .teo-supplier-home-price{color:#475569}
+
+/* Same black/light and white/dark behavior as the original catalogue logos. */
+html[data-teo-theme="light"] .teo-real-brand-mark{filter:brightness(0)!important}
+html[data-teo-theme="light"] .teo-plan-cover img[data-teo-brand-tone="mono"]{filter:brightness(0)!important}
+.teo-plan-cover img[data-teo-brand-tone="mono"]{filter:brightness(0) invert(1)!important}
+div.teo-admin-service-logo img[data-teo-brand-tone="mono"]{filter:brightness(0)!important}

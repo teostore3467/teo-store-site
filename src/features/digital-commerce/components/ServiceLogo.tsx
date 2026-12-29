@@ -1,7 +1,11 @@
+// TEO_MONO_BRANDS_V4
+// TEO_BRAND_PRICE_V3
+import ServiceBrandFallback, { localBrandPng } from './ServiceBrandFallback'
+// TEO_SUPPLIER_DISPLAY_V2
 import { useEffect, useState } from 'react'
 import { supabase } from '../../../lib/supabase'
 
-type ServiceLogoProps = { serviceSlug: string; fallback: string; className?: string; fallbackUrl?: string | null; coverMode?: boolean; adaptiveTone?: boolean; headingTone?: boolean }
+type ServiceLogoProps = { serviceSlug: string; fallback: string; className?: string; fallbackUrl?: string | null; coverMode?: boolean; adaptiveTone?: boolean; adminTile?: boolean; headingTone?: boolean }
 type LogoRow = { logo_path: string; logo_light_path: string | null; logo_dark_path: string | null }
 const urlFor = (path?: string | null) => path ? supabase.storage.from('service-logos').getPublicUrl(path).data.publicUrl : null
 
@@ -58,7 +62,7 @@ function loadLogo(slug:string):Promise<LogoRow|null>{
   return request
 }
 // Inspect only the opt-in plan logos, and only after they have loaded.
-type LogoKind = 'mono' | 'artwork' | 'unknown'
+type LogoKind = 'mono' | 'dark-tile' | 'artwork' | 'unknown'
 const logoKindCache = new Map<string, Promise<LogoKind>>()
 function inspectLogoPixels(img: HTMLImageElement): LogoKind {
   const canvas=document.createElement('canvas')
@@ -79,7 +83,13 @@ function inspectLogoPixels(img: HTMLImageElement): LogoKind {
     min=Math.min(min,low);max=Math.max(max,high)
   }
   // Only a transparent, nearly flat, achromatic mark may be recolored.
-  return transparent>=82&&visible>=12&&colored/visible<=.015&&max-min<=75?'mono':'artwork'
+  if(transparent>=82&&visible>=12&&colored/visible<=.015&&max-min<=75)return 'mono'
+  // An opaque dark neutral logo tile may be inverted safely; full-colour artwork may not.
+  if(transparent<82&&visible>0&&colored/visible<=.015&&max>=205&&max-min>80){
+    const edge=[0,63,4032,4095,31,4063,1984,2047]
+    if(edge.every(i=>pixels[i*4+3]>230&&Math.max(pixels[i*4],pixels[i*4+1],pixels[i*4+2])<145))return 'dark-tile'
+  }
+  return 'artwork'
 }
 function logoKindFor(src:string,img:HTMLImageElement):Promise<LogoKind>{
   const cached=logoKindCache.get(src)
@@ -103,7 +113,7 @@ function logoKindFor(src:string,img:HTMLImageElement):Promise<LogoKind>{
   logoKindCache.set(src,request)
   return request
 }
-export default function ServiceLogo({serviceSlug, fallback, fallbackUrl, className='h-full w-full object-cover', coverMode=false, adaptiveTone=false, headingTone=false}: ServiceLogoProps) {
+export default function ServiceLogo({serviceSlug, fallback, fallbackUrl, className='h-full w-full object-cover', coverMode=false, adaptiveTone=false, adminTile=false, headingTone=false}: ServiceLogoProps) {
   const [theme,setTheme]=useState(currentTheme)
   useEffect(()=>subscribeTheme(setTheme),[])
   const [row,setRow] = useState<{slug:string; data:LogoRow|null}|null>(()=>resolvedLogos.has(serviceSlug)?{slug:serviceSlug,data:resolvedLogos.get(serviceSlug)??null}:null)
@@ -124,9 +134,10 @@ export default function ServiceLogo({serviceSlug, fallback, fallbackUrl, classNa
     return ()=>{current=false;window.removeEventListener('teo-service-logo-change',refresh)}
   },[serviceSlug])
   const logo=row?.slug===serviceSlug?row.data:null
-  const preferred=urlFor(theme==='light'?logo?.logo_light_path:logo?.logo_dark_path)
-  const candidates=[preferred,urlFor(logo?.logo_path),urlFor(theme==='light'?logo?.logo_dark_path:logo?.logo_light_path),fallbackUrl]
+  const preferred=urlFor(adminTile?logo?.logo_light_path:theme==='light'?logo?.logo_light_path:logo?.logo_dark_path)
+  const ludo=/^(?:ludostar|ludo-star(?:-[a-z0-9-]+)?)$/i.test(serviceSlug)||fallbackUrl==='/teo-supplier/ludo-star.png'
+  const candidates= ludo ? [] : [preferred,urlFor(logo?.logo_path),urlFor(adminTile?logo?.logo_dark_path:theme==='light'?logo?.logo_dark_path:logo?.logo_light_path),(localBrandPng(serviceSlug,fallback)?undefined:fallbackUrl)].filter(x=>x!=='/teo-supplier/ludo-star.png')
   const src=candidates.find((x):x is string=>!!x&&!failed.includes(x))
-  const autoTone=adaptiveTone&&(headingTone||src!==preferred)
-  return src ? <img key={src} src={src} alt="" loading="lazy" data-teo-logo-kind={autoTone?(kinds[src]??'unknown'):undefined} onLoad={autoTone?event=>{void logoKindFor(src,event.currentTarget).then(value=>setKinds(old=>old[src]===value?old:{...old,[src]:value}))}:undefined} className={className} style={{display:"block",width:"100%",height:"100%",objectFit:coverMode?"contain":"cover",padding:0,margin:0,backgroundColor:coverMode?"transparent":"#192638"}} onError={()=>setFailed(old=>[...old,src])}/> : <span data-teo-logo-fallback={adaptiveTone?true:undefined} className={`flex h-full w-full items-center justify-center font-bold text-white ${coverMode?'bg-white/15':'bg-[#192638]'}`}>{fallback}</span>
+  const autoTone=adminTile||(adaptiveTone&&(headingTone||src!==preferred))
+  return src ? <img key={src} src={src} alt="" loading="lazy" data-teo-brand-tone={/^(?:osn)(?:$|[-+_\s])/i.test(serviceSlug)||/^osn\+?$/i.test(fallback)?'mono':undefined} data-teo-logo-kind={autoTone?(kinds[src]??'unknown'):undefined} onLoad={autoTone?event=>{void logoKindFor(src,event.currentTarget).then(value=>setKinds(old=>old[src]===value?old:{...old,[src]:value}))}:undefined} className={className} style={{display:"block",width:"100%",height:"100%",objectFit:coverMode?"contain":"cover",padding:0,margin:0,backgroundColor:coverMode?"transparent":"#192638"}} onError={()=>setFailed(old=>[...old,src])}/> : <ServiceBrandFallback slug={serviceSlug} label={fallback}/>
 }

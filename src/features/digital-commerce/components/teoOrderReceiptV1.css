@@ -1,0 +1,37 @@
+.teo-receipt-trigger{min-height:44px}
+.teo-receipt-dialog{box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(94vw,540px);max-width:94vw;max-height:90vh;max-height:90dvh;overflow-y:auto;padding:0;border:1px solid #d9e3f1;border-radius:20px;background:#fff!important;color:#14213a!important;color-scheme:light;box-shadow:0 20px 90px #0006;z-index:9999;font:14px/1.45 system-ui,Arial,sans-serif}
+.teo-receipt-dialog::backdrop{background:#081323ba}
+.teo-receipt-actions{position:sticky;top:0;display:flex;justify-content:space-between;gap:12px;background:#fff;padding:12px;border-bottom:1px solid #e5eaf2;z-index:1}
+.teo-receipt-actions button{min-height:44px;padding:8px 14px;border:1px solid #d6e1ee;border-radius:10px;color:#163364;background:#f5f8fd;font-weight:700}
+.teo-receipt-actions button:last-child{background:#2458d7;color:white;border-color:#2458d7}
+.teo-receipt-paper{padding:22px;overflow-wrap:anywhere}
+.teo-receipt-paper header{border-bottom:1px solid #cfd9e8;padding-bottom:14px}
+.teo-receipt-brand{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.teo-receipt-brand>span{display:grid;place-items:center;width:42px;height:42px;background:#153365;color:#fff;border-radius:12px;font-size:29px;font-weight:900;flex:none}
+.teo-receipt-brand strong{font-size:19px;letter-spacing:.035em;color:#14356b}
+.teo-receipt-brand small,.teo-receipt-customer small,.teo-receipt-line small{display:block;color:#586a80;font-size:12px}
+.teo-receipt-paper h1{margin:0 0 5px;color:#14213a;font-size:23px;font-weight:800}
+.teo-receipt-paper header p{margin:0;color:#586a80;font-size:12px}
+.teo-receipt-state{display:inline-block;background:#eaf0fc;color:#204591;border-radius:8px;padding:6px 10px;font-weight:700;margin:16px 0}
+.teo-receipt-customer{margin-bottom:14px}
+.teo-receipt-customer strong{display:block}
+.teo-receipt-line{display:grid;grid-template-columns:1fr auto;gap:12px;padding:14px 0;border-top:1px solid #dbe3ed;border-bottom:1px solid #dbe3ed}
+.teo-receipt-line h2{font-weight:800;font-size:16px;margin:3px 0}
+.teo-receipt-line p{margin:0;color:#52647b}
+.teo-receipt-total{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#edf3ff;color:#173b70;border-radius:12px;padding:15px;margin:16px 0;font-weight:700}
+.teo-receipt-total strong{font-size:24px;line-height:1.2}
+.teo-receipt-meta{margin:12px 0;padding:0}
+.teo-receipt-meta>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #edf0f5}
+.teo-receipt-meta dt{color:#54657b}
+.teo-receipt-meta dd{margin:0;text-align:end;font-weight:600}
+.teo-receipt-paper footer{font-size:11px;color:#52647b;line-height:1.5;padding-top:12px}
+@media print{
+ @page{size:A4;margin:15mm}
+ body.teo-receipt-open{background:#fff!important;overflow:visible!important;height:auto!important}
+ body.teo-receipt-open>*:not(.teo-receipt-dialog){display:none!important}
+ body.teo-receipt-open .teo-receipt-dialog{position:static!important;display:block!important;inset:auto!important;margin:0 auto!important;max-width:170mm!important;width:100%!important;max-height:none!important;overflow:visible!important;box-shadow:none!important;border:0!important;border-radius:0!important}
+ .teo-receipt-dialog::backdrop{display:none!important}
+ .teo-receipt-dialog .teo-receipt-actions{display:none!important}
+ .teo-receipt-paper{padding:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .teo-receipt-paper section,.teo-receipt-total,.teo-receipt-meta>div{break-inside:avoid}
+}

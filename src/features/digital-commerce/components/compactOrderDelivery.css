@@ -1,0 +1,14 @@
+.teo-order-status .teo-compact-delivered{margin:0 auto;max-width:48rem}
+.teo-order-status .teo-customer-delivery>.teo-delivery-hero{padding:14px 12px!important;gap:10px;box-shadow:none}
+.teo-order-status .teo-delivery-hero .teo-delivery-hero-icon{width:42px;height:42px;border-radius:12px}
+.teo-order-status .teo-delivery-hero h2{font-size:18px!important}
+.teo-order-status .teo-customer-delivery .teo-delivery-provider{padding:7px!important;border:0}
+.teo-order-status .teo-delivery-meta{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;padding:4px 0}
+.teo-order-status .teo-delivery-meta>div{min-width:0;flex:1 1 120px}
+.teo-order-status .teo-delivery-meta dt{font-size:12px;opacity:.8}
+.teo-order-status .teo-delivery-meta dd{font-weight:700;overflow-wrap:anywhere;margin:0}
+.teo-order-status .teo-delivery-target{padding:12px;border:1px solid #90afcf;border-radius:12px;overflow-wrap:anywhere}
+.teo-order-status .teo-delivery-extras summary{min-height:44px;display:list-item;cursor:pointer;font-weight:700;padding:10px 0}
+.teo-order-status .teo-delivery-extras:not([open]){padding-block:3px}
+.teo-order-status .teo-delivery-mini{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px}
+.teo-order-status .teo-delivery-mini strong{font-size:18px}

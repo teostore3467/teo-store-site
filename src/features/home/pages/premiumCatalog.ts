@@ -1,3 +1,5 @@
+// TEO_BRAND_PRICE_V3
+// TEO_SUPPLIER_DISPLAY_V2
 // TEO_INDEPENDENT_REGIONS_V3
 // TEO_REGION_SERVICES_V2
 import { giftCardBrand, giftCardRegion, serviceGiftRegion } from '../../digital-commerce/utils/giftCardRegion'
@@ -17,6 +19,7 @@ export const publicServices = (catalog: readonly Service[]) => {
  })
 }
 const arts: [string,RegExp,string][] = [
+ ['instagram',/instagram/,'Instagram'],['facebook',/facebook/,'Facebook'],['tiktok',/tiktok|tik tok/,'TikTok'],['likee',/likee/,'Likee'],['bigo',/bigo/,'BIGO Live'],['poppo',/poppo/,'Poppo Live'],['discord',/discord/,'Discord'],['mcafee',/mcafee/,'McAfee'],['kaspersky',/kaspersky/,'Kaspersky'],['bitdefender',/bitdefender/,'Bitdefender'],['norton',/norton/,'Norton'],['eset',/\beset\b/,'ESET'],['avast',/avast/,'Avast'],
  ['chatgpt',/chat\s*gpt|openai|شات جي بي تي/,'ChatGPT'],['claude',/claude|anthropic|كلود/,'Claude'],['gemini',/gemini|google ai|goole ai|جيميني/,'Gemini'],['capcut',/cap\s*cut|كاب كات|كابكوت/,'CapCut'],['kling',/kling/,'Kling AI'],['grok',/grok/,'Grok'],['pubg',/pubg|ببجي/,'PUBG Mobile'],['free-fire',/free\s*fire|فري فاير/,'Free Fire'],['efootball',/e\s*football|konami|اي فوتبول/,'eFootball'],['apple',/apple|app store|itunes/,'Apple'],['playstation',/play\s*station|psn/,'PlayStation'],['steam',/\bsteam\b/,'Steam'],['netflix',/netflix|نتفلكس/,'Netflix'],['spotify',/spotify/,'Spotify'],['shahid',/shahid|شاهد/,'Shahid'],
  ['telegram',/telegram/,'Telegram Premium'],['antigravity',/antigravity/,'Antigravity'],['ludo',/ludo/,'Ludo Star'],['wink',/\bwink\b/,'Wink'],['perplexity',/perplexity/,'Perplexity'],['genspark',/genspark/,'Genspark'],['deepseek',/deep\s*seek/,'DeepSeek'],['copilot',/copilot/,'Copilot'],['poe',/\bpoe\b/,'Poe'],['manus',/manus/,'Manus'],['codex',/codex/,'Codex'],['gamma',/\bgamma\b/,'Gamma AI'],['runway',/runway/,'Runway'],['veo',/\bveo\b/,'Veo'],['higgsfield',/higgsfield/,'Higgsfield'],['suno',/suno/,'Suno'],['elevenlabs',/eleven\s*labs/,'ElevenLabs'],['muse',/muse ai/,'Muse AI'],['supercut',/supercut/,'Supercut'],['filmora',/filmora/,'Filmora'],
  ['adobe',/adobe|photoshop/,'Adobe'],['canva',/canva/,'Canva'],['figma',/figma/,'Figma'],['midjourney',/midjourney/,'Midjourney'],['leonardo',/leonardo/,'Leonardo AI'],['openart',/openart/,'OpenArt'],['photoroom',/photoroom/,'Photoroom'],['picsart',/picsart/,'Picsart'],['freepik',/freepik/,'Freepik'],['envato',/envato/,'Envato'],['framer',/framer/,'Framer'],['autodesk',/autodesk/,'Autodesk'],['mobbin',/mobbin/,'Mobbin'],['magicpatterns',/magic patterns/,'Magic Patterns'],
@@ -39,6 +42,7 @@ export function serviceMatches(s: Service, q: string) {
 export {categories,type Category} from './categoryTaxonomy'
 import {classifyCategory,type Category} from './categoryTaxonomy'
 export function serviceCategory(s:Identity & {category:string}):Category {
+ if(/(?:^|-)engagement$/.test(s.slug)||/^(likee|poppo|bigo|discord)(?:-|$)/.test(s.slug))return 'social'
  return classifyCategory(identity(s),s.category,serviceArt(s)?.[0]??'')
 }
 export const serviceHref = (s:Service) => '/services-numeriques/'+encodeURIComponent(s.slug)
@@ -52,7 +56,7 @@ export function popularServices(services:readonly Service[]) {
 
 // A family is a display-only grouping. Original service IDs/slugs, prices, regions,
 // stock and checkout URLs are not changed.
-const independentService=(s:Service)=>serviceCategory(s)==='gift-cards'||!!giftCardBrand(s)||!!giftCardRegion(s)||!!serviceGiftRegion(s)
+const independentService=(s:Service)=>s.groups.some(g=>g.id.startsWith('teo-supplier-v1-'))||serviceCategory(s)==='gift-cards'||!!giftCardBrand(s)||!!giftCardRegion(s)||!!serviceGiftRegion(s)
 export const serviceFamilyKey=(s:Service)=>serviceCategory(s)+':'+(independentService(s)?'gift-service:'+s.slug.toLowerCase():(serviceArt(s)?.[0]??s.slug.toLowerCase()))
 export type ServiceFamily={key:string;primary:Service;members:Service[];brand?:string}
 export function groupServices(services:readonly Service[]):ServiceFamily[]{

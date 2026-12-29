@@ -227,9 +227,35 @@ export function fetchPublicServiceCatalog(): Promise<PublicServiceCatalogItem[]>
   return fetchPublicCatalogStrict().catch(()=>[])
 }
 
+// TEO_SUPPLIER_DISPLAY_V2: deterministic pagination. Never silently truncate a catalogue at 1000 rows.
+type CatalogPageResult={data: unknown[] | null; error: {code:string; message:string} | null}
+async function readCatalogPages(fetch:(start:number,end:number)=>PromiseLike<CatalogPageResult>):Promise<CatalogPageResult>{
+  const data:unknown[]=[]
+  const size=200
+  for(let start=0;;start+=size){
+    const page=await fetch(start,start+size-1)
+    if(page.error)return {data:null,error:page.error}
+    const batch=page.data??[]
+    data.push(...batch)
+    if(batch.length<size)return {data,error:null}
+  }
+}
+async function readCatalogChunks(ids:string[],fetch:(ids:string[],start:number,end:number)=>PromiseLike<CatalogPageResult>):Promise<CatalogPageResult>{
+  const data:unknown[]=[]
+  const unique=[...new Set(ids)]
+  const chunks:Array<string[]>=[]
+  for(let i=0;i<unique.length;i+=60)chunks.push(unique.slice(i,i+60))
+  // Bound the number of simultaneous requests, retaining the existing sort order.
+  for(let i=0;i<chunks.length;i+=3){
+    const pages=await Promise.all(chunks.slice(i,i+3).map(chunk=>readCatalogPages((start,end)=>fetch(chunk,start,end))))
+    for(const page of pages){if(page.error)return {data:null,error:page.error};data.push(...(page.data??[]))}
+  }
+  data.sort((a,b)=>Number((a as {sort_order?:number}).sort_order??0)-Number((b as {sort_order?:number}).sort_order??0)||String((a as {id?:string}).id??'').localeCompare(String((b as {id?:string}).id??'')))
+  return {data,error:null}
+}
 async function loadPublicServiceCatalog(detailSlug?:string): Promise<PublicServiceCatalogItem[]> {
   try {
-    const servicesQuery = supabase
+    const servicesQuery = () => supabase
       .from('digital_services')
       .select(`
         id,
@@ -250,7 +276,7 @@ async function loadPublicServiceCatalog(detailSlug?:string): Promise<PublicServi
       `)
       .eq('active', true)
       .is('deleted_at', null)
-    const servicesResult = await (detailSlug ? servicesQuery.eq('slug', detailSlug) : servicesQuery).order('sort_order', { ascending: true })
+    const servicesResult = await readCatalogPages((start,end)=>(detailSlug?servicesQuery().eq('slug',detailSlug):servicesQuery()).order('sort_order',{ascending:true}).order('id',{ascending:true}).range(start,end))
 
     if (servicesResult.error) {
       console.error('Unable to load digital_services:', servicesResult.error)
@@ -265,7 +291,7 @@ async function loadPublicServiceCatalog(detailSlug?:string): Promise<PublicServi
 
     const serviceIds = services.map((service) => service.id)
 
-    const groupsResult = await supabase
+    const groupsResult = await readCatalogChunks(serviceIds,(ids,start,end)=>supabase
       .from('digital_service_groups')
       .select(`
         id,
@@ -281,9 +307,9 @@ async function loadPublicServiceCatalog(detailSlug?:string): Promise<PublicServi
         fulfillment,
         sort_order
       `)
-      .in('service_id', serviceIds)
+      .in('service_id', ids)
       .eq('active', true)
-      .order('sort_order', { ascending: true })
+      .order('sort_order', { ascending: true }).order('id',{ascending:true}).range(start,end))
 
     if (groupsResult.error) {
       console.error(
@@ -301,7 +327,7 @@ async function loadPublicServiceCatalog(detailSlug?:string): Promise<PublicServi
 
     const groupIds = groups.map((group) => group.id)
 
-    const queryPlans = (includeImage: boolean) => supabase
+    const queryPlans = (includeImage: boolean) => readCatalogChunks(groupIds,(ids,start,end)=>supabase
       .from('digital_service_plans')
       .select<string>(`
         id,
@@ -321,9 +347,9 @@ async function loadPublicServiceCatalog(detailSlug?:string): Promise<PublicServi
         validity_days,
         sort_order
       `)
-      .in('group_id', groupIds)
+      .in('group_id', ids)
       .eq('active', true)
-      .order('sort_order', { ascending: true })
+      .order('sort_order', { ascending: true }).order('id',{ascending:true}).range(start,end))
 
     let plansResult = await queryPlans(true)
     if (plansResult.error && ["42703","PGRST204"].includes(plansResult.error.code) && plansResult.error.message.includes("image_url")) plansResult = await queryPlans(false)

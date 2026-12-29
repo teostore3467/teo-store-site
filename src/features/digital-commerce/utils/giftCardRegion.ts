@@ -1,3 +1,4 @@
+// TEO_BRAND_PRICE_V3
 // Region display only — never changes checkout currency, stock, IDs or routing.
 import { countryNames } from './countryNames'
 export type GiftRegion=string
@@ -38,7 +39,7 @@ const aliases:Record<string,string[]>={
 }
 for(const [code,labels] of Object.entries(aliases))for(const label of labels)addName(label,code)
 const longest=Math.max(...Array.from(names.keys(),s=>s.split(' ').length))
-const commonCodes=new Set(['US','TR','UK','GB','FR','DE','CA','JP','IN','BR','EG','MA','MR','AE','SA','KR','RU','CN','ES','IT','AU','MX','NL','BE','CH','SE','NO','FI','DK','PL','PT','QA','KW','OM','BH','TN','DZ','NG','ZA','ID','MY','SG','HK','TW','TH','PH','VN','PK','BD','AR','CL','CO','PE','NZ'])
+const commonCodes=new Set(['US','TR','UK','GB','FR','DE','CA','JP','IN','BR','EG','MA','MR','AE','SA','KR','RU','CN','ES','IT','AU','MX','NL','BE','CH','SE','NO','FI','DK','PL','PT','QA','KW','OM','BH','TN','DZ','NG','ZA','MY','SG','HK','TW','TH','PH','VN','PK','BD','AR','CL','CO','PE','NZ'])
 const codeMap=new Map(Object.entries(countryNames).map(([code,labels])=>[labels[3],code]))
 const cache=new Map<string,readonly string[]>()
 function detected(raw:string):readonly string[]{
@@ -74,7 +75,7 @@ function detected(raw:string):readonly string[]{
  const slug=/(?:-|_)(usa|us|tr|turkey|turkiye|turquie)(?:$|[-_]\d)/i.exec(raw)?.[1]?.toLowerCase()
  if(slug)countries.add(['usa','us'].includes(slug)?'US':'TR')
  if(/(?:^|\s)(?:TR|TRY|TL)\s*\d|\d\s*(?:TRY|TL|TR)(?:\s|$)/.test(raw)||raw.includes('₺'))countries.add('TR')
- const result=[...countries];if(cache.size>=4096)cache.clear();cache.set(raw,result)
+ const result=[...countries].filter(code=>code!=='ID');if(cache.size>=4096)cache.clear();cache.set(raw,result)
  return result
 }
 function explicit(v?:Named):Set<string>{return new Set(fields(v).flatMap(detected))}

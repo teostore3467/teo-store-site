@@ -486,6 +486,18 @@ export function getLocalizedCustomerField(
   field: CustomerField,
   language: Language,
 ): CustomerField {
+  // TEO_SUPPLIER_CATALOGUE_V1_FIELDS
+  const supplierLabels: Record<string, { label: string; placeholder?: string; helpText?: string }> = {
+    'teo-supplier-profile': { label: 'رابط الملف الشخصي أو الصفحة', placeholder: 'https://…' },
+    'teo-supplier-post': { label: 'رابط المنشور أو الفيديو', placeholder: 'https://…' },
+    'teo-supplier-channel': { label: 'رابط القناة أو المجموعة', placeholder: 'https://…' },
+    'teo-supplier-username': { label: 'اسم المستخدم الصحيح', placeholder: '@username' },
+    'teo-supplier-id': { label: 'معرف الحساب', placeholder: 'ID' },
+    'teo-supplier-zone': { label: 'معرف الخادم أو المنطقة', placeholder: 'Zone ID' },
+    'teo-supplier-confirm': { label: 'أؤكد أن البيانات التي أدخلتها صحيحة.' },
+  }
+  if (language === 'ar' && supplierLabels[field.id]) return { ...field, ...supplierLabels[field.id] }
+
   if (language === 'fr') {
     return field
   }

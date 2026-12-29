@@ -1,0 +1,29 @@
+/* TEO_SERVICE_HEADER_LOGO_V5: preserve original offer-heading composition. */
+.teo-offers-heading .teo-offer-heading-brand {
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  position:relative!important;flex:0 0 auto!important;box-sizing:border-box!important;
+  width:clamp(76px,23vw,112px)!important;height:clamp(66px,17vw,84px)!important;
+  border-radius:13px!important;overflow:visible!important;
+  background:#26364d!important;border:1px solid #354760!important;
+  isolation:isolate;
+}
+.teo-offers-heading .teo-offer-heading-brand>.teo-offer-heading-brand-mark {
+  display:block!important;visibility:visible!important;opacity:1!important;
+  width:78%!important;height:78%!important;max-width:100%!important;max-height:100%!important;
+  object-fit:contain!important;object-position:center!important;
+  padding:0!important;margin:0!important;border:0!important;border-radius:0!important;
+  background:transparent!important;filter:brightness(0) invert(1)!important;
+}
+html[data-teo-theme="light"] .teo-offers-heading .teo-offer-heading-brand {
+  background:#e8eef6!important;border-color:#d7e0ec!important;
+}
+html[data-teo-theme="light"] .teo-offers-heading .teo-offer-heading-brand>.teo-offer-heading-brand-mark {
+  filter:brightness(0)!important;
+}
+.teo-offers-heading .teo-offer-heading-brand>.teo-gift-region-flag {
+  position:absolute!important;right:6%!important;bottom:6%!important;
+  width:34%!important;max-width:30px!important;z-index:2;
+}
+/* Logo transform must not affect the independent country emblem. */
+.teo-offers-heading .teo-offer-heading-brand>.teo-gift-region-flag img,
+.teo-offers-heading .teo-offer-heading-brand>.teo-gift-region-flag svg {filter:none!important}
