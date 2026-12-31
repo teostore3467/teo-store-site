@@ -1,0 +1,11 @@
+.teo-admin-pref-v22{display:flex;align-items:center;gap:5px;flex:none}
+.teo-admin-pref-v22 button{display:grid;place-items:center;min-width:40px;height:40px;border:1px solid var(--shell-line);border-radius:10px;background:var(--shell-surface);color:var(--shell-ink);font-size:12px;font-weight:800;cursor:pointer;padding:0}
+.teo-admin-pref-v22 button:hover{background:var(--shell-soft)}
+.teo-admin-pref-v22 button:focus-visible{outline:2px solid #598dff;outline-offset:2px}
+@media(max-width:600px){
+ .teo-simple-header{gap:6px!important;padding-inline:10px!important}
+ .teo-simple-header .teo-simple-controls,.teo-simple-header .teo-simple-heading{gap:5px}
+ .teo-simple-header .teo-simple-heading{flex:1;overflow:hidden}
+ .teo-simple-header .teo-simple-heading h1{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .teo-admin-pref-v22 button{min-width:34px;height:38px}
+}

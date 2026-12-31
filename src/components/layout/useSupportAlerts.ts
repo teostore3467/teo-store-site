@@ -1,51 +1,132 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 
+// Functional notification chime, generated locally so it needs no media download.
+// One shared context and preference for both customer and admin screens.
 const soundKey = 'teo_support_sound_v1'
-const soundPath = import.meta.env.BASE_URL + 'sounds/teo-message-v1.mp3'
+const soundEvent = 'teo-notification-sound-change'
+type SoundKind = 'message' | 'order'
+let context: AudioContext | null = null
+let queuedSound: SoundKind | null = null
+let lastPlayed = 0
+let resuming: Promise<boolean> | null = null
+
+function enabled() {
+  try { return localStorage.getItem(soundKey) !== 'off' } catch { return true }
+}
+let preference = enabled()
+function emitSoundState() { window.dispatchEvent(new Event(soundEvent)) }
+function getContext() {
+  if (context && context.state !== 'closed') return context
+  const Constructor = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  if (!Constructor) return null
+  try { context = new Constructor(); return context } catch { return null }
+}
+function chime(kind: SoundKind, force = false): boolean {
+  const audio = context
+  if (!audio || audio.state !== 'running') return false
+  const now = Date.now()
+  if (!force && now - lastPlayed < 1200) return true
+  try {
+    const notes = kind === 'order' ? [660, 880] : [780, 1040]
+    const t0 = audio.currentTime + 0.01
+    notes.forEach((frequency,index) => {
+      const oscillator = audio.createOscillator()
+      const gain = audio.createGain()
+      const start = t0 + index * 0.13
+      oscillator.type = 'sine'
+      oscillator.frequency.setValueAtTime(frequency,start)
+      gain.gain.setValueAtTime(0.001,start)
+      gain.gain.exponentialRampToValueAtTime(0.14,start + 0.025)
+      gain.gain.exponentialRampToValueAtTime(0.001,start + 0.16)
+      oscillator.connect(gain)
+      gain.connect(audio.destination)
+      oscillator.onended = () => { oscillator.disconnect(); gain.disconnect() }
+      oscillator.start(start)
+      oscillator.stop(start + 0.17)
+    })
+    lastPlayed = now
+    return true
+  } catch { return false }
+}
+async function unlockSound(): Promise<boolean> {
+  const audio = getContext()
+  if (!audio) return false
+  if (audio.state === 'running') return true
+  if (resuming) return resuming
+  // Call resume inside a real user gesture; a blocked resume must not hang the test.
+  try {
+    const resume = audio.resume().then(() => audio.state === 'running', () => false)
+    let timer = 0
+    resuming = Promise.race([resume,new Promise<boolean>(resolve => { timer = window.setTimeout(() => resolve(false),1500) })])
+    try { return await resuming }
+    finally { window.clearTimeout(timer); resuming = null }
+  } catch { resuming = null; return false }
+}
+export function playNotificationSound(kind: SoundKind = 'message') {
+  if (!preference) return
+  // If autoplay is blocked, play at most one pending alert after the next gesture.
+  if (chime(kind)) { queuedSound = null; return }
+  queuedSound = kind
+}
+export function useNotificationSound() {
+  const [soundEnabled,setSoundEnabled] = useState(preference)
+  const [testResult,setTestResult] = useState<'idle' | 'playing' | 'ok' | 'blocked'>('idle')
+  useEffect(() => {
+    const sync = () => setSoundEnabled(preference)
+    const storage = (event: StorageEvent) => {
+      if (event.key === soundKey || event.key === null) {
+        preference = enabled()
+        if (!preference) queuedSound = null
+        emitSoundState()
+      }
+    }
+    const unlock = () => {
+      if (!preference) return
+      void unlockSound().then(ready => {
+        if (ready && preference && queuedSound) {
+          const kind = queuedSound
+          queuedSound = null
+          chime(kind)
+        }
+      })
+    }
+    window.addEventListener(soundEvent,sync)
+    window.addEventListener('storage',storage)
+    // iOS Safari unlocks after a real tap / key, not a muted autoplay attempt.
+    window.addEventListener('click',unlock)
+    window.addEventListener('touchend',unlock)
+    window.addEventListener('keydown',unlock)
+    return () => {
+      window.removeEventListener(soundEvent,sync)
+      window.removeEventListener('storage',storage)
+      window.removeEventListener('click',unlock)
+      window.removeEventListener('touchend',unlock)
+      window.removeEventListener('keydown',unlock)
+    }
+  },[])
+  const testSound = useCallback(async () => {
+    setTestResult('playing')
+    const ready = await unlockSound()
+    const ok = ready && chime('order',true)
+    if (ok) queuedSound = null
+    setTestResult(ok ? 'ok' : 'blocked')
+  },[])
+  const toggleSound = useCallback(() => {
+    preference = !preference
+    try { localStorage.setItem(soundKey,preference ? 'on' : 'off') } catch { /* optional */ }
+    emitSoundState()
+    if (preference) void testSound()
+    else { queuedSound = null; setTestResult('idle') }
+  },[testSound])
+  return { soundEnabled,toggleSound,testSound,testResult }
+}
 
 type UnreadNotification = { id: string; conversation_id: string }
 
 export default function useSupportAlerts(userId?: string) {
   const [snapshot, setSnapshot] = useState({ owner: '', count: 0 })
-  const [soundEnabled, setSoundEnabled] = useState(() => {
-    try { return localStorage.getItem(soundKey) !== 'off' } catch { return true }
-  })
-  const audio = useRef<HTMLAudioElement | null>(null)
-  const enabled = useRef(soundEnabled)
-  const lastSoundTime = useRef(0)
-  const play = useCallback(() => {
-    if (!enabled.current) return
-    const now = Date.now()
-    if (now - lastSoundTime.current < 1500) return
-    lastSoundTime.current = now
-    const a = audio.current ?? (audio.current = new Audio(soundPath))
-    a.muted = false
-    a.currentTime = 0
-    void a.play().catch(() => { /* Browsers may require a user interaction. */ })
-  }, [])
-  const toggleSound = useCallback(() => {
-    enabled.current = !enabled.current
-    setSoundEnabled(enabled.current)
-    try { localStorage.setItem(soundKey, enabled.current ? 'on' : 'off') } catch { /* optional */ }
-    if (enabled.current) { lastSoundTime.current = 0; play() }
-  }, [play])
-  useEffect(() => {
-    const unlock = () => {
-      if (!enabled.current) return
-      const a = audio.current ?? (audio.current = new Audio(soundPath))
-      if (!a.paused) return
-      a.muted = true
-      void a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false }).catch(() => { a.muted = false })
-    }
-    window.addEventListener('pointerdown', unlock, { once: true })
-    window.addEventListener('keydown', unlock, { once: true })
-    return () => {
-      window.removeEventListener('pointerdown', unlock)
-      window.removeEventListener('keydown', unlock)
-      audio.current?.pause()
-    }
-  }, [])
+  const sound = useNotificationSound()
   useEffect(() => {
     if (!userId) return
     let live = true
@@ -66,7 +147,7 @@ export default function useSupportAlerts(userId?: string) {
         const rows = (result.data ?? []) as UnreadNotification[]
         const ids = new Set(rows.map(row => row.id))
         // Initial load restores the badge silently. Only newly observed unread rows ring.
-        if (known && rows.some(row => !known!.has(row.id))) play()
+        if (known && rows.some(row => !known!.has(row.id))) playNotificationSound('message')
         known = ids
         setSnapshot({ owner: userId!, count: result.count ?? rows.length })
       } catch { /* preserve last successfully loaded count */ }
@@ -92,6 +173,6 @@ export default function useSupportAlerts(userId?: string) {
       document.removeEventListener('visibilitychange', onRefresh)
       void supabase.removeChannel(channel)
     }
-  }, [userId, play])
-  return { count: snapshot.owner === userId ? snapshot.count : 0, soundEnabled, toggleSound }
+  }, [userId])
+  return { count: snapshot.owner === userId ? snapshot.count : 0, ...sound }
 }

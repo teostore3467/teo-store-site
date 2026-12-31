@@ -235,6 +235,7 @@ const customerFieldArabic: Record<
       'أؤكد أن هذا الحساب لم يسبق له الاشتراك.',
   },
 
+  'zone-id': { label: 'معرّف المنطقة (Zone ID)', placeholder: 'أرقام المنطقة فقط', helpText: 'أدخل معرّف المنطقة الموجود بجانب معرّف اللاعب.' },
   'player-id': {
     label: 'Player ID',
     placeholder: 'أدخل Player ID',
@@ -495,6 +496,9 @@ export function getLocalizedCustomerField(
     'teo-supplier-id': { label: 'معرف الحساب', placeholder: 'ID' },
     'teo-supplier-zone': { label: 'معرف الخادم أو المنطقة', placeholder: 'Zone ID' },
     'teo-supplier-confirm': { label: 'أؤكد أن البيانات التي أدخلتها صحيحة.' },
+    'teo-assist-username': { label: 'اسم المستخدم الصحيح', placeholder: '@username' },
+    'teo-assist-confirm': { label: 'أؤكد أن الحساب ملكي وأن البيانات التي أدخلتها صحيحة.' },
+    'teo-age-confirm': { label: 'أؤكد أن عمري 18 سنة أو أكثر وأن حسابي مؤهل للشحن.' },
   }
   if (language === 'ar' && supplierLabels[field.id]) return { ...field, ...supplierLabels[field.id] }
 
@@ -532,3 +536,4 @@ export function getLocalizedCustomerField(
       field.helpText,
   }
 }
+// TEO DIGITAL REPAIR V7

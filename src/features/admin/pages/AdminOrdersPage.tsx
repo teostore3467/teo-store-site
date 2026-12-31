@@ -299,14 +299,17 @@ function ManualRefund({order,ar,onDone,exceptional=false}:{order:DigitalOrderRow
   const ext:Record<string,string>={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}
   if(!ext[proof.type]||proof.size<1||proof.size>5*1024*1024){setError(t('صورة PNG/JPEG/WebP حتى 5 MB','Image PNG/JPEG/WebP de 5 Mo maximum'));return}
   lock.current=true;setBusy(true);setError('')
+  let stage=t("التحقق من الطلب","Vérification de la commande")
   try{
    const path=`${order.id}/${refundUuid()}.${ext[proof.type]}`
    await verifyCurrent()
+   stage=t('رفع إثبات الاسترداد','Envoi du justificatif')
    const upload=await supabase.storage.from('teo-refund-proofs').upload(path,proof,{upsert:false,contentType:proof.type,cacheControl:'0'});if(upload.error)throw upload.error
+   stage=t('تسجيل الاسترداد','Enregistrement du remboursement')
    const args={p_order_id:order.id,p_expected_amount:amount,p_reason:reason.trim(),p_proof_path:path}
    const r=exceptional?await supabase.rpc('teo_admin_record_exceptional_refund_v1',{...args,p_exception_kind:kind}):await supabase.rpc('teo_admin_record_refund',args)
    if(r.error)throw r.error;setOpen(false);await onDone()
-  }catch(e){setError(t('تعذر تسجيل الاسترداد. تحقق من الطلب ولا تحول المال مرة أخرى.','Enregistrement impossible. Vérifiez la commande avant tout nouveau virement.')+' '+(e instanceof Error?e.message:typeof e==='object'&&e&&'message' in e?String(e.message):''))}finally{setBusy(false);lock.current=false}
+  }catch(e){setError(t('تعذر تسجيل الاسترداد. تحقق من الطلب ولا تحول المال مرة أخرى.','Enregistrement impossible. Vérifiez la commande avant tout nouveau virement.')+' '+stage+' : '+(e instanceof Error?e.message:typeof e==='object'&&e&&'message' in e?String(e.message):''))}finally{setBusy(false);lock.current=false}
  }
  return <div className="mt-3"><button type="button" disabled={busy} onClick={()=>{if(open){setOpen(false);return}void (async()=>{if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await verifyCurrent();setOpen(true)}catch(e){setError(String((e as {message?:string})?.message||e))}finally{lock.current=false;setBusy(false)}})()}} className="min-h-[44px] w-full rounded-xl border border-rose-300 px-4 text-sm font-bold text-rose-700">{exceptional?t('استرداد استثنائي — ضمان أو عدم تسليم','Remboursement exceptionnel — garantie ou non-livraison'):t('استرداد المبلغ','Rembourser le client')}</button>{error&&<p role="alert" className="mt-2 text-sm text-rose-700">{error}</p>}{open&&<div className="mt-3 space-y-3 rounded-xl border border-rose-200 p-4"><p className="font-bold">{t('المبلغ المستلم فعليًا','Montant encaissé enregistré')} : <bdi>{amount} {order.currency}</bdi></p>{exceptional&&<><p className="text-xs text-amber-800">{t('ليس للإلغاء العادي. تحقق من حق العميل في الاسترداد قبل أي تحويل.','Pas pour un changement d’avis. Vérifiez le droit au remboursement avant tout virement.')}</p><select disabled={busy} value={kind} onChange={e=>setKind(e.target.value)} className="w-full rounded-lg border p-2 bg-transparent"><option value="">{t('اختر السبب الاستثنائي','Motif exceptionnel')}</option><option value="non_delivery">{t('عدم التسليم','Non-livraison')}</option><option value="defective_service">{t('خلل في الخدمة أو الضمان','Service défectueux ou garantie')}</option><option value="legal_obligation">{t('التزام قانوني','Obligation légale')}</option></select></>}<p className="text-xs">{t('تحقق من الحالة قبل التحويل، ثم أرفق إثبات التحويل الفعلي. الموقع لا يحول الأموال.','Vérifiez l’état avant le virement, puis joignez sa preuve. Le site ne transfère pas l’argent.')}</p><textarea disabled={busy} value={reason} onChange={e=>setReason(e.target.value)} maxLength={1000} className="w-full rounded-lg border p-2 bg-transparent" placeholder={t('سبب الاسترداد بالتفصيل','Motif détaillé')}/><RefundProofPicker ar={ar} busy={busy} proof={proof} onChange={setProof}/><label className="flex gap-2 text-sm"><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/>{t('أؤكد أنني حولت المبلغ للزبون بالفعل','Je confirme avoir effectivement remboursé le client')}</label><button type="button" disabled={busy||!proof||!confirmed||!reason.trim()||(exceptional&&!kind)} onClick={()=>void submit()} className="w-full rounded-xl bg-rose-700 p-3 font-bold text-white disabled:opacity-50">{busy?t('جاري التسجيل…','Enregistrement…'):t('تسجيل الاسترداد وإشعار الزبون','Enregistrer et notifier le client')}</button>{!busy&&(!proof||!confirmed||!reason.trim()||(exceptional&&!kind))&&<p role="status" className="text-xs text-slate-500">{[exceptional&&!kind?t('اختر السبب الاستثنائي','Choisir le motif exceptionnel'):'',!reason.trim()?t('اكتب السبب','Préciser le motif'):'',!proof?t('أرفق صورة التحويل','Joindre le justificatif'):'',!confirmed?t('أكد التحويل الفعلي','Confirmer le virement effectué'):''].filter(Boolean).join(' · ')}</p>}</div>}</div>
 }
@@ -3312,9 +3315,7 @@ function AdminOrdersPage() {
 
             {fulfillmentOrder.service_slug !== 'esim' && <>
             <div className="mt-3 rounded-xl border border-blue-200 bg-blue-50 p-3 text-blue-900 dark:border-blue-800 dark:bg-slate-800 dark:text-blue-100">
-              <p className="text-sm font-black">TEO SMART DELIVERY</p>
-              <p className="mt-1 text-xs">{fulfillmentOrder.service_name} · {fulfillmentOrder.plan_label} · ×{fulfillmentOrder.quantity}</p>
-              <p className="mt-1 text-xs">{et('بعد الإرسال يمكنك حفظ بطاقة تسليم آمنة بدون أكواد أو كلمات مرور.','Après envoi, exportez un reçu PNG sans code ni mot de passe.')}</p>
+              <p className="text-sm font-bold">{fulfillmentOrder.service_name} · {fulfillmentOrder.plan_label} · ×{fulfillmentOrder.quantity}</p>
             </div>
             <><TeoPlayerDetails order={fulfillmentOrder} ar={esimArabic} /><SocialTargetDetails values={fulfillmentOrder.customer_values} ar={esimArabic}/></>
             <TeoSnapchatGiftDetails key={fulfillmentOrder.id} order={fulfillmentOrder} ar={esimArabic}/>
@@ -3643,3 +3644,4 @@ function AdminOrdersPage() {
 }
 
 export default AdminOrdersPage
+// TEO DIGITAL REPAIR V7

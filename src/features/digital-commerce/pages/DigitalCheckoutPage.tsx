@@ -311,7 +311,7 @@ function DigitalCheckoutPage() {
   const warning = getLocalizedFulfillmentWarning(service.slug, selectedGroup, language)
   const fields = isSnapGift ? [{id:'snapchat-username',label:t('اسم مستخدم Snapchat','Nom d’utilisateur Snapchat'),type:'text' as const,required:true,placeholder:'username'},{id:'snapchat-no-active',label:t('أؤكد عدم وجود اشتراك Snapchat+ نشط على حسابي','Je confirme que mon compte ne possède aucun abonnement Snapchat+ actif.'),type:'checkbox' as const,required:true}] : selectedGroup.fulfillment.customerFields
   const localizedFields = fields.map(field => getLocalizedCustomerField(service.slug, selectedGroup.id, field, language))
-  const deliveryHint = isSnapGift?'':checkoutDeliveryHint(selectedGroup.fulfillment.type,fields.map(f=>f.id),isArabic)
+  const deliveryHint = isSnapGift?t('بعد تأكيد الدفع ستصلك دعوة صداقة من حساب المتجر. تحقق من اسم الحساب لدى فريقنا ثم اقبلها. بعد إشعار المتجر، افتح Snapchat+ ثم الهدايا المستلمة للتفعيل إن ظهرت. لا ترسل كلمة مرور أو رمز تحقق.','Après validation du paiement, acceptez la demande d’amitié du compte officiel communiqué par notre assistance. Après notification, ouvrez Snapchat+, puis Cadeaux reçus pour activer le cadeau si disponible. Ne partagez ni mot de passe ni code.'):checkoutDeliveryHint(selectedGroup.fulfillment.type,fields.map(f=>f.id),isArabic)
   const price = new Intl.NumberFormat(isArabic ? 'ar-MR-u-nu-latn' : 'fr-FR-u-nu-latn', {
     numberingSystem: 'latn', maximumFractionDigits: 2,
   }).format(quote?.total_mru ?? Number(selectedPlan.price))
@@ -319,7 +319,8 @@ function DigitalCheckoutPage() {
   const snapUsername = String(customerValues['snapchat-username'] ?? '').trim().replace(/^@/,'')
   const fieldsComplete = (!isSnapGift || (!!snapProfileFile && /^[A-Za-z0-9][A-Za-z0-9._-]{0,29}$/.test(snapUsername) && customerValues['snapchat-no-active']===true)) && fields.every(field => {
     const value = customerValues[field.id]
-    if (!validSocialField(field.id,value)) return false
+    if (!validSocialField(field.id,value,service.slug)) return false
+    if ((field.type === 'player_id' || field.id === 'zone-id') && (field.required || (typeof value === 'string' && value.trim()))) { if (typeof value !== 'string' || !(field.id === 'zone-id' ? /^[0-9]{1,12}$/ : /^[0-9]{1,32}$/).test(value.trim())) return false }
     if (field.type === 'email' && typeof value === 'string' && value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())) return false
     return !field.required || (field.type === 'checkbox' ? value === true : typeof value === 'string' && value.trim().length > 0)
   })
@@ -345,6 +346,10 @@ function DigitalCheckoutPage() {
       if (auth.user.id !== authenticatedUserId) throw new Error(t('تغير الحساب. أعد فتح الطلب قبل المتابعة.', 'Le compte a changé. Rouvrez la commande avant de continuer.'))
       await saveMissingCheckoutContact(auth.user,customerName,customerPhone)
       const valuesForOrder = { ...customerValues }
+      for (const field of fields) {
+        const value = valuesForOrder[field.id]
+        if ((field.id.startsWith('teo-supplier-') || field.id==='teo-assist-username') && typeof value === 'string') valuesForOrder[field.id] = value.trim()
+      }
       if (isSnapGift) {
         if (!snapProfileFile) throw new Error(t('صورة الحساب مطلوبة','Capture du profil obligatoire'))
         const ext = snapProfileFile.type==='image/png'?'png':snapProfileFile.type==='image/webp'?'webp':'jpg'
@@ -353,6 +358,7 @@ function DigitalCheckoutPage() {
         if (uploaded.error) throw new Error(uploaded.error.message)
         valuesForOrder['snapchat-profile-path'] = profilePath
         valuesForOrder['snapchat-username'] = snapUsername
+        valuesForOrder['snapchat-gift'] = true
       }
       if (freeQuote) {
         if (!quote || !appliedCoupon || !isDatabaseId(planDatabaseId) || !isDatabaseId(groupDatabaseId)) throw new Error('INVALID_FREE_COUPON')
@@ -464,7 +470,8 @@ function DigitalCheckoutPage() {
   }
 
   const updateField = (id: string, value: string | boolean) => {
-    setCustomerValues(previous => ({ ...previous, [id]: value }))
+    const normalized = typeof value==='string' && (id==='player-id'||id==='zone-id') ? value.replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)&15)) : value
+    setCustomerValues(previous => ({ ...previous, [id]: normalized }))
     setSubmissionError(null)
   }
 
@@ -475,8 +482,8 @@ function DigitalCheckoutPage() {
                 <span className="text-xs font-bold text-slate-700">{field.label}{field.helpText && <small className="mt-1 block font-normal">{field.helpText}</small>}</span>
               </label>
               return <label key={field.id} className="block text-xs font-black text-slate-600">{field.label} {field.required && <span className="text-red-500">*</span>}
-                <input className={inputClass} type={field.type === 'email' ? 'email' : 'text'} value={typeof value === 'string' ? value : ''} placeholder={field.placeholder ?? ''} onChange={e => updateField(field.id, e.target.value)} />
-                {socialFieldError(field.id,value,isArabic)&&<small role="alert" className="mt-1 block text-rose-600">{socialFieldError(field.id,value,isArabic)}</small>}
+                <input className={inputClass} type={field.type === 'email' ? 'email' : 'text'} inputMode={field.type === 'player_id' || field.id === 'zone-id' ? 'numeric' : undefined} maxLength={field.id === 'zone-id' ? 12 : field.type === 'player_id' ? 32 : undefined} value={typeof value === 'string' ? value : ''} placeholder={field.placeholder ?? ''} onChange={e => updateField(field.id, e.target.value)} />
+                {socialFieldError(field.id,value,isArabic,service.slug)&&<small role="alert" className="mt-1 block text-rose-600">{socialFieldError(field.id,value,isArabic,service.slug)}</small>}
                 {field.helpText && <small className="mt-1.5 block font-normal text-slate-400">{field.helpText}</small>}
               </label>
               }
@@ -508,7 +515,7 @@ function DigitalCheckoutPage() {
         </section>
         <MissingCheckoutContact key={authenticatedUserId} ar={isArabic} name={customerName} phone={customerPhone} onName={setCustomerName} onPhone={setCustomerPhone} disabled={isSubmitting||uncertainSubmission}/>
         {(localizedFields.length>0||isSnapGift||warning||deliveryHint)&&<section className={panel+' space-y-3'}><h2 className="text-sm font-bold">{t('بيانات الخدمة','Informations du service')}</h2>
-{deliveryHint&&<p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-600">{deliveryHint}</p>}{localizedFields.length > 0 && <div className="space-y-3">
+{deliveryHint&&<p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-600">{deliveryHint}</p>}{fields.some(field=>field.id==='teo-assist-username')&&<div className="space-y-2"><Link to="/assistance" className="inline-flex rounded-xl border border-blue-500 px-4 py-2 text-sm font-bold text-blue-600">{t('التواصل مع خدمة الزبناء','Contacter le service client')}</Link>{service.slug==='tiktok-coins'&&<a href="https://www.tiktok.com/coin" target="_blank" rel="noopener noreferrer" className="block text-xs font-bold text-blue-600">{t('صفحة شحن TikTok الرسمية (للتحقق من الأهلية)','Page officielle TikTok (vérifier votre éligibilité)')}</a>}{service.slug==='snapchat-plus'&&<p className="text-xs text-slate-500">{t('بعد التفعيل تحقق من الاشتراك وغيّر كلمة مرورك وفعّل المصادقة الثنائية.','Après activation, vérifiez l’abonnement, changez votre mot de passe et activez la double authentification.')}</p>}</div>}{localizedFields.length > 0 && <div className="space-y-3">
               {localizedFields.filter(field=>field.required).map(renderField)}
               {localizedFields.some(field=>!field.required)&&<details><summary className="cursor-pointer text-xs font-semibold text-blue-600">{t('معلومات إضافية (اختيارية)','Informations facultatives')}</summary><div className="mt-2 space-y-3">{localizedFields.filter(field=>!field.required).map(renderField)}</div></details>}
             </div>}
@@ -546,3 +553,5 @@ function DigitalCheckoutPage() {
     </div></Container></main>
 }
 export default DigitalCheckoutPage
+
+// TEO DIGITAL REPAIR V7

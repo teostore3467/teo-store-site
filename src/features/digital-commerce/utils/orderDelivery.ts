@@ -1,9 +1,14 @@
 // TEO_FINAL_EXPERIENCE_V1
-export function hasDirectSocialTarget(values?:Record<string,unknown>|null){return Boolean(values&&!values['social-email']&&!values['social-verification']&&(['social-profile','social-post'] as const).some(k=>typeof values[k]==='string'&&String(values[k]).trim()))}
+import { directTargetFieldIds, validSocialField } from './socialOrderFields'
+export function hasDirectSocialTarget(values?:Record<string,unknown>|null,serviceSlug?:string|null){
+ if(!values||values['social-email']||values['social-verification'])return false
+ const ids=directTargetFieldIds.filter(id=>typeof values[id]==='string'&&String(values[id]).trim())
+ return ids.length>0&&ids.every(id=>validSocialField(id,values[id],serviceSlug))
+}
 export const manualFulfillmentTypes = ['customer_email','automatic_chat'] as const
 
 export function needsOrderContact(type: string | null, status: string, serviceSlug?: string | null, values?:Record<string,unknown>|null) {
-  return serviceSlug !== 'esim' && !(type==='automatic_chat'&&hasDirectSocialTarget(values)) && manualFulfillmentTypes.some(item=>item===type) && (status==='payment_confirmed'||status==='processing')
+  return serviceSlug !== 'esim' && !(type==='automatic_chat'&&hasDirectSocialTarget(values,serviceSlug)) && manualFulfillmentTypes.some(item=>item===type) && (status==='payment_confirmed'||status==='processing')
 }
 
 export function normalizeOrderWhatsAppNumber(value: unknown): string {

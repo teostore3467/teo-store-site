@@ -1,3 +1,4 @@
+import AdminPreferencesV22 from './AdminPreferencesV22'
 // TEO_TECH_V1
 import { useLanguage } from '../../../i18n/LanguageContext'
 import {
@@ -34,6 +35,7 @@ import {
 } from 'lucide-react'
 import { supabase } from '../../../lib/supabase'
 import TeoAdminOrderBell from '../components/TeoAdminOrderBell'
+import useSupportAlerts, { playNotificationSound } from '../../../components/layout/useSupportAlerts'
 import './AdminSimpleShell.css'
 
 type AdminProfile = {
@@ -66,32 +68,12 @@ function AdminLayout() {
 
   const [hasSession, setHasSession] = useState(false)
   const [supportUserId, setSupportUserId] = useState('')
-  const [supportUnread, setSupportUnread] = useState({owner:'',count:0})
-  const supportBadge = supportUnread.owner===supportUserId ? supportUnread.count : 0
-  useEffect(()=>{
-    if(!supportUserId)return
-    let live=true, running=false, pending=false
-    async function update(){
-      if(!live)return
-      if(running){pending=true;return}
-      running=true
-      try{
-        const r=await supabase.from('teo_support_notifications').select('id',{count:'exact',head:true}).eq('user_id',supportUserId).eq('is_read',false)
-        if(live&&!r.error)setSupportUnread({owner:supportUserId,count:r.count??0})
-      }catch{/* Keep last successful count. */}
-      finally{running=false;if(live&&pending){pending=false;void update()}}
-    }
-    const channel=supabase.channel('teo-admin-support-badge-'+supportUserId).on('postgres_changes',{event:'*',schema:'public',table:'teo_support_notifications',filter:'user_id=eq.'+supportUserId},()=>void update()).subscribe()
-    const refresh=()=>void update()
-    void update()
-    const interval=window.setInterval(refresh,10000)
-    window.addEventListener('teo-support-read',refresh)
-    window.addEventListener('focus',refresh)
-    return()=>{live=false;window.clearInterval(interval);window.removeEventListener('teo-support-read',refresh);window.removeEventListener('focus',refresh);void supabase.removeChannel(channel)}
-  },[supportUserId])
+  const supportBadge = useSupportAlerts(supportUserId || undefined).count
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const [newReviewsCount, setNewReviewsCount] = useState(0)
+  const reviewBaseline = useRef<number | null>(null)
+  const reviewRequest = useRef(0)
 
   const [isOnline, setIsOnline] = useState(
     () => typeof navigator === 'undefined' || navigator.onLine,
@@ -198,6 +180,7 @@ function AdminLayout() {
   }, [loadBranding])
 
   const loadNewReviewsCount = useCallback(async () => {
+    const request = ++reviewRequest.current
     try {
       const [store, digital] = await Promise.all([
         supabase
@@ -214,10 +197,11 @@ function AdminLayout() {
       if (store.error) console.error(store.error)
       if (digital.error) console.error(digital.error)
 
-      if (!store.error && !digital.error) {
-        setNewReviewsCount(
-          (store.count ?? 0) + (digital.count ?? 0),
-        )
+      if (!store.error && !digital.error && request === reviewRequest.current) {
+        const count = (store.count ?? 0) + (digital.count ?? 0)
+        if (reviewBaseline.current !== null && count > reviewBaseline.current) playNotificationSound('order')
+        reviewBaseline.current = count
+        setNewReviewsCount(count)
       }
     } catch (error) {
       console.error('Admin reviews:', error)
@@ -278,6 +262,8 @@ function AdminLayout() {
 
   useEffect(() => {
     if (!hasSession) {
+      ++reviewRequest.current
+      reviewBaseline.current = null
       setNewReviewsCount(0)
       return
     }
@@ -523,6 +509,7 @@ function AdminLayout() {
             <h1>{pageTitle}</h1>
           </div>
           <div className="teo-simple-controls">
+            <AdminPreferencesV22 />
             {hasSession&&<TeoAdminOrderBell ar={ar} newReviewsCount={newReviewsCount}/>}
             <div ref={profileMenuRef} className="relative">
               <button type="button" className="teo-simple-profile-button" aria-label={t('حساب المدير','Compte administrateur')} aria-expanded={isProfileOpen} onClick={()=>setIsProfileOpen(v=>!v)}>{profileAvatar}</button>

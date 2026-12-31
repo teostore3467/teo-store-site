@@ -23,11 +23,10 @@ type Service = {
   active: boolean
   sort_order: number
   deleted_at: string | null
-  digital_service_groups?: { id: string; active: boolean; availability: Availability; digital_service_plans: { id: string; active: boolean; availability: Availability; price: number | string; currency: string }[] }[]
+  digital_service_groups?: { id: string; active: boolean; availability: Availability; fulfillment?: {type?:string}|null; digital_service_plans: { id: string; active: boolean; availability: Availability; price: number | string; currency: string }[] }[]
 }
 type Draft = { slug: string; name: string; name_ar: string; name_fr: string; category: string; availability: Availability; description: string }
 const emptyDraft: Draft = { slug: '', name: '', name_ar: '', name_fr: '', category: '', availability: 'available', description: '' }
-const statusText: Record<Availability, string> = { available: 'Disponible', out_of_stock: 'Rupture', coming_soon: 'Bientôt' }
 const inputClass = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
 
 export default function AdminServicesPage() {
@@ -53,7 +52,7 @@ export default function AdminServicesPage() {
     try {
       const [result, logoResult] = await Promise.all([
         supabase.from('digital_services')
-          .select('id, slug, name, name_ar, name_fr, image_url, category, availability, description, active, sort_order, deleted_at, digital_service_groups(id, active, availability, digital_service_plans(id, active, availability, price, currency))')
+          .select('id, slug, name, name_ar, name_fr, image_url, category, availability, description, active, sort_order, deleted_at, digital_service_groups(id, active, availability, fulfillment, digital_service_plans(id, active, availability, price, currency))')
           .order('sort_order', { ascending: true }).order('name', { ascending: true }),
         supabase.from('service_logos').select('service_slug, logo_path, logo_light_path, logo_dark_path'),
       ])
@@ -100,17 +99,21 @@ export default function AdminServicesPage() {
     const groups = s.digital_service_groups ?? []
     if (s.deleted_at) return {ok:false,text:tr('Dans la corbeille','في سلة المحذوفات')}
     if (!s.active) return {ok:false,text:tr('Service parent désactivé','الخدمة الأم معطلة')}
-    if (s.availability !== 'available') return {ok:false,text:tr('Service parent indisponible','الخدمة الأم غير متوفرة')}
     if (!groups.length) return {ok:false,text:tr('Aucun produit associé','لا توجد منتجات تابعة')}
+    if (!groups.some(g=>g.digital_service_plans?.length)) return {ok:false,text:tr('Aucun forfait associé','لا توجد باقات')}
+    if (s.availability !== 'available') return {ok:false,text:s.availability==='coming_soon'?tr('Service prévu, non commercialisé','خدمة قادمة غير معروضة للبيع'):tr('Service indisponible','الخدمة غير متوفرة')}
     const active = groups.filter(g=>g.active)
     if (!active.length) return {ok:false,text:tr('Tous les produits sont masqués','جميع المنتجات مخفية')}
-    const available = active.filter(g=>g.availability==='available')
+    const available = active.filter(g=>g.availability==='available'&&g.fulfillment?.type!=='coming_soon')
     if (!available.length) return {ok:false,text:tr('Aucun produit disponible','لا يوجد منتج متوفر')}
     const plans = available.flatMap(g=>g.digital_service_plans ?? [])
     if (!plans.length) return {ok:false,text:tr('Aucun forfait associé','لا توجد باقات')}
     if (!plans.some(p=>p.active)) return {ok:false,text:tr('Tous les forfaits sont désactivés','جميع الباقات معطلة')}
-    if (!plans.some(p=>p.active && p.availability==='available' && p.currency==='MRU' && Number.isFinite(Number(p.price)) && Number(p.price)>0)) return {ok:false,text:tr('Aucun forfait disponible avec prix MRU valide','لا توجد باقة متوفرة بسعر صالح بالأوقية')}
-    return {ok:true,text:tr('Catalogue : forfait disponible','الكتالوج: توجد باقة متوفرة')}
+    const offered = plans.filter(p=>p.active && p.availability==='available')
+    if (!offered.length) return {ok:false,text:tr('Tous les forfaits publiés sont indisponibles','الباقات المنشورة غير متوفرة')}
+    const count=offered.filter(p=>p.currency==='MRU' && Number.isFinite(Number(p.price)) && Number(p.price)>=100).length
+    if (!count) return {ok:false,text:tr('Prix MRU à vérifier (minimum 100)','تحقق من السعر: الحد الأدنى 100 أوقية')}
+    return {ok:true,text:tr(count+' forfait(s) disponible(s)',count+' باقات متوفرة')}
   }
   const current = useMemo(() => services.filter(s => !s.deleted_at), [services])
   const trash = useMemo(() => services.filter(s => Boolean(s.deleted_at)), [services])
@@ -223,10 +226,10 @@ export default function AdminServicesPage() {
                 <ServiceLogo serviceSlug={service.slug} fallback={service.name} fallbackUrl={logos[service.slug]?.url||service.image_url} adminTile coverMode adaptiveTone />
               </div>
               <div className="min-w-0 flex-1"><h2 className="truncate text-sm font-bold text-slate-900" title={service.name}>{service.name}</h2><p className="truncate text-xs text-slate-500">{categoryTitle(serviceCategory(service),ar)}</p></div>
-              <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${service.deleted_at ? 'bg-slate-400' : service.active ? 'bg-emerald-500' : 'bg-amber-400'}`} title={service.deleted_at ? 'Corbeille' : service.active ? 'Activé' : 'Désactivé'} />
+              <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${service.deleted_at ? 'bg-slate-400' : catalogStatus(service).ok ? 'bg-emerald-500' : 'bg-amber-400'}`} title={service.deleted_at ? 'Corbeille' : service.active ? 'Activé' : 'Désactivé'} />
             </div>
             <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
-              <span className="truncate text-xs text-slate-500">{service.deleted_at ? 'Dans la corbeille' : `${statusText[service.availability]} · ${service.active ? 'Activé' : 'Désactivé'}`}</span>
+              <span className="truncate text-xs text-slate-500">{service.deleted_at ? 'Dans la corbeille' : `${catalogStatus(service).ok ? tr('Disponible','متوفر') : tr('Non vendable','غير قابل للبيع')} · ${service.active ? tr('Activé','مفعّل') : tr('Désactivé','معطّل')}`}</span>
               <span className="shrink-0 text-xs text-slate-400">{(service.digital_service_groups??[]).reduce((n,g)=>n+(g.digital_service_plans?.length ?? 0),0)} forfaits</span>
             </div>
             <p className={`mt-2 rounded-lg px-3 py-2 text-xs font-medium ${catalogStatus(service).ok ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' : 'bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200'}`}>{catalogStatus(service).text}</p>
@@ -255,3 +258,5 @@ export default function AdminServicesPage() {
     </div>
   )
 }
+
+// TEO DIGITAL REPAIR V7

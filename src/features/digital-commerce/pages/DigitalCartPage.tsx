@@ -27,8 +27,8 @@ async function quoteFor(planId:string,coupon:string|null){
  if(r.error)throw r.error
  return r.data as Quote|null
 }
-function hasRequired(group:PublicServiceGroup,values:FieldValues){
- return (group.fulfillment.customerFields??[]).every(f=>{const v=values[f.id];if(!validSocialField(f.id,v))return false;if(f.type==='email'&&typeof v==='string'&&v.trim()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()))return false;return !f.required||(f.type==='checkbox'?v===true:typeof v==='string'&&v.trim().length>0)})
+function hasRequired(group:PublicServiceGroup,values:FieldValues,serviceSlug:string){
+ return (group.fulfillment.customerFields??[]).every(f=>{const v=values[f.id];if(!validSocialField(f.id,v,serviceSlug))return false;if((f.type==='player_id'||f.id==='zone-id')&&(f.required||(typeof v==='string'&&v.trim()))&&(typeof v!=='string'||!(f.id==='zone-id'?/^[0-9]{1,12}$/:/^[0-9]{1,32}$/).test(v.trim())))return false;if(f.type==='email'&&typeof v==='string'&&v.trim()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()))return false;return !f.required||(f.type==='checkbox'?v===true:typeof v==='string'&&v.trim().length>0)})
 }
 const pendingKey=(uid:string)=>'teo_cart_pending_v1:'+uid
 function readPending(uid:string):Pending|null{try{const p=JSON.parse(sessionStorage.getItem(pendingKey(uid))||'null');return p&&typeof p.id==='string'&&Array.isArray(p.ids)?p:null}catch{return null}}
@@ -81,10 +81,10 @@ export default function DigitalCartPage(){
  },[uid,revision])
  const total=rows.reduce((s,r)=>s+Math.round(Number(r.quote?.total_mru||0)*100),0)/100
  const ready=!!uid&&!loading&&cart.length>0&&rows.length===cart.length&&unavailable.length===0&&rows.every(r=>!r.error&&validQuote(r.quote,r.line.planId,r.plan.price))
- const allFields=ready&&rows.every(r=>hasRequired(r.group,values[r.line.id]||{}))
+ const allFields=ready&&rows.every(r=>hasRequired(r.group,values[r.line.id]||{},r.service.slug))
  const money=(n:number)=>formatCurrencyText(n.toLocaleString(ar?'ar-MR-u-nu-latn':'fr-FR',{maximumFractionDigits:2})+' MRU')
  const canSubmit=allFields&&!!name.trim()&&!!phone.trim()&&!!email&&!!selected&&!!sender.trim()&&!!proof&&terms&&!busy&&!pending
- function changeField(id:string,field:string,v:string|boolean){setValues(old=>({...old,[id]:{...old[id],[field]:v}}))}
+ function changeField(id:string,field:string,v:string|boolean){const normalized=typeof v==='string'&&(field==='player-id'||field==='zone-id')?v.replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)&15)):v;setValues(old=>({...old,[id]:{...old[id],[field]:normalized}}))}
  function changeCoupon(id:string,clear=false){setCoupons(prev=>({...prev,[id]:clear?'':(couponInput[id]||'').trim().toUpperCase()}));setSelected(null);setProof(null);setSender('')}
  async function checkPending(){
   if(!pending||lock.current)return
@@ -110,7 +110,7 @@ export default function DigitalCartPage(){
    const items=[]
    for(const r of rows){
     const service=await fetchPublicServiceBySlug(r.line.slug),group=service?.groups.find(g=>g.databaseId===r.line.groupId),plan=group?.plans.find(p=>p.databaseId===r.line.planId)
-    if(!service||!group||!plan||service.availability!=='available'||group.availability!=='available'||plan.availability!=='available'||group.fulfillment.giftActivation==='snapchat'||!hasRequired(group,values[r.line.id]||{}))throw new Error('PRODUCT_CHANGED')
+    if(!service||!group||!plan||service.availability!=='available'||group.availability!=='available'||plan.availability!=='available'||group.fulfillment.giftActivation==='snapchat'||!hasRequired(group,values[r.line.id]||{},service.slug))throw new Error('PRODUCT_CHANGED')
     const q=await quoteFor(r.line.planId,coupons[r.line.id]||null)
     if(!validQuote(q,r.line.planId,plan.price)||Number(q.total_mru)!==Number(r.quote?.total_mru)||q.discount_type!==r.quote?.discount_type)throw new Error('CART_PRICE_CHANGED')
     const clean:FieldValues={}
@@ -157,7 +157,7 @@ export default function DigitalCartPage(){
     <div className="space-y-3">
      {loading&&<p className="tc-panel p-4">{t('جار التحقق من الأسعار والتوفر…','Vérification des prix et des offres…')}</p>}
      {unavailable.map(id=><div key={id} className="tc-panel flex items-center justify-between gap-2 p-4 text-sm"><p>{t('هذه الباقة لم تعد متاحة في السلة.','Cette offre n’est plus disponible dans le panier.')}</p><button type="button" disabled={disabled||!!selected} onClick={()=>removeCartLine(id)} aria-label={t('حذف','Supprimer')} className="text-rose-400"><Trash2 size={18}/></button></div>)}
-     {rows.map(r=>{const warning=getLocalizedFulfillmentWarning(r.service.slug,r.group,language);const deliveryHint=checkoutDeliveryHint(r.group.fulfillment.type,r.group.fulfillment.customerFields.map(f=>f.id),language==='ar');const renderField = (f:NonNullable<PublicServiceGroup['fulfillment']['customerFields']>[number])=>{const lf=getLocalizedCustomerField(r.service.slug,r.group.id,f,language),v=values[r.line.id]?.[f.id];return f.type==='checkbox'?<label key={f.id} className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={disabled} checked={v===true} onChange={e=>changeField(r.line.id,f.id,e.target.checked)}/>{lf.label}{f.required?' *':''}</label>:<label key={f.id} className="block text-sm"><span>{lf.label}{f.required?' *':''}</span><input className="tc-input mt-1" disabled={disabled} type={f.type==='email'?'email':'text'} value={typeof v==='string'?v:''} maxLength={1000} placeholder={lf.placeholder} onChange={e=>changeField(r.line.id,f.id,e.target.value)}/>{socialFieldError(f.id,v,language==='ar')&&<small role="alert" className="block text-rose-600">{socialFieldError(f.id,v,language==='ar')}</small>}{lf.helpText&&<small className="opacity-70">{lf.helpText}</small>}</label>};return <section key={r.line.id} className="tc-panel space-y-3 p-4">
+     {rows.map(r=>{const warning=getLocalizedFulfillmentWarning(r.service.slug,r.group,language);const deliveryHint=checkoutDeliveryHint(r.group.fulfillment.type,r.group.fulfillment.customerFields.map(f=>f.id),language==='ar');const renderField = (f:NonNullable<PublicServiceGroup['fulfillment']['customerFields']>[number])=>{const lf=getLocalizedCustomerField(r.service.slug,r.group.id,f,language),v=values[r.line.id]?.[f.id];return f.type==='checkbox'?<label key={f.id} className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={disabled} checked={v===true} onChange={e=>changeField(r.line.id,f.id,e.target.checked)}/>{lf.label}{f.required?' *':''}</label>:<label key={f.id} className="block text-sm"><span>{lf.label}{f.required?' *':''}</span><input className="tc-input mt-1" disabled={disabled} type={f.type==='email'?'email':'text'} inputMode={f.type==='player_id'||f.id==='zone-id'?'numeric':undefined} value={typeof v==='string'?v:''} maxLength={f.id==='zone-id'?12:f.type==='player_id'?32:1000} placeholder={lf.placeholder} onChange={e=>changeField(r.line.id,f.id,e.target.value)}/>{socialFieldError(f.id,v,language==='ar',r.service.slug)&&<small role="alert" className="block text-rose-600">{socialFieldError(f.id,v,language==='ar',r.service.slug)}</small>}{lf.helpText&&<small className="opacity-70">{lf.helpText}</small>}</label>};return <section key={r.line.id} className="tc-panel space-y-3 p-4">
        <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="font-black"><Link to={'/services-numeriques/'+encodeURIComponent(r.line.slug)}>{getLocalizedServiceName(r.service,language)}</Link></h2><p className="text-sm opacity-80">{getLocalizedGroupShortName(r.group,language)} · {getLocalizedPlanLabel(r.plan,language)}</p></div><div className="shrink-0 text-end"><b>{r.quote&&validQuote(r.quote,r.line.planId,r.plan.price)?money(Number(r.quote.total_mru)):t('غير متاح','Indisponible')}</b><button type="button" className="ms-2 align-middle text-rose-400" disabled={disabled||!!selected} onClick={()=>removeCartLine(r.line.id)} aria-label={t('حذف الباقة','Supprimer l’offre')}><Trash2 size={18}/></button></div></div>
        {deliveryHint&&<p className="rounded-xl border border-slate-400/30 p-3 text-xs leading-5 opacity-90">{deliveryHint}</p>}{warning&&<p className="text-xs leading-5 text-amber-500">{warning}</p>}
        {(r.group.fulfillment.customerFields??[]).filter(f=>f.required).map(renderField)}
@@ -202,3 +202,5 @@ export default function DigitalCartPage(){
   </div>
  </Container></main>
 }
+
+// TEO DIGITAL REPAIR V7

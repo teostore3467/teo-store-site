@@ -755,8 +755,8 @@ function OrderSupportButton({orderId,orderNumber,ar}:{orderId:string;orderNumber
     if (lock.current) return
     lock.current = true; setBusy(true); setError(false)
     try {
-      const {data,error} = await supabase.rpc('teo_create_conversation', {
-        p_subject: `TEO · ${orderNumber}`, p_category: 'order', p_order_id: orderId,
+      const {data,error} = await supabase.rpc('teo_order_conversation_v7', {
+        p_subject: `TEO · ${orderNumber}`, p_order_id: orderId,
       })
       if (error || typeof data !== 'string' || !data) throw error || new Error('CHAT_UNAVAILABLE')
       navigate(`/assistance?conversation=${encodeURIComponent(data)}`)
@@ -2493,7 +2493,8 @@ html[data-teo-theme="dark"] .teo-order-status :is(.text-blue-600,.text-blue-500)
   const compactDelivered = showCustomerDelivery && status !== 'disputed'
   const deliveryText = (ar: string, fr: string) => isArabic ? ar : fr
   const directRecharge = digitalOrder.fulfillment_type === 'player_id_verification'
-  const targetId = ['player-id','player_id','playerId','uid','UID','Player ID'].map(k => digitalOrder.customer_values?.[k]).find(v => (typeof v === 'string' && v.trim()) || (typeof v === 'number' && Number.isSafeInteger(v)))
+  const targetId = ['player-id','teo-supplier-id','player_id','playerId','uid','UID','Player ID'].map(k => digitalOrder.customer_values?.[k]).find(v => (typeof v === 'string' && v.trim()) || (typeof v === 'number' && Number.isSafeInteger(v)))
+  const zoneId = digitalOrder.customer_values?.['zone-id'] ?? digitalOrder.customer_values?.['teo-supplier-zone']
   const snapshot = digitalOrder.teo_order_details ?? {}
   const recordedText = (value: unknown) => typeof value === 'string' ? value.trim().replace(/[٠-٩۰-۹]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.includes(digit) ? '٠١٢٣٤٥٦٧٨٩'.indexOf(digit) : '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))) : typeof value === 'number' && Number.isFinite(value) ? String(value) : ''
   const recordedLocalized = (key: string) => recordedText(snapshot[`${key}_${isArabic ? 'ar' : 'fr'}`])
@@ -2509,7 +2510,7 @@ html[data-teo-theme="dark"] .teo-order-status :is(.text-blue-600,.text-blue-500)
   const deliveryGroup = recordedLocalized('group') || recordedText(digitalOrder.group_name)
   const deliveryPlan = fixFrenchDuration(recordedLocalized('plan') || recordedText(digitalOrder.plan_label))
   const hasCredentials = Boolean(digitalOrder.fulfillment_email || digitalOrder.fulfillment_password)
-  const method = digitalOrder.fulfillment_type==='automatic_chat'&&hasDirectSocialTarget(digitalOrder.customer_values)?{title:deliveryText('تنفيذ على الرابط المسجل','Traitement de la cible enregistrée'),waiting:deliveryText('سيتم تنفيذ الخدمة على الحساب أو المنشور الذي سجلته. تابع حالة الطلب هنا.','Le traitement se fera sur le compte ou la publication indiquée. Suivez votre commande ici.')}:deliveryMethod(digitalOrder.fulfillment_type,isArabic)
+  const method = digitalOrder.fulfillment_type==='automatic_chat'&&hasDirectSocialTarget(digitalOrder.customer_values,digitalOrder.service_slug)?{title:deliveryText('تنفيذ على الهدف المسجل','Traitement de la cible enregistrée'),waiting:deliveryText('سيتم تنفيذ الخدمة على الحساب أو المنشور الذي سجلته. تابع حالة الطلب هنا.','Le traitement se fera sur le compte ou la publication indiquée. Suivez votre commande ici.')}:deliveryMethod(digitalOrder.fulfillment_type,isArabic)
   const activationHref = safeDeliveryLink(digitalOrder.fulfillment_link)
   const requiresOrderContact = needsOrderContact(digitalOrder.fulfillment_type,status,digitalOrder.service_slug,digitalOrder.customer_values)
   const deliveryCopy = (value: string) => <button type="button" aria-label={deliveryText('نسخ','Copier')} title={deliveryText('نسخ','Copier')} onClick={() => void handleCopy(value)} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
@@ -2591,7 +2592,7 @@ html[data-teo-theme="dark"] .teo-order-status .teo-customer-delivery .teo-delive
                 <div className="min-w-0 flex-1"><h3 className="break-words text-xl font-bold text-slate-950"><bdi>{serviceName}</bdi></h3><p className="mt-1 break-words text-sm text-slate-500">{[deliveryPlan || deliveryGroup].filter(Boolean).map((part,index)=><span key={index}>{index > 0 && ' · '}<bdi>{part}</bdi></span>)}</p></div>
               </div>
               {(deliveryDuration||deliveryWarranty)&&<dl className="teo-delivery-meta">{deliveryDuration&&<div><dt>{deliveryText('الصلاحية','Validité')}</dt><dd>{deliveryDuration}</dd></div>}{deliveryWarranty&&<div><dt>{deliveryText('الضمان','Garantie')}</dt><dd>{deliveryWarranty}</dd></div>}</dl>}
-              {directRecharge&&<div className="teo-delivery-target"><p className="font-bold">{deliveryText('شحن بمعرف اللاعب','Recharge par ID joueur')}</p>{targetId!=null&&<p className="mt-1 text-sm">ID : <bdi>{String(targetId)}</bdi></p>}<p className="mt-1 text-sm">{deliveryText('تحقق من رصيدك داخل اللعبة.','Vérifiez votre solde dans le jeu.')}</p></div>}
+              {directRecharge&&<div className="teo-delivery-target"><p className="font-bold">{deliveryText('شحن بمعرف اللاعب','Recharge par ID joueur')}</p>{targetId!=null&&<p className="mt-1 text-sm">ID : <bdi>{String(targetId)}</bdi></p>}{(typeof zoneId==='string'||typeof zoneId==='number')&&<p className="mt-1 text-sm">Zone ID : <bdi>{String(zoneId)}</bdi></p>}<p className="mt-1 text-sm">{deliveryText('تحقق من رصيدك داخل اللعبة.','Vérifiez votre solde dans le jeu.')}</p></div>}
               {!directRecharge&&!hasCredentials&&!digitalOrder.fulfillment_code&&!digitalOrder.fulfillment_link&&<p className="text-sm font-semibold text-slate-700">{method.title}</p>}
               {(hasCredentials || digitalOrder.fulfillment_code || digitalOrder.fulfillment_link) && <div className="teo-delivery-fields rounded-[20px] bg-slate-50 p-4 text-slate-950">
                 <h3 className="flex items-center gap-2 text-base font-bold"><svg aria-hidden="true" className="shrink-0" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>{hasCredentials ? deliveryText('بيانات الدخول إلى الحساب','Identifiants du compte') : deliveryText('بيانات التفعيل','Informations d’activation')}</h3>
@@ -2723,7 +2724,7 @@ html[data-teo-theme="dark"] .teo-order-status .teo-customer-delivery .teo-delive
 
           {digitalOrder.service_slug!=='esim'&&<SocialTargetDetails values={digitalOrder.customer_values} ar={isArabic}/>}
           {requiresOrderContact && (status==='payment_confirmed'||status==='processing') && <OrderCompletionContact key={digitalOrder.id} ar={isArabic} type={digitalOrder.fulfillment_type} summary={{reference:digitalOrder.order_number,service:serviceName,group:deliveryGroup,plan:deliveryPlan,duration:deliveryDuration,quantity:digitalOrder.quantity,status}}/>}
-          <details className="teo-delivery-extras mt-3 rounded-[20px] border border-slate-200 bg-white px-4 py-2 shadow-sm" open={!compactDelivered || undefined}>
+          <details className="teo-delivery-extras mt-3 rounded-[20px] border border-slate-200 bg-white px-4 py-2 shadow-sm" open={status==='payment_review' || undefined}>
             <summary>{deliveryText('متابعة الطلب','Suivi de commande')}</summary>
             {pipelineRank < 0 ? <p className="mt-3 text-sm text-slate-500">{isArabic ? 'توقفت معالجة الطلب.' : 'Le traitement de la commande est arrêté.'}</p> : (
               <ol className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
@@ -3463,6 +3464,7 @@ html[data-teo-theme="dark"] .teo-order-status .teo-customer-delivery .teo-delive
                     </p>
                   </div>
 
+                  {digitalOrder.fulfillment_type === 'player_id_verification' && <div className="rounded-[14px] bg-slate-50 p-3"><p className="text-xs font-black text-slate-400">{isArabic?'معرّف اللاعب':'Player ID'}</p><bdi className="break-all text-sm font-bold">{String(targetId ?? (isArabic?'غير مسجل':'Non enregistré'))}</bdi>{Boolean(digitalOrder.customer_values?.['zone-id'] ?? digitalOrder.customer_values?.['teo-supplier-zone'])&&<p className="text-xs">{isArabic?'المنطقة':'Zone ID'} : <bdi>{String(digitalOrder.customer_values?.['zone-id'] ?? digitalOrder.customer_values?.['teo-supplier-zone'])}</bdi></p>}</div>}
                   <div className="rounded-[14px] bg-slate-950 p-4 text-white">
                     <p className="text-xs font-black uppercase text-white/40">
                       {isArabic
@@ -3527,7 +3529,7 @@ html[data-teo-theme="dark"] .teo-order-status .teo-customer-delivery .teo-delive
                     ? 'طلباتي'
                     : 'Mes commandes'}
                 </Link>
-                <div className="mt-2"><OrderSupportButton key={digitalOrder.id} orderId={digitalOrder.id} orderNumber={digitalOrder.order_number} ar={isArabic}/></div>
+
               </section>
             </aside>}
           </div>
@@ -3838,3 +3840,4 @@ html[data-teo-theme="dark"] .teo-order-status .teo-customer-delivery .teo-delive
 }
 
 export default DigitalOrderStatusPage
+// TEO DIGITAL REPAIR V7

@@ -169,7 +169,7 @@ export default function PublicFooter() {
   })()
   const online=enabled&&supportConfig.online===true&&withinHours
   const purchasePage=/^\/(?:commande(?:\/|$)|panier(?:\/|$)|services-numeriques\/[^/]+\/commande(?:\/|$)|esim\/[^/]+\/commande(?:\/|$)|tech\/(?:panier|commande)(?:\/|$))/.test(pathname)
-  const hideFloating=purchasePage||/^\/assistance(?:\/|$)/.test(pathname)
+  const hideFloating=/^\/tech(?:\/|$)/.test(pathname)||purchasePage||/^\/assistance(?:\/|$)/.test(pathname)
   const teoAssistant=useDesktopAssistant(enabled&&!hideFloating,supportOpen,ar,pathname)
   const browseFooter = pathname === '/' || pathname.replace(/\/+$/, '') === '/services-numeriques'
   const quickCategories = [

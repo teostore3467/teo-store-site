@@ -8,7 +8,7 @@ type ReceiptOrder = {
 }
 function playerId(order: ReceiptOrder) {
   const values = order.customer_values ?? {}
-  for (const key of ['player-id','player_id','playerId','uid','UID','Player ID']) {
+  for (const key of ['player-id','teo-supplier-id','player_id','playerId','uid','UID','Player ID']) {
     const value = values[key]
     if (typeof value === 'string' && value.trim()) return value.trim()
     if (typeof value === 'number' && Number.isSafeInteger(value)) return String(value)
@@ -18,13 +18,17 @@ function playerId(order: ReceiptOrder) {
 export function TeoPlayerDetails({order,ar}:{order:ReceiptOrder;ar:boolean}) {
   const [message,setMessage]=useState('')
   const id=playerId(order)
-  if(order.service_slug==='esim' || (order.fulfillment_type!=='player_id_verification' && !id)) return null
+  const zone=String(order.customer_values?.['zone-id'] ?? order.customer_values?.['teo-supplier-zone'] ?? '')
+  const direct=['pubg-uc','free-fire-diamonds','mobile-legends','mobile-legends-diamonds','yalla-ludo'].includes(order.service_slug)&&!/(gift|voucher|carte|card|cdk)/i.test(order.group_name)
+  if(order.service_slug==='esim' || (order.fulfillment_type!=='player_id_verification' && !direct)) return null
   return <div className="mt-2 rounded-xl border border-blue-200 p-2.5 dark:border-blue-800" dir={ar?'rtl':'ltr'}>
     <p className="text-xs font-bold">{ar?'معرّف اللاعب':'Player ID'}</p>
     <div className="mt-1 flex items-center justify-between gap-2">
       <bdi className="min-w-0 break-all text-sm font-bold">{id || (ar?'غير مسجل في الطلب':'Non enregistré')}</bdi>
       {id && <button type="button" className="shrink-0 rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-bold" onClick={async()=>{try{await navigator.clipboard.writeText(id);setMessage(ar?'تم النسخ':'Copié')}catch{setMessage(ar?'انسخ المعرّف يدويًا':'Copiez manuellement')}}}>{ar?'نسخ':'Copier'}</button>}
     </div>
+    {zone&&<div className="flex items-center justify-between gap-2 text-xs"><span>{ar?"معرّف المنطقة":"Zone ID"} : <bdi>{zone}</bdi></span><button type="button" className="rounded-lg border px-2 py-1" onClick={async()=>{try{await navigator.clipboard.writeText(zone);setMessage(ar?"تم النسخ":"Copié")}catch{setMessage(ar?"انسخ يدويًا":"Copiez manuellement")}}}>{ar?"نسخ":"Copier"}</button></div>}
+    {(!id||(['mobile-legends','mobile-legends-diamonds'].includes(order.service_slug)&&!zone))&&<p className="mt-1 text-xs text-amber-700 dark:text-amber-300">{ar?"اطلب المعرّف الناقص من الزبون في المحادثة قبل الشحن؛ لا تسلّم دون التحقق.":"Demandez l’identifiant manquant au client avant la recharge. Ne livrez pas sans vérification."}</p>}
     {message && <p role="status" className="mt-1 text-xs">{message}</p>}
   </div>
 }
@@ -88,12 +92,14 @@ export function TeoDeliveryReceipt({order,ar}:{order:ReceiptOrder;ar:boolean}) {
       const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),60000)
     }catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))setError(ar?'تعذر تصدير الصورة. حاول الحفظ PNG.':'Export impossible. Essayez Enregistrer PNG.')}finally{setBusy(false)}
   }
-  return <section dir={ar?'rtl':'ltr'} className="mt-2 rounded-xl border border-emerald-200 p-2.5 dark:border-emerald-800">
-    <div className="flex items-center justify-between gap-2"><p className="text-xs font-bold">TEO SMART DELIVERY</p><span className="text-xs text-emerald-600">{ar?'صورة للنشر':'Visuel public'}</span></div>
+  return <details dir={ar?'rtl':'ltr'} className="mt-2 rounded-xl border border-emerald-200 p-2.5 dark:border-emerald-800">
+    <summary className="cursor-pointer text-sm font-bold">{ar?'بطاقة التسليم للنشر':'Visuel public de livraison'}</summary>
     <p className="mt-1 text-xs opacity-75">{ar?'الزبون في الصورة:':'Client sur le visuel :'} <bdi>{customer.name} {customer.phone}</bdi></p>
     <label className="mt-2 flex items-start gap-2 text-xs"><input type="checkbox" checked={consent} disabled={busy} onChange={e=>setConsent(e.target.checked)} className="mt-0.5"/><span>{ar?'لدي موافقة الزبون على نشر الأحرف الأولى وآخر رقمين فقط من هاتفه.':'Le client a autorisé la publication de ses initiales et des deux derniers chiffres de son téléphone.'}</span></label>
     <div className="mt-2 grid grid-cols-2 gap-2"><button type="button" disabled={busy} onClick={()=>void run(false)} className="rounded-lg bg-blue-600 px-2 py-2 text-xs font-bold text-white disabled:opacity-50">{ar?'حفظ PNG':'Enregistrer PNG'}</button><button type="button" disabled={busy} onClick={()=>void run(true)} className="rounded-lg border border-slate-300 px-2 py-2 text-xs font-bold disabled:opacity-50">{ar?'مشاركة':'Partager'}</button></div>
     {error && <p role="alert" className="mt-1 text-xs text-red-600">{error}</p>}
     <p className="mt-1 text-[10px] opacity-70">{ar?'1080 × 1920 — لا بريد أو أكواد أو كلمة مرور أو معرّف لاعب أو QR أو رقم طلب كامل.':'1080 × 1920 — sans e-mail, code, mot de passe, Player ID, QR ni numéro complet.'}</p>
-  </section>
+  </details>
 }
+
+// TEO DIGITAL REPAIR V7

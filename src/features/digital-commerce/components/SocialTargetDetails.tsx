@@ -1,12 +1,17 @@
 import { useState } from 'react'
 import './socialTargetDetails.css'
 import { Copy, Check } from 'lucide-react'
-import { socialPresets } from '../utils/socialOrderFields'
 export default function SocialTargetDetails({values,ar}:{values:Record<string,unknown>|null;ar:boolean}){
  const [copied,setCopied]=useState('')
  const [error,setError]=useState(false)
- const labels:Record<string,string>={'social-profile':ar?'الحساب المستهدف':'Profil cible','social-post':ar?'المنشور المستهدف':'Publication cible','social-email':ar?'بريد الحساب المستهدف':'E-mail du compte','social-verification':ar?'الحساب المطلوب توثيقه':'Compte à vérifier'}
- const targets=socialPresets.flatMap(p=>{const value=values?.[p.field.id];return typeof value==='string'&&value.trim()?[{id:p.field.id,value:value.trim()}]:[]})
+ const labels:Record<string,string>={'social-profile':ar?'الحساب المستهدف':'Profil cible','social-post':ar?'المنشور المستهدف':'Publication cible','social-email':ar?'بريد الحساب المستهدف':'E-mail du compte','social-verification':ar?'الحساب المطلوب توثيقه':'Compte à vérifier',
+ 'teo-supplier-profile':ar?'رابط الحساب أو الصفحة':'Lien du profil ou de la page',
+ 'teo-supplier-post':ar?'رابط المنشور أو الفيديو':'Lien de la publication ou de la vidéo',
+ 'teo-supplier-channel':ar?'رابط القناة أو المجموعة':'Lien du canal ou du groupe',
+ 'teo-supplier-username':ar?'اسم المستخدم':'Nom d’utilisateur',
+ 'teo-supplier-id':ar?'معرّف الحساب':'Identifiant du compte (ID)',
+ 'teo-supplier-zone':ar?'معرّف المنطقة':'Identifiant de la zone'}
+ const targets=Object.keys(labels).flatMap(id=>{const value=values?.[id];return typeof value==='string'&&value.trim()?[{id,value:value.trim()}]:[]})
  if(!targets.length)return null
  return <section dir={ar?'rtl':'ltr'} className="teo-social-target mt-3 rounded-2xl border border-slate-200 bg-white p-3 text-slate-950">
   <h3 className="text-sm font-bold">{ar?'بيانات تنفيذ الطلب':'Informations de traitement'}</h3>

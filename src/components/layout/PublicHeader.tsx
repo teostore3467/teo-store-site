@@ -5,7 +5,7 @@ import NotificationCenter from '../customer/NotificationCenter'
 import { useLiveCatalog } from '../../features/digital-commerce/utils/useLiveCatalog'
 import ThemeSwitch, { ThemePreference } from './ThemeSwitch'
 import { MessageCircle, UserRound, Package, Star, Heart, Bell, LogOut, Volume2, VolumeX } from 'lucide-react'
-import useSupportAlerts from './useSupportAlerts'
+import useSupportAlerts, { playNotificationSound } from './useSupportAlerts'
 import { ShoppingCart, Search, Home, LayoutGrid, UserPlus, Languages, ChevronLeft, ChevronRight } from 'lucide-react'
 import HeaderDrawer from './HeaderDrawer'
 import CartDrawer from './CartDrawer'
@@ -68,6 +68,9 @@ const DrawerSupportCenter = lazy(() => import('../../features/support/SupportCen
 function PublicHeader() {
   const navigate = useNavigate()
   const { pathname, search, key: locationKey } = useLocation()
+  const techPage = /^\/tech(?:\/|$)/.test(pathname)
+  const [techCount,setTechCount]=useState(0)
+  useEffect(()=>{const sync=()=>{try{const c=JSON.parse(localStorage.getItem('teo_tech_cart_v6')||'{}');const p=JSON.parse(localStorage.getItem('teo_tech_preview_cart_v7')||'[]');setTechCount(Object.values(c).reduce<number>((n,v)=>n+(typeof v==='number'&&v>0?v:0),0)+(Array.isArray(p)?p.reduce((n,x)=>n+(typeof x?.qty==='number'&&x.qty>0?x.qty:0),0):0))}catch{setTechCount(0)}};sync();window.addEventListener('teo-tech-cart-change',sync);window.addEventListener('storage',sync);return()=>{window.removeEventListener('teo-tech-cart-change',sync);window.removeEventListener('storage',sync)}},[techPage])
   const catalogPage = pathname === '/' || pathname.replace(/\/+$/, '') === '/services-numeriques'
   const favoritePage = pathname.replace(/\/+$/, '') === '/favoris'
   const showBottomNav = !/^\/services-numeriques\/[^/]+\/(?:offre|commande)(?:\/|$)/.test(pathname) && !/^\/(?:commande|panier\/commande)(?:\/|$)/.test(pathname)
@@ -236,7 +239,7 @@ const toastTimerRef = useRef<number | null>(null)
     return isArabic ? ar[n.type] ?? n.message : n.message
   }
   const formatNotificationDate = (value: string) => new Date(value).toLocaleString(isArabic ? 'ar-MR-u-nu-latn' : 'fr-FR', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
-  const loadNotifications = useCallback(async (userId: string, showLoading = false, detectUpdates = false) => {
+  const loadNotifications = useCallback(async (userId: string, showLoading = false) => {
     if (notificationOwner.current !== userId) return
     const version = ++requestVersion.current
     if (showLoading) setNotificationsLoading(true)
@@ -263,10 +266,11 @@ const toastTimerRef = useRef<number | null>(null)
       window.clearTimeout(timeout)
       if (notificationOwner.current === userId && version === requestVersion.current) setNotificationsLoading(false)
     }
-    const fresh = detectUpdates && knownIds.current ? rows.find(n => !n.is_read && !knownIds.current?.has(n.id)) : undefined
+    const fresh = knownIds.current ? rows.find(n => !n.is_read && !knownIds.current?.has(n.id)) : undefined
     knownIds.current = new Set(rows.map(n => n.id))
     setNotifications(rows)
     if (fresh) {
+      playNotificationSound('order')
       setLiveToast(fresh)
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current)
       toastTimerRef.current = window.setTimeout(() => setLiveToast(null),5000)
@@ -394,7 +398,7 @@ const toastTimerRef = useRef<number | null>(null)
       if (stopped || !navigator.onLine || document.visibilityState !== 'visible') return
       if (pending) { queued = true; return }
       pending = true
-      try { await loadNotifications(userId,false,true) }
+      try { await loadNotifications(userId) }
       finally {
         pending = false
         if (queued && !stopped) { queued = false; void refresh() }
@@ -403,7 +407,7 @@ const toastTimerRef = useRef<number | null>(null)
     const onRefresh = () => { void refresh() }
     const channel = supabase.channel(`header-notifications-${userId}-${Date.now()}`)
       .on('postgres_changes',{event:'*',schema:'public',table:'customer_notifications',filter:`user_id=eq.${userId}`},onRefresh).subscribe()
-    const timer = window.setInterval(onRefresh,30000)
+    const timer = window.setInterval(onRefresh,8000)
     window.addEventListener('focus',onRefresh)
     window.addEventListener('online',onRefresh)
     document.addEventListener('visibilitychange',onRefresh)
@@ -705,6 +709,7 @@ const toastTimerRef = useRef<number | null>(null)
   // TEO_INTERFACE_V2
   const openDrawer = (next: DrawerKind) => {
     setIsSearchOpen(false)
+    if(next==='cart'&&techPage){setDrawer(null);navigate('/tech?cart=1');return}
     setDrawer(next)
     if (next === 'notifications' && userId) void loadNotifications(userId)
   }
@@ -724,6 +729,12 @@ const toastTimerRef = useRef<number | null>(null)
     {Icon:Star,href:'/profil?section=loyalty',ar:'نقاطي',fr:'Mes points'},
   ]
   const languageButton = <button type="button" className="teo-drawer-link" onClick={toggleLanguage}><Languages aria-hidden="true"/><span className="teo-drawer-label">{t('اللغة','Langue')}</span><strong>{isArabic?'FR':'AR'}</strong></button>
+  const soundControls = <>
+    <button type="button" className="teo-drawer-link" onClick={supportAlerts.toggleSound} aria-pressed={supportAlerts.soundEnabled}>{supportAlerts.soundEnabled?<Volume2/>:<VolumeX/>}<span className="teo-drawer-label">{t('صوت الإشعارات','Son des notifications')}</span><span className="teo-drawer-muted">{supportAlerts.soundEnabled?t('مفعّل','Activé'):t('متوقف','Désactivé')}</span></button>
+    <button type="button" className="teo-drawer-link" disabled={supportAlerts.testResult==='playing'} onClick={()=>void supportAlerts.testSound()}><Volume2/><span className="teo-drawer-label">{t('اختبار الرنة','Tester la sonnerie')}</span></button>
+    {supportAlerts.testResult==='ok'&&<p role="status" className="teo-drawer-muted px-3 pb-2">{t('تم تشغيل الرنة. إذا لم تسمعها تحقق من مستوى الصوت.','Sonnerie jouée. Si vous ne l’entendez pas, vérifiez le volume.')}</p>}
+    {supportAlerts.testResult==='blocked'&&<p role="status" className="teo-drawer-muted px-3 pb-2">{t('تعذر تشغيل الرنة. اضغط الاختبار مجددًا وتحقق من إعدادات الصوت.','Sonnerie bloquée. Réessayez et vérifiez les réglages audio.')}</p>}
+  </>
   const accountContent = <nav className="teo-drawer-list teo-account-list">
     {isAuthenticated?<><div className="teo-drawer-user">
       <span className="teo-user-avatar">{profileInitial}</span>
@@ -740,11 +751,11 @@ const toastTimerRef = useRef<number | null>(null)
     <button type="button" className="teo-drawer-link" onClick={()=>openDrawer('chat')}><MessageCircle/><span className="teo-drawer-label">{t('الدعم والمحادثات','Assistance & messages')}</span>{pill(supportAlerts.count)}</button>
     <hr className="teo-drawer-rule"/>
     {languageButton}
-    {isAuthenticated&&<button type="button" className="teo-drawer-link" onClick={supportAlerts.toggleSound} aria-pressed={supportAlerts.soundEnabled}>{supportAlerts.soundEnabled?<Volume2/>:<VolumeX/>}<span className="teo-drawer-label">{t('صوت الرسائل','Son des messages')}</span><span className="teo-drawer-muted">{supportAlerts.soundEnabled?t('مفعّل','Activé'):t('متوقف','Désactivé')}</span></button>}
+    {isAuthenticated&&soundControls}
     <ThemePreference arabic={isArabic}/>
     {isAuthenticated&&<><hr className="teo-drawer-rule"/><button type="button" className="teo-drawer-link teo-danger" disabled={isLoggingOut} onClick={()=>void handleLogout()}><LogOut/><span>{t('تسجيل الخروج','Déconnexion')}</span></button></>}
   </nav>
-  const notificationsContent = <NotificationCenter compact arabic={isArabic} notices={notifications} title={getStatusLabel} message={getMessage} date={formatNotificationDate} onSelect={handleNotificationSelect} onReadAll={()=>markRead()} loading={notificationsLoading} error={notificationError} onRetry={()=>userId&&loadNotifications(userId)} onViewAll={()=>{closeDrawer();navigate('/profil?section=notifications')}}/>
+  const notificationsContent = <><div className="border-b p-2" style={{borderColor:'var(--color-border)'}}>{soundControls}</div><NotificationCenter compact arabic={isArabic} notices={notifications} title={getStatusLabel} message={getMessage} date={formatNotificationDate} onSelect={handleNotificationSelect} onReadAll={()=>markRead()} loading={notificationsLoading} error={notificationError} onRetry={()=>userId&&loadNotifications(userId)} onViewAll={()=>{closeDrawer();navigate('/profil?section=notifications')}}/></>
   const drawerTitle=drawer==='chat'?t('المحادثات','Messages'):drawer==='cart'?t('سلتي','Mon panier'):drawer==='account'?t('حسابي','Mon compte'):drawer==='notifications'?t('الإشعارات','Notifications'):t('القائمة','Menu')
 
   return (
@@ -766,7 +777,7 @@ const toastTimerRef = useRef<number | null>(null)
                 window.setTimeout(()=>document.querySelector<HTMLInputElement>('.teo-mobile-search input')?.focus(),0)
               }}><Search aria-hidden="true"/></button>
               {isAuthenticated&&<button type="button" className="teo-compact-control teo-notice-header-button" onClick={()=>openDrawer('notifications')} aria-label={t('الإشعارات','Notifications')+': '+unreadCount} title={t('الإشعارات','Notifications')}><Bell aria-hidden="true"/>{badge(unreadCount)}</button>}<button type="button" className="teo-compact-control teo-premium-message" onClick={()=>openDrawer('chat')} aria-label={t('المحادثات','Messages')+': '+supportAlerts.count} title={t('المحادثات','Messages')}><MessageCircle aria-hidden="true"/>{badge(supportAlerts.count)}</button>
-              <button type="button" className="teo-compact-control" onClick={()=>openDrawer('cart')} aria-label={t('السلة','Panier')+': '+cartLines.length} title={t('السلة','Panier')}><ShoppingCart aria-hidden="true"/>{badge(cartLines.length)}</button>
+              <button type="button" className="teo-compact-control" onClick={()=>openDrawer('cart')} aria-label={t('السلة','Panier')+': '+(techPage?techCount:cartLines.length)} title={t('السلة','Panier')}><ShoppingCart aria-hidden="true"/>{badge(techPage?techCount:cartLines.length)}</button>
               <button type="button" className="teo-compact-control teo-premium-language" onClick={toggleLanguage} aria-label={t('تغيير اللغة','Changer la langue')}>{isArabic?'FR':'AR'}</button>
               <ThemeSwitch arabic={isArabic}/>
               <button type="button" data-teo-account-trigger className={'teo-compact-control '+(isAuthenticated?'teo-avatar':'')} disabled={authLoading} onClick={()=>openDrawer('account')} aria-label={t('القائمة والحساب','Menu et compte')} title={isAuthenticated?profileName:t('القائمة','Menu')}>{isAuthenticated?profileInitial:<UserRound aria-hidden="true"/>}</button>
@@ -778,7 +789,7 @@ const toastTimerRef = useRef<number | null>(null)
       {showBottomNav&&<nav className="teo-premium-bottom-nav" aria-label={t('التنقل الرئيسي','Navigation principale')}>
        <Link to="/" aria-current={pathname==='/'?'page':undefined}><Home/><span>{t('الرئيسية','Accueil')}</span></Link>
        <Link to="/services-numeriques" aria-current={pathname.startsWith('/services-numeriques')?'page':undefined}><LayoutGrid/><span>{t('الخدمات','Services')}</span></Link>
-       <button type="button" onClick={()=>openDrawer('cart')} aria-current={pathname==='/panier'||drawer==='cart'?'page':undefined}><ShoppingCart/>{badge(cartLines.length)}<span>{t('سلتي','Panier')}</span></button>
+       <button type="button" onClick={()=>openDrawer('cart')} aria-current={pathname==='/panier'||drawer==='cart'||techPage&&new URLSearchParams(search).get('cart')==='1'?'page':undefined}><ShoppingCart/>{badge(techPage?techCount:cartLines.length)}<span>{t('سلتي','Panier')}</span></button>
        <Link to="/favoris" aria-current={favoritePage?'page':undefined}><Heart/><span>{t('المفضلة','Favoris')}</span></Link>
        <Link to={isAuthenticated?'/profil':'/connexion'} onClick={closeDrawer} aria-current={accountPage?'page':undefined}><UserRound/><span>{t('حسابي','Compte')}</span></Link>
       </nav>}
