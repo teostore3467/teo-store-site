@@ -1,0 +1,21 @@
+.tech15-options{display:grid;gap:.55rem;margin:.85rem 0}
+.tech15-option-list{display:flex;flex-wrap:wrap;gap:.5rem}
+.tech15-option-list>span,.tech15-option-list>button{border:1px solid #94a3b8;border-radius:.65rem;padding:.55rem .8rem;min-width:4rem;text-align:center;background:transparent;color:inherit}
+.tech15-pending .tech15-option-list>span{opacity:.72;border-style:dashed}
+.tech15-stock-badge{position:absolute;inset:auto .6rem .6rem .6rem;background:rgba(15,23,42,.88);color:#fff;padding:.45rem .65rem;text-align:center;border-radius:.5rem;font-weight:700;font-size:.8rem;z-index:1}
+.tech15-sold .tech-cover{position:relative}
+.tech15-sold .tech-cover img{filter:grayscale(.65);opacity:.67}
+.tech15-sold .tech12-buy{background:#e2e8f0!important;color:#475569!important;border-color:#cbd5e1!important}
+.tech15-sold-notice{display:flex;align-items:center;gap:.8rem;border:1px solid #94a3b8;border-radius:1rem;padding:1rem;background:color-mix(in srgb,currentColor 5%,transparent)}
+.tech15-sold-notice small{display:block;opacity:.8;margin-top:.25rem}
+.tech9-size-list>a.tech15-option-sold{border-style:dashed;opacity:.65;position:relative;text-decoration:none}
+.tech9-size-list>a.tech15-option-sold span{text-decoration:line-through}
+.tech15-skeleton{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-block:1rem}
+@media(min-width:768px){.tech15-skeleton{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tech15-skeleton>div{height:clamp(155px,39vw,230px);border-radius:1rem;background:color-mix(in srgb,currentColor 7%,transparent);animation:tech15-pulse 1.25s ease-in-out infinite alternate}
+@keyframes tech15-pulse{to{opacity:.48}}
+@media(prefers-reduced-motion:reduce){.tech15-skeleton>div{animation:none}}
+.tech15-asset-retry{border:0;background:transparent;color:inherit;cursor:pointer;display:grid;place-items:center;width:100%;height:100%;min-height:2rem}
+.tech15-admin-tools{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}
+.tech15-admin-tools a{overflow-wrap:anywhere}
+.tech15-admin-remove{color:#b91c1c!important;border-color:#dc2626!important}

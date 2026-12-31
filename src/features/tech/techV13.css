@@ -1,0 +1,7 @@
+/* TEO TECH V13 — compact responsive collection navigation, no new dependencies. */
+.tech13-collections{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px}
+.tech13-collections button{min-height:38px;padding:7px 12px;border-radius:22px;font-size:.86rem}
+.tech13-collections button[aria-pressed="true"]{background:#1d4ed8;color:white;border-color:#1d4ed8}
+.tech13-admin-audit{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.tech13-admin-audit .tech-secondary{font-size:.85rem}
+@media(max-width:500px){.tech13-collections{gap:6px}.tech13-collections button{font-size:.8rem;padding:6px 10px}}

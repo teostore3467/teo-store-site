@@ -1,0 +1,28 @@
+/* TEO TECH: clean photos, concise filters, explicit options and checkout. */
+.tech-v4 .tech7-mark{display:none!important}
+.tech-v4 .tech-card .tech11-heart{inset-inline-start:auto;inset-inline-end:12px;top:12px;width:34px;height:34px;border-radius:50%;box-shadow:0 1px 8px #18203818;background:#fff;color:#224570;border:1px solid #dce3ec}
+.tech-v4 .tech-card .tech11-heart[aria-pressed=true]{color:#c92859}
+.tech12-favorites-link[aria-current=page]{color:#245edd;background:#dce9ff}
+.tech12-controls>.tech-row{gap:10px;flex-wrap:wrap;align-items:center}
+.tech12-controls h2{margin:0}
+.tech12-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tech12-tools button,.tech12-tools select{font-size:13px;min-height:38px;max-width:100%;padding:7px 10px}
+.tech12-controls .tech11-filters{padding:12px;border:1px solid var(--border,#a1abbb66);border-radius:12px;align-items:end;margin:10px 0 0}
+.tech12-filter-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.tech12-filter-actions button{flex:1;min-width:0;font-size:12px;padding:8px}
+.tech12-photo-loading{display:block;min-height:50px;width:100%;height:100%;background:linear-gradient(90deg,#c4cbd21c,#c4cbd24a,#c4cbd21c)}
+/* A missing product photo is never represented by a large empty picture. */
+.tech-v4 .tech12-preview:has(.tech12-photo-missing) .tech-cover,.tech-v4 .tech12-no-photo .tech-cover{height:60px;min-height:0;max-height:60px;aspect-ratio:auto;background:transparent}
+.tech-v4 .tech12-no-photo .tech-card-body,.tech-v4 .tech12-preview:has(.tech12-photo-missing) .tech-card-body{padding-top:4px}
+.tech-v4 .tech12-preview .tech-placeholder{color:inherit;opacity:.7;background:transparent;min-height:0}
+.tech-v4 .tech12-preview .tech-placeholder small{font-size:10px;padding:0 28px;text-align:center}
+.tech12-buy{display:flex;justify-content:center;align-items:center;text-align:center;text-decoration:none}
+.tech12-unavailable{display:flex;align-items:flex-start;gap:12px;background:#8493a81a;border:1px solid #8996a533;border-radius:12px;padding:14px;margin:14px 0}
+.tech12-unavailable svg{flex-shrink:0}.tech12-unavailable small,.tech12-checkout-heading small{display:block;margin-top:5px;line-height:1.5;opacity:.85}
+.tech12-cart-eta{display:flex;align-items:flex-start;gap:7px;font-size:12px;margin:8px 0;line-height:1.5}.tech12-cart-eta svg{flex-shrink:0}.tech12-cart-eta span{display:block}
+.tech12-checkout-heading{padding-block:10px;border-top:1px solid var(--border,#a1abbb55)}
+.tech12-saved-preview{border:1px solid var(--border,#a1abbb55);border-radius:10px;padding:10px;margin-bottom:12px}
+.tech12-saved-preview .tech-cart-line{grid-template-columns:minmax(0,1fr) auto}
+.tech9-size-list>a{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:68px;white-space:normal;text-align:center}
+.tech9-size-list>a>small{font-size:11px;opacity:.85}
+@media(max-width:520px){.tech12-controls>.tech-row{display:flex;align-items:center;justify-content:space-between}.tech12-controls h2{font-size:17px}.tech12-tools{gap:4px}.tech12-tools button,.tech12-tools select{font-size:12px;padding:7px 8px}.tech-v4 .tech-card .tech11-heart{width:31px;height:31px;inset-inline-end:10px;top:10px}.tech12-cart-eta{font-size:11px}}

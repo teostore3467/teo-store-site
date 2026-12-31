@@ -1,0 +1,48 @@
+// Product descriptions are informational; exact model and supplier are confirmed before payment.
+const byKey:Record<string,[string,string]>={
+ 'shein-1':['قبعة ساتان قابلة للعكس للاستعمال أثناء النوم والعناية بالشعر.','Bonnet réversible en satin pour protéger les cheveux pendant la nuit.'],
+ 'shein-2':['طقم مدرسي من حقيبة ظهر وحقيبة جانبية ومقلمة باللون الوردي.','Ensemble scolaire rose avec sac à dos, sac bandoulière et trousse.'],
+ 'shein-3':['مروحة صغيرة قابلة للطي والشحن عبر USB، للاستخدام المكتبي أو أثناء التنقل.','Mini ventilateur pliable et rechargeable par USB, pour le bureau ou les déplacements.'],
+ 'shein-4':['مجموعة أدوات لتطبيق المكياج وتوزيعه. محتويات المجموعة تؤكد قبل الشراء.','Ensemble de pinceaux pour appliquer et estomper le maquillage. Contenu exact à confirmer.'],
+ 'shein-5':['لوح كتابة إلكتروني قابل للمسح لرسم وتدوين الملاحظات.','Tablette d’écriture effaçable pour dessin et notes.'],
+ 'shein-6':['حقيبة صغيرة بحزام كتف لحمل أغراضك اليومية.','Petit sac à bandoulière pour les essentiels du quotidien.'],
+ 'shein-7':['حامل مصور قابل للطي لاستخدام الهاتف في التقاط الصور والفيديو.','Mini trépied selfie pour photographier et filmer avec un téléphone.'],
+ 'shein-8':['غطاء حماية مغناطيسي مزود بحامل للهاتف المحدد في الموديل.','Coque magnétique avec support intégré pour le modèle de téléphone indiqué.'],
+ 'shein-9':['طقم علبة وجبة وزجاجة للشرب للاستخدام المدرسي أو اليومي.','Ensemble boîte repas et bouteille pour l’école ou le quotidien.'],
+ 'shein-10':['أداة لف الشعر لتشكيل تموجات دون سخان.','Accessoire pour créer des boucles sans appareil chauffant.'],
+ 'shein-11':['علبة مقسمة لتنظيم الكابلات والإكسسوارات الصغيرة على المكتب.','Boîte compartimentée pour organiser les câbles et petits accessoires.'],
+ 'shein-12':['ثمانية مشابك مغناطيسية لتثبيت الحجاب دون إبرة؛ للبالغين فقط وتحفظ بعيداً عن الأطفال.','Huit attaches magnétiques sans aiguille. Adultes uniquement ; tenir hors de portée des enfants.'],
+ 'shein-13':['حامل هاتف مكتبي قابل للطي للمشاهدة والمكالمات.','Support de téléphone pliable pour les appels et le visionnage.'],
+ 'shein-14':['حقيبة شفافة صغيرة لتنظيم الإكسسوارات والمستلزمات اليومية.','Trousse transparente pour organiser les petits accessoires et effets personnels.'],
+ 'ali-heatless':['طقم لتصفيف الشعر دون استخدام الحرارة.','Kit de coiffage pour former des boucles sans chaleur.'],
+ 'ali-satin-rod':['بكرة ساتان للف الشعر وتشكيل تموجات دون حرارة.','Rouleau en satin pour former des boucles sans chaleur.'],
+ 'ali-9pcs':['مجموعة أدوات تصفيف الشعر من تسع قطع.','Ensemble coiffure composé de neuf pièces.'],
+ 'ali-stand':['حامل معدني قابل للطي لإسناد الهاتف على سطح ثابت.','Support métallique pliable pour maintenir le téléphone sur une surface stable.'],
+ 'ali-fan':['مروحة محمولة قابلة للشحن للاستخدام الشخصي.','Ventilateur personnel portable rechargeable.'],
+ 'ali-makeup':['حقيبة صغيرة لحفظ مستحضرات التجميل وتنظيمها.','Trousse pour ranger et transporter les cosmétiques.'],
+ 'ali-usb-a':['كابل شحن USB-A إلى USB-C بطول متر بحسب المرجع المدرج.','Câble de charge USB-A vers USB-C, 1 m selon la référence.'],
+ 'ali-usb-b':['كابل USB-C بغلاف نايلون، بطول متر بحسب المرجع.','Câble USB-C avec gaine nylon, 1 m selon la référence.'],
+ 'ali-earbuds':['سماعات لاسلكية مع علبة مزودة بشاشة؛ الموديل W19.','Écouteurs sans fil W19 avec boîtier doté d’un écran.'],
+ 'ali-office-headset':['سماعة لاسلكية للعمل والمكالمات، المرجع G7.','Écouteur sans fil G7 pour les communications au bureau.'],
+ 'ali-schoolbag':['حقيبة ظهر مدرسية بتصميم أرنب للأطفال.','Cartable enfant au motif lapin.'],
+ 'ali-bottle':['قارورة شرب للأطفال من الفولاذ غير القابل للصدأ بحسب المرجع.','Gourde enfant en acier inoxydable selon la référence.']
+}
+const byCategory:Record<string,[string,string]>={
+ accessories:['إكسسوار للاستخدام اليومي. تحقق من توافقه مع جهازك ومقاسه قبل التأكيد.','Accessoire pour le quotidien. Compatibilité avec votre appareil et dimensions à confirmer.'],
+ audio:['مخصص للاستماع أو الاتصال؛ تحقق من نوع الاتصال والتوافق مع جهازك.','Pour l’écoute ou les communications ; connexion et compatibilité à confirmer.'],
+ beauty:['أداة للعناية الشخصية والتصفيف. نتأكد من الخامات والملحقات عند اختيار المرجع.','Accessoire de soin ou de coiffure. Matières et accessoires à confirmer selon la référence.'],
+ fashion:['اختيار للأناقة اليومية. اللون والمقاس والخامة تؤكد قبل الشراء.','Pour composer une tenue au quotidien. Couleur, taille et matière à confirmer avant achat.'],
+ school:['مناسب لتنظيم المستلزمات المدرسية أو الدراسة. المقاسات والمحتويات بحسب المرجع.','Pour organiser les affaires scolaires ou étudier. Dimensions et contenu selon la référence.'],
+ kids:['منتج للأطفال؛ العمر المناسب والخامات ومعايير السلامة تؤكد قبل البيع.','Article pour enfants ; âge adapté, matières et conformité à confirmer avant vente.'],
+ home:['مستلزم للمنزل والتنظيم أو الاستخدام اليومي. الأبعاد والخامات بحسب الموديل المختار.','Article pour la maison, le rangement ou le quotidien. Dimensions et matières selon le modèle.'],
+ computers:['ملحق معلوماتي؛ تحقق من نظام التشغيل والمنافذ والمقاسات المناسبة.','Article informatique ; système, ports et dimensions à confirmer.'],
+ phones:['هاتف أو ملحق هاتف؛ المواصفات والسعة والتوافق حسب المرجع المتوفر.','Téléphone ou accessoire ; caractéristiques, capacité et compatibilité selon la référence.'],
+ tablets:['جهاز لوحي أو ملحق؛ المقاس والتوافق والمواصفات تؤكد قبل الشراء.','Tablette ou accessoire ; dimensions, compatibilité et caractéristiques à confirmer.'],
+ watches:['ساعة أو إكسسوار ساعة. اختر اللون والمقاس والموديل المتوافق قبل الشراء.','Montre ou accessoire de montre. Couleur, dimensions et modèle compatible à confirmer.'],
+ gaming:['ملحق للألعاب؛ المنصة والتوافق وملحقات العبوة تؤكد قبل الشراء.','Accessoire gaming ; plateforme, compatibilité et contenu à confirmer.'],
+ screens:['ملحق شاشة؛ المقاس والدقة ونوع التوصيل حسب المرجع.','Équipement écran ; dimensions, résolution et connexion selon la référence.'],
+ network:['مستلزم شبكات؛ تحقق من التوافق مع اتصال الإنترنت والمواصفات المطلوبة.','Équipement réseau ; compatibilité avec votre connexion et caractéristiques à confirmer.'],
+ travel:['مستلزم للتنقل والسفر. الأبعاد والسعة والخامة حسب المرجع.','Accessoire de déplacement et voyage. Dimensions, capacité et matière selon la référence.'],
+ other:['منتج للاستخدام اليومي. المواصفات النهائية تعتمد على المرجع المتوفر.','Article du quotidien. Caractéristiques définitives selon la référence disponible.']
+}
+export function previewDescription(key:string,category:string,ar:boolean){return (byKey[key]??byCategory[category]??byCategory.other)[ar?0:1]}

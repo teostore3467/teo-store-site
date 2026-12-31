@@ -1,0 +1,15 @@
+.tech21-sizes{min-width:0;margin:12px 0;display:grid;gap:12px}
+.tech21-sizes legend{padding:0 6px;font-weight:750}
+.tech21-sizes .tech21-size-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:8px;margin-top:10px}
+.tech21-size-grid button{font:inherit;min-height:40px;padding:8px 6px;border:1px solid currentColor;border-radius:9px;background:transparent;color:inherit;overflow-wrap:anywhere}
+.tech21-size-grid button[aria-pressed=true]{background:#2056d9;color:#fff;border-color:#2056d9;font-weight:650}
+.tech21-size-grid button:disabled{opacity:.55}
+.tech21-custom{display:flex;gap:8px;align-items:end;flex-wrap:wrap}.tech21-custom label{flex:1;min-width:160px}
+.tech21-chosen{display:grid;gap:8px}.tech21-variant-rows{display:grid;gap:8px}
+.tech21-variant-rows details{padding:10px;border:1px solid #94a3b855;border-radius:10px}
+.tech21-variant-rows summary{cursor:pointer}.tech21-price-warning{color:#b45309;font-weight:650}
+@media(max-width:480px){.tech21-sizes .tech21-size-grid{grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:6px}.tech21-custom{align-items:stretch}}
+.tech21-crop-thumbs{display:flex;gap:8px;overflow:auto}.tech21-crop-thumbs button{padding:2px;border:2px solid transparent;border-radius:8px;background:transparent}.tech21-crop-thumbs button[aria-pressed=true]{border-color:#2563eb}.tech21-crop-thumbs img{width:52px;height:64px;object-fit:cover;border-radius:5px}.tech21-crop-image{position:relative;width:fit-content;max-width:100%;overflow:hidden;margin:auto}.tech21-crop-image>img{display:block;max-width:100%;max-height:440px;object-fit:contain}.tech21-crop-frame{position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px #0009;pointer-events:none}
+.tech21-season{position:absolute;inset:auto 0 0;z-index:1;text-align:center;padding:5px 8px;font-size:.84rem;font-weight:750;letter-spacing:.01em;color:#fff;background:#31634e}.tech21-season[data-season=eid]{background:#825a20}.tech21-season-hero{display:flex;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(135deg,#18433c,#326c5a);color:white;border-radius:14px;padding:14px;margin:12px 0}.tech21-season-hero[data-season=eid]{background:linear-gradient(135deg,#624218,#a6752e)}.tech21-season-hero h2{margin:0;font-size:1.15rem}.tech21-ratings{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:.83rem}.tech21-gold-stars{color:#d89925;letter-spacing:1px;font-size:1rem}.tech21-rating-filters{display:flex;flex-wrap:wrap;gap:8px}.tech21-review-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+
+.tech-card .tech-cover{position:relative}

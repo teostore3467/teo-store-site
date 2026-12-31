@@ -1,0 +1,52 @@
+.tech-v4{gap:18px}
+.tech-v4 .tech-v4-hero{min-height:clamp(230px,34vw,380px);padding:clamp(20px,4vw,48px);border-radius:22px;background:#074b42;position:relative;overflow:hidden;isolation:isolate}
+.tech-v4-hero:before{content:"";position:absolute;inset:0;background:url('/teo-tech-v4/hero.webp') center 57%/cover no-repeat;z-index:-2}
+.tech-v4-hero:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#002d28e8 0%,#003c32cf 33%,#003e3424 63%,transparent 100%);z-index:-1}
+.tech-v4[dir=rtl] .tech-v4-hero:before{transform:scaleX(-1)}
+.tech-v4[dir=rtl] .tech-v4-hero:after{transform:scaleX(-1)}
+.tech-v4 .tech-v4-hero>.tech-v4-hero-copy{width:52%;max-width:510px}
+.tech-v4 .tech-v4-hero h2{font-size:clamp(25px,4vw,48px);letter-spacing:-.025em;color:white;margin:8px 0}
+.tech-v4 .tech-v4-hero p{color:#e1f7ef;line-height:1.55;margin:9px 0 16px}
+.tech-v4 .tech-v4-hero .tech-hero-brand{color:#a9f0cd}
+.tech-v4 .tech-v4-hero .tech-primary{color:#06483e;border-radius:999px}
+.tech-v4-dispatch{background:linear-gradient(115deg,#0b3d36,#146655);color:#fff;display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:10px;padding:12px;border-radius:16px;align-items:stretch;box-shadow:0 5px 15px #06473924}
+.tech-v4-dispatch-title{display:flex;align-items:center;gap:8px;padding:0 6px;font-size:14px;max-width:165px}
+.tech-v4-dispatch-title svg,.tech-v4-dispatch-label svg{color:#a8ebd2;flex:none}
+.tech-v4-dispatch button{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 8px;text-align:start;background:#ffffff10;border:1px solid #ffffff26;color:white;border-radius:12px;padding:10px;cursor:pointer;min-width:0}
+.tech-v4-dispatch button:hover{background:#ffffff20}
+.tech-v4-dispatch-label{display:flex;align-items:center;gap:6px;min-width:0}
+.tech-v4-dispatch-label>div{display:grid;gap:2px;min-width:0}
+.tech-v4-dispatch small{font-size:10px;color:#d7ede5;line-height:1.3}
+.tech-v4-dispatch button>small{grid-column:1/-1}
+.tech-v4-countdown{display:flex;gap:3px;font-variant-numeric:tabular-nums}
+.tech-v4-countdown>span{display:grid;text-align:center;min-width:25px}
+.tech-v4-countdown b{background:#f1fff7;color:#075444;border-radius:5px;padding:4px 5px;font-size:14px;font-weight:850;line-height:1.3}
+.tech-v4-countdown small{font-size:8px;margin-top:2px;text-align:center}
+.tech-v4 .tech-v4-featured{display:grid;gap:10px}
+.tech-v4 .tech-v4-feature-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tech-v4 .tech-v4-link{display:inline-flex;align-items:center;gap:3px;color:#3275da;font-size:13px;font-weight:750;white-space:nowrap;background:transparent;border:0;padding:8px 0;cursor:pointer}
+.tech-v4 .tech-category-grid button{border:0;background:transparent;gap:5px;padding:9px 3px;align-content:start}
+.tech-v4 .tech-category-grid button span{width:54px;height:54px;border-radius:19px;background:linear-gradient(145deg,#e5f6fc,#bfe4ef);color:#116b89;box-shadow:0 3px 8px #132c6020}
+.tech-v4 .tech-category-grid button span[data-cat=beauty],.tech-v4 .tech-category-grid button span[data-cat=fashion]{background:linear-gradient(145deg,#ffe2e8,#f5bfcf);color:#a43f69}
+.tech-v4 .tech-category-grid button span[data-cat=home],.tech-v4 .tech-category-grid button span[data-cat=travel]{background:linear-gradient(145deg,#e1f5df,#c0e7d0);color:#286d4a}
+.tech-v4 .tech-category-grid button span[data-cat=school],.tech-v4 .tech-category-grid button span[data-cat=kids]{background:linear-gradient(145deg,#fff3ce,#f8df9a);color:#966724}
+.tech-v4 .tech-category-grid button span[data-cat=audio],.tech-v4 .tech-category-grid button span[data-cat=gaming]{background:linear-gradient(145deg,#eee6ff,#d5c7f2);color:#6446a1}
+.tech-v4 .tech-category-grid button[aria-pressed=true]{background:#3b82f615;box-shadow:inset 0 0 0 1px #3b82f6}
+.tech-v4 .tech-category-grid strong{font-size:11px}
+.tech-v4 .tech-v4-reference .tech-cover{aspect-ratio:1;position:relative}
+.tech-v4 .tech-v4-reference .tech-cover img{object-fit:cover;width:100%;height:100%;padding:0}
+.tech-v4 .tech-photo-indicative{position:absolute;bottom:5px;inset-inline-end:5px;color:#fff;background:#142026b8;border-radius:5px;padding:3px 5px;font-size:9px}
+.tech-v4 .tech-reserve-btn{margin:0 10px 10px;min-height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px}
+.tech-v4 .tech-v4-reference .tech-card-body{gap:5px}
+.tech-v4 .tech-v4-reference .tech-card-body small{font-size:11px;line-height:1.35}
+.tech-v4 .tech-v4-reference .tech-price small{font-size:10px;font-weight:500}
+.tech-v4 #tech-products{scroll-margin-top:110px}
+.tech-v4-links{display:flex;justify-content:center;gap:16px;flex-wrap:wrap;font-size:13px;color:#3474d8}
+.tech-v4-links a{display:flex;align-items:center;gap:5px}
+.tech-v4-reserve-head{display:grid;grid-template-columns:100px minmax(0,1fr);gap:12px;align-items:center}
+.tech-v4-reserve-head>div{border-radius:12px;overflow:hidden;aspect-ratio:1}
+.tech-v4-reserve-head img{width:100%;height:100%;object-fit:cover}
+.tech-v4-reserve-head section{display:grid;gap:6px}
+.tech-v4-reserve-head small{font-size:12px}
+@media(max-width:900px){.tech-v4-dispatch{grid-template-columns:1fr 1fr}.tech-v4-dispatch-title{grid-column:1/-1;max-width:none}.tech-v4-dispatch button{grid-template-columns:1fr}.tech-v4-countdown>span{min-width:24px}.tech-v4-dispatch button>small{grid-column:auto}}
+@media(max-width:600px){.tech-v4 .tech-v4-hero{min-height:225px;padding:18px}.tech-v4 .tech-v4-hero>.tech-v4-hero-copy{width:64%}.tech-v4 .tech-v4-hero h2{font-size:26px;line-height:1.1}.tech-v4 .tech-v4-hero p{font-size:12px}.tech-v4-hero:before{background-position:61% center}.tech-v4-hero:after{background:linear-gradient(90deg,#00332ce8,#00362fc7 40%,#003c3240 75%,transparent)}.tech-v4 .tech-v4-feature-grid{grid-template-columns:repeat(4,minmax(142px,1fr));overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;gap:9px}.tech-v4-feature-grid>.tech-card{scroll-snap-align:start}.tech-v4-dispatch{gap:6px;padding:8px}.tech-v4-dispatch button{padding:8px}.tech-v4-dispatch-title{font-size:12px}.tech-v4-dispatch-label strong{font-size:12px}.tech-v4 .tech-category-grid button span{width:46px;height:46px}.tech-v4 .tech-category-grid button strong{font-size:10px}.tech-v4 .tech-v4-reference .tech-card-body h3{font-size:13px}}
