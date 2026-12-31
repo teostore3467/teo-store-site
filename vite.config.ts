@@ -4,7 +4,10 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
   define: {
-    'import.meta.env.V27_PREVIEW': JSON.stringify(process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'preview/tech-v27-2027'),
+    'import.meta.env.V27_PREVIEW': JSON.stringify(
+      (process.env.VERCEL_ENV === 'preview' && ['preview/tech-v27-2027','preview/tech-v28-v32'].includes(process.env.VERCEL_GIT_COMMIT_REF ?? '')) ||
+      (process.env.CF_PAGES === '1' && process.env.CF_PAGES_BRANCH === 'preview/tech-v28-v32')
+    ),
   },
   plugins: [react(), tailwindcss()],
   build: {

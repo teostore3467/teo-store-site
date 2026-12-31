@@ -1,4 +1,5 @@
 import {previewEstimate27} from './previewPrices27'
+import {previewChoices} from './catalogV32'
 import {useState,type ReactNode} from 'react'
 import {Link} from 'react-router-dom'
 import {ArrowLeft,ChevronLeft,ChevronRight,Package} from 'lucide-react'
@@ -54,9 +55,7 @@ export function colorPaint(value:string){const words=value.toLowerCase(),colors=
 export function PreviewDetail({p,previews}:{p:Preview;previews:Preview[]}){
  const {ar,t}=useTechLanguage(),name=ar?p.name_ar:p.name_fr
  const label=(v:Preview)=>ar?(v.color_ar||v.color_fr):(v.color_fr||v.color_ar)
- const linked=p.variant_group_v9?previews.filter(v=>v.variant_group_v9===p.variant_group_v9&&v.key!==p.key):[]
- const colors=[p,...linked.filter(v=>v.size_v9===p.size_v9),...linked].filter(v=>!!label(v)).filter((v,i,a)=>a.findIndex(k=>label(k)===label(v))===i)
- const sizes=[p,...linked.filter(v=>label(v)===label(p))].filter(v=>!!v.size_v9).filter((v,i,a)=>a.findIndex(k=>k.size_v9===v.size_v9)===i)
+ const {colors,sizes}=previewChoices(p,previews)
  const photos=photosFor(p),packCounts=declaredPackCounts(p.name_ar)
  return <><Link className="tech-back" to="/tech"><ArrowLeft size={17}/>{t('العودة إلى المنتجات','Retour aux produits')}</Link>
  <section className="tech-product-detail tech5-detail">
@@ -64,7 +63,7 @@ export function PreviewDetail({p,previews}:{p:Preview;previews:Preview[]}){
  <div className="tech-panel tech-product-info"><h2>{name}</h2>
  <PreviewPrice p={p} detail/>
  {packCounts.length>0&&<div className="tech15-options tech15-pending"><strong>{t('خيارات العبوة المذكورة في وصف المورد','Conditionnements annoncés par le fournisseur')}</strong><div className="tech15-option-list">{packCounts.map(n=><span key={n}>{packLabel(n,ar)}</span>)}</div><small>{t('السعر والتوفر لكل خيار قيد التحقق. هذه الخيارات ليست جاهزة للدفع.','Prix et disponibilité de chaque option à vérifier. Pas encore achetables.')}</small></div>}
- {colors.length>0&&<div className="tech9-variants"><strong>{t('اللون','Couleur')}</strong><div className="tech9-color-list">{colors.map(v=><Link className="tech9-color" key={v.key} to={'/tech?article='+encodeURIComponent(v.key)} aria-current={v.key===p.key?'page':undefined}><Asset path={photosFor(v)[0]} fallbackPaths={photosFor(v).slice(1)} alt={label(v)}/><span>{label(v)}</span><small><bdi>{v.size_v9}</bdi></small></Link>)}</div></div>}
+ {colors.length>0&&<div className="tech9-variants"><strong>{t('اللون','Couleur')}</strong><div className="tech9-color-list">{colors.map(v=><Link className="tech9-color" key={v.key} to={'/tech?article='+encodeURIComponent(v.key)} aria-current={v.key===p.key?'page':undefined}><Asset path={photosFor(v)[0]} fallbackPaths={photosFor(v).slice(1)} alt={label(v)}/><span>{label(v)}</span><small><bdi>{v.size_v9}</bdi>{estimatedPrice(v)!=null&&<bdi> {money(estimatedPrice(v)!)}</bdi>}</small></Link>)}</div></div>}
  {sizes.length>0&&<div className="tech9-variants"><strong>{isPhoneModelV21(p.department_v16??'',p.subcategory_v16??'')?t('موديل الهاتف','Modèle de téléphone'):t('المقاس','Taille')}</strong><div className="tech9-size-list">{sizes.map(v=><Link key={v.key} to={'/tech?article='+encodeURIComponent(v.key)} aria-current={v.key===p.key?'page':undefined}><span dir="ltr">{v.size_v9}</span><small>{estimatedPrice(v)!=null&&<bdi>{money(estimatedPrice(v)!)} · </bdi>}{t('قيد التأكيد','À confirmer')}</small></Link>)}</div></div>}
  {!sizes.length&&needsSizeV21(p.department_v16??'',p.subcategory_v16??'')&&<p className="tech-text">{isPhoneModelV21(p.department_v16??'',p.subcategory_v16??'')?t('موديلات الهواتف قيد التأكيد.','Modèles de téléphone à confirmer.'):t('المقاسات قيد التأكيد.','Tailles à confirmer.')}</p>}
  <div className="tech12-unavailable" role="status"><Package size={19}/><div><strong>{t('قيد التحقق لدى المورد','Vérification fournisseur en cours')}</strong><small>{t('السعر المعروض تقديري؛ يُعتمد السعر النهائي والتوفر قبل فتح الطلب.','Le prix affiché est indicatif ; le prix final et le stock seront validés avant ouverture des commandes.')}</small></div></div>
