@@ -1,4 +1,9 @@
 // TEO TECH V27 • reserve 30 MRU per sales unit, no weight multiplier
+export function unitCostV27(usd:number,rate:number,extra:number):number{
+ if(![usd,rate,extra].every(Number.isFinite)||usd<=0||rate<=0||extra<0)return 0
+ const amount=Math.round(usd*10000)/10000*rate+Math.round(extra*100)/100
+ return Math.ceil(amount*100-1e-7)/100
+}
 function cents27(cost:number):number{
  return Number.isFinite(cost)&&cost>0?Math.round(cost*100):0
 }
