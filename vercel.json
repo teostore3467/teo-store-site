@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/tech", "destination": "/index.html" },
+    { "source": "/tech/:path*", "destination": "/index.html" }
+  ]
+}
