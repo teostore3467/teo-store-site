@@ -52,7 +52,7 @@ const colorOptions=[
  ['noir','أسود','#18181b'],['blanc','أبيض','#f8f8f5'],['beige','بيج','#d4b694'],['marron','بني','#815637'],['gris','رمادي','#989da6'],['bleu','أزرق','#4774b8'],['vert','أخضر','#5d9274'],['rose','وردي','#eca5b3'],['rouge','أحمر','#c94040'],['violet','بنفسجي','#9479b6'],['kaki','كاكي','#a69b72'],['bordeaux','عنابي','#782f48'],['jaune','أصفر','#e1bd38'],['orange','برتقالي','#e88d47']
 ] as const
 export function colorPaint(value:string){const words=value.toLowerCase(),colors=colorOptions.filter(([fr,ar])=>words.includes(fr)||words.includes(ar)).map(c=>c[2]);return colors.length>1?'linear-gradient(135deg,'+colors.map((c,i)=>c+' '+Math.round(i*100/colors.length)+'% '+Math.round((i+1)*100/colors.length)+'%').join(',')+')':colors[0]??'linear-gradient(135deg,#e2e8f0 50%,#94a3b8 50%)'}
-export function PreviewDetail({p,previews}:{p:Preview;previews:Preview[]}){
+export function PreviewDetail({p,previews,action}:{p:Preview;previews:Preview[];action?:ReactNode}){
  const {ar,t}=useTechLanguage(),name=ar?p.name_ar:p.name_fr
  const label=(v:Preview)=>ar?(v.color_ar||v.color_fr):(v.color_fr||v.color_ar)
  const {colors,sizes}=previewChoices(p,previews)
@@ -61,7 +61,7 @@ export function PreviewDetail({p,previews}:{p:Preview;previews:Preview[]}){
  <section className="tech-product-detail tech5-detail">
  {photos.length>0&&<ProductGallery key={p.key} images={photos} name={name} indicative/>}
  <div className="tech-panel tech-product-info"><h2>{name}</h2>
- <PreviewPrice p={p} detail/>
+ <PreviewPrice p={p} detail/>{action}
  {packCounts.length>0&&<div className="tech15-options tech15-pending"><strong>{t('خيارات العبوة المذكورة في وصف المورد','Conditionnements annoncés par le fournisseur')}</strong><div className="tech15-option-list">{packCounts.map(n=><span key={n}>{packLabel(n,ar)}</span>)}</div><small>{t('السعر والتوفر لكل خيار قيد التحقق. هذه الخيارات ليست جاهزة للدفع.','Prix et disponibilité de chaque option à vérifier. Pas encore achetables.')}</small></div>}
  {colors.length>0&&<div className="tech9-variants"><strong>{t('اللون','Couleur')}</strong><div className="tech9-color-list">{colors.map(v=><Link className="tech9-color" key={v.key} to={'/tech?article='+encodeURIComponent(v.key)} aria-current={v.key===p.key?'page':undefined}><Asset path={photosFor(v)[0]} fallbackPaths={photosFor(v).slice(1)} alt={label(v)}/><span>{label(v)}</span><small><bdi>{v.size_v9}</bdi>{estimatedPrice(v)!=null&&<bdi> {money(estimatedPrice(v)!)}</bdi>}</small></Link>)}</div></div>}
  {sizes.length>0&&<div className="tech9-variants"><strong>{isPhoneModelV21(p.department_v16??'',p.subcategory_v16??'')?t('موديل الهاتف','Modèle de téléphone'):t('المقاس','Taille')}</strong><div className="tech9-size-list">{sizes.map(v=><Link key={v.key} to={'/tech?article='+encodeURIComponent(v.key)} aria-current={v.key===p.key?'page':undefined}><span dir="ltr">{v.size_v9}</span><small>{estimatedPrice(v)!=null&&<bdi>{money(estimatedPrice(v)!)} · </bdi>}{t('قيد التأكيد','À confirmer')}</small></Link>)}</div></div>}

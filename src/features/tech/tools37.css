@@ -1,0 +1,11 @@
+.tech-page .tools37{margin-block:14px;overflow-wrap:anywhere;min-width:0}
+.tools37 summary{cursor:pointer;font-weight:700}
+.tools37 p,.tools37 article{margin-block:12px;line-height:1.65}
+.tools37 article{padding-block:10px;border-block-end:1px solid color-mix(in srgb,currentColor 16%,transparent)}
+.tools37 article small{display:block}
+.tools37 form,.tools37-row,.tools37-result{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-block:10px}
+.tools37 input,.tools37 select{font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:12px;min-width:0;max-width:100%;padding:10px}
+.tools37 input{flex:1 1 180px}
+.tools37 select option{background:Canvas;color:CanvasText}
+.tech-page .tools37-result{width:100%;text-align:start;white-space:normal;justify-content:space-between;padding-block:9px}
+.tools37 bdi{font-weight:700}

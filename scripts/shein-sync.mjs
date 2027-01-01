@@ -1,6 +1,7 @@
 import {readFileSync, mkdirSync, writeFileSync, renameSync, existsSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {stageFeed} from './shein-feed.mjs'
+import {reviewFeed} from './shein-review.mjs'
 
 const root='.teo-backups/v32/'
 const read=name=>JSON.parse(readFileSync(root+name,'utf8').replace(/^\uFEFF/,''))
@@ -17,11 +18,14 @@ function run(){
   const folder=root+'history/'+Date.now()+'-'+process.pid
   mkdirSync(folder,{recursive:true})
   if(prior) writeFileSync(folder+'/previous.json',JSON.stringify(prior),{flag:'wx'})
-  const state=JSON.stringify({...next,digest})
+  const review=reviewFeed(next,prior,registry)
+  writeFileSync(folder+'/review.json',JSON.stringify(review,null,2),{flag:'wx'})
+  const state=JSON.stringify({...next,digest,review})
   writeFileSync(folder+'/snapshot.json',state,{flag:'wx'})
   writeFileSync(folder+'/pending.json',state,{flag:'wx'})
   renameSync(folder+'/pending.json',root+'stage.json')
-  console.log({products:next.products,changes:next.changes.length,reviewOnly:true})
+  console.log({products:next.products,changes:next.changes.length,newListings:review.newListings,
+    reviewFile:folder+'/review.json',reviewOnly:true})
 }
 const watch=process.argv.includes('--watch')
 function check(){
