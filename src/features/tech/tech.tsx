@@ -27,7 +27,22 @@ export async function rpc2<T>(name:string,args:Record<string,unknown>={}):Promis
 export async function upload(bucket:string,prefix:string,file:File){const ext:Record<string,string>={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};if(!ext[file.type]||file.size>5242880)throw Error('INVALID_FILE');const path=prefix+'/'+uid()+'.'+ext[file.type];const {error}=await supabase.storage.from(bucket).upload(path,file,{contentType:file.type,upsert:false});if(error)throw error;return path}
 export const errorText=(e:unknown,ar:boolean)=>{const m=String((e as {message?:string})?.message??e);const map:Record<string,[string,string]>={WHATSAPP_REQUIRED:['Numéro WhatsApp obligatoire et valide.','رقم واتساب صحيح وإلزامي.'],VARIANT_CHANGED:['Les options ont changé. Choisissez à nouveau.','تغيرت خيارات المنتج. اختر من جديد.'],SUPPLIER_REQUIRED:['Vérifiez le vendeur, la référence, le poids et le lien exact.','تحقق من المورد والمرجع والوزن والرابط الفعلي.'],MIN_MARGIN:['Marge minimale : 10 % sur coût.','أقل هامش على التكلفة 10%.'],BATCH_REQUIRED:['Enregistrez l’achat fournisseur avant expédition.','سجل شراء المورد قبل الشحن.'],BATCH_CHANGED:['Le panier a changé. Actualisez.','تغيرت السلة، حدّث الصفحة.'],SOURCE_ALREADY_USED:['Source déjà utilisée.','تم استخدام المصدر بالفعل.'],USE_NEW_CART:['Actualisez la boutique.','حدث المتجر.'],CONTACT_SUPPORT:['Contactez le service client.','تواصل مع خدمة العملاء.'],INVALID_PRICE:['Vérifiez le prix.','تحقق من السعر.'],INVALID_DETAILS:['Vérifiez les informations.','تحقق من البيانات.'],PRODUCT_CHANGED:['Produit modifié. Rechargez avant de modifier le stock.','تغير المنتج. أعد تحميله قبل تعديل المخزون.'],PRICE_CHANGED:['Prix modifié. Revenez au produit.','تغير السعر. ارجع إلى المنتج.'],UNAVAILABLE:['Produit indisponible.','المنتج غير متاح.'],TOO_MANY_UNPAID:['Annulez une commande non payée avant de continuer.','ألغِ طلبًا غير مدفوع قبل المتابعة.'],INVALID_FILE:['JPG, PNG ou WebP, 5 Mo maximum.','JPG أو PNG أو WebP، حتى 5 ميغابايت.'],IMAGE_REQUIRED:['Ajoutez 5 à 8 photos réelles différentes avant publication.','أضف من 5 إلى 8 صور حقيقية مختلفة قبل نشر المنتج.'],CANCEL_OTHER_LINES_FIRST:['Annulez les autres lignes avant la ligne principale.','ألغِ المنتجات الأخرى من الطلب قبل المنتج الرئيسي.'],INVALID_TRANSITION_OR_BALANCE:['Vérifiez le solde et la prochaine étape.','تحقق من الرصيد والمرحلة التالية.'],NOTE_REQUIRED:['Indiquez le motif.','أدخل سبب الرفض.'],PAYMENT_UNDER_REVIEW:['Paiement en vérification.','الدفع قيد المراجعة.'],CONFIRM_REFUND_FIRST:['Confirmez le remboursement effectué.','أكد أن الاسترجاع تم فعليًا.'],OPEN_ORDERS:['Des commandes sont encore ouvertes.','هناك طلبات لا تزال مفتوحة.'],TECH_CLOSED:['Boutique bientôt disponible.','القسم غير مفتوح حاليًا.'],AUTH_REQUIRED:['Connectez-vous.','سجل الدخول.']};const key=Object.keys(map).find(k=>m.includes(k));return key?map[key][ar?1:0]:ar?'تعذر إتمام العملية. تحقق من البيانات وأعد المحاولة.':'Action impossible. Vérifiez les informations et réessayez.'}
 export const useTechLanguage=()=>{const {language}=useLanguage();const ar=language==='ar';return {ar,t:(a:string,f:string)=>ar?a:f}}
-export function useTechUser(){const [user,setUser]=useState<string|null|undefined>(undefined);useEffect(()=>{let alive=true;const {data}=supabase.auth.onAuthStateChange((_e,s)=>{if(alive)setUser(s?.user.id??null)});void supabase.auth.getUser().then(r=>{if(alive)setUser(r.data.user?.id??null)});return()=>{alive=false;data.subscription.unsubscribe()}},[]);return user}
+export function useTechUser(){
+ const [user,setUser]=useState<string|null|undefined>(undefined)
+ useEffect(()=>{
+  let live=true,revision=0
+  const {data}=supabase.auth.onAuthStateChange((event,session)=>{
+   if(event==='INITIAL_SESSION'||!live)return
+   revision++
+   setUser(session?.user&&!session.user.is_anonymous?session.user.id:null)
+  })
+  void supabase.auth.getUser().then(({data,error})=>{
+   if(live&&!revision)setUser(!error&&data.user&&!data.user.is_anonymous?data.user.id:null)
+  }).catch(()=>{if(live&&!revision)setUser(null)})
+  return()=>{live=false;data.subscription.unsubscribe()}
+ },[])
+ return user
+}
 // Larger URLs are attempted, not labelled 4K unless decoded dimensions prove it.
 function sourceCandidates(path:string,large:boolean){
  if(!/^https:\/\/img\.ltwebstatic\.com\/[^\s<>]+$/.test(path))return [path]

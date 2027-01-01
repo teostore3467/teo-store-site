@@ -1,3 +1,4 @@
+import {Operations52} from './Service52'
 import {Monitor42} from './TechMonitor42'
 import {Readiness} from './TechTools37'
 import {Mode25} from './Mode25'
@@ -116,6 +117,7 @@ export default function AdminTechPage(){
  const productName=(p:Product)=>ar?p.name_ar:p.name_fr
  return <main className="tech-page tech-admin" dir={ar?'rtl':'ltr'}><div className="tech-heading"><div><h1>TEO TECH</h1></div></div><Mode25 sync={enabled=>setSettings(prev=>({...prev,enabled}))}/>
  <nav className="tech-admin-tabs">{([{id:'products',Icon:Boxes,a:'المنتجات',f:'Produits'},{id:'orders',Icon:Truck,a:'الطلبات والشحن',f:'Commandes'},{id:'quotes',Icon:Plus,a:'عروض الأسعار',f:'Devis'},{id:'procurement',Icon:Boxes,a:'سلة المورد',f:'Paniers'},{id:'settings',Icon:Settings,a:'الإعدادات',f:'Réglages'}] as const).map(({id,Icon,a,f})=><button key={id} type="button" aria-pressed={tab===id} disabled={busy} onClick={()=>changeTab(id)}><Icon size={18}/>{t(a,f)}{id==='orders'&&pending+reviewsPending>0&&<b>{pending+reviewsPending}</b>}</button>)}</nav>
+ {!loading&&!failed&&editing===undefined&&<Operations52 select={id=>{const o=orders.find(x=>x.id===id);if(o){changeTab('orders');selectOrder(o)}else setRefresh(v=>v+1)}}/>}
  {!loading&&!failed&&editing===undefined&&<Monitor42 ar={ar} products={products} costs={costs} orders={orders} profits={profits} pending={pending} error={!!err}/>}
  {!loading&&!failed&&tab==='products'&&editing===undefined&&<Readiness products={products} costs={costs} edit={openEdit}/>}
  {err&&editing===undefined&&<p role="alert" className="tech-error">{err}</p>}{success&&<p role="status" className="tech-success">{success}</p>}

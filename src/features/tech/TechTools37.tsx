@@ -1,3 +1,4 @@
+import {MyOrders52,Delivery52} from './Service52'
 import {useMemo,useState} from 'react'
 import {Link} from 'react-router-dom'
 import {money,useTechLanguage,type Product,type Cost} from './tech'
@@ -26,10 +27,10 @@ export function CatalogHelp({items,browse}:{items:Preview[];browse:boolean}){
    <input aria-label={t('سؤالك','Votre question')} placeholder={t('سروال أقل من 1200','Pantalon moins de 1200')} maxLength={160} value={question} onChange={e=>setQuestion(e.target.value)}/>
    <button className="tech-primary" type="submit">{t('اسأل','Demander')}</button>
   </form>
-  <div className="tools37-row">{[t('أقل من 1000','Moins de 1000'),t('الدفع','Paiement'),t('طلباتي','Mes commandes')].map(q=><button type="button" className="tech-secondary" key={q} onClick={()=>{setQuestion(q);ask(q)}}>{q}</button>)}</div>
-  {asked&&<div aria-live="polite">{intent.intent==='orders'?<Link to="/tech/commandes">{t('عرض طلباتي وتتبع حالتها','Voir et suivre mes commandes')}</Link>:
-   intent.intent==='payment'?payment:intent.intent==='cart'?<Link to="/tech?cart=1">{t('فتح السلة','Ouvrir le panier')}</Link>:
-   intent.intent==='delivery'?t('لا يمكن تأكيد موعد التوصيل قبل التحقق من التوفر. راجع تفاصيل طلبك الحالي.','Le délai dépend de la disponibilité confirmée. Consultez le détail de votre commande.'):
+  <div className="tools37-row">{[t('أقل من 1000','Moins de 1000'),t('الدفع','Paiement'),t('طلباتي','Mes commandes'),t('التوصيل','Livraison'),t('الدعم','Assistance')].map(q=><button type="button" className="tech-secondary" key={q} onClick={()=>{setQuestion(q);ask(q)}}>{q}</button>)}</div>
+  {asked&&<div aria-live="polite">{intent.intent==='orders'?<MyOrders52/>:
+   intent.intent==='support'?<Link to="/assistance">{t('التواصل مع خدمة الزبائن','Contacter le service client')}</Link>:intent.intent==='payment'?payment:intent.intent==='cart'?<Link to="/tech?cart=1">{t('فتح السلة','Ouvrir le panier')}</Link>:
+   intent.intent==='delivery'?<Delivery52/>:
    !results.length?t('لم أجد تطابقًا. جرّب اسمًا أقصر أو ميزانية أخرى.','Aucun résultat. Essayez un nom plus court ou un autre budget.'):
    <><p>{payment}</p>{results.map(p=><Link className="tools37-result" key={p.key} to={detail(p.key)}>{ar?p.name_ar:p.name_fr}<bdi>{estimatedPrice(p)?money(estimatedPrice(p)!):'—'}</bdi></Link>)}</>}</div>}
  </details>

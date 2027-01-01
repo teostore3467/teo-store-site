@@ -29,7 +29,7 @@ function AdminProtectedRoute() {
       userId.current = data.user.id
       const result = await supabase.from('admin_users').select('user_id').eq('user_id', data.user.id).maybeSingle()
       if (result.error) { commit('error'); return }
-      commit(result.data ? 'allowed' : 'denied')
+      commit(result.data?.user_id === data.user.id ? 'allowed' : 'denied')
     } catch { commit('error') }
   }, [])
   useEffect(() => {
@@ -62,6 +62,6 @@ function AdminProtectedRoute() {
   if (access === 'loading') return <main className="flex min-h-screen items-center justify-center bg-slate-950"><div className="h-9 w-9 animate-spin rounded-full border-4 border-white/20 border-t-blue-500" /></main>
   if (access === 'denied') return <Navigate to="/admin/login" replace state={{ from: location.pathname }} />
   if (access === 'error') return <main dir={ar ? 'rtl' : 'ltr'} className="flex min-h-screen items-center justify-center bg-slate-950 p-5 text-white"><section className="max-w-md rounded-2xl border border-white/10 p-6"><p role="alert">{ar ? 'تعذر التحقق من صلاحية الإدارة.' : 'Impossible de vérifier les droits administrateur.'}</p><button type="button" onClick={() => { setAccess('loading'); void check() }} className="mt-4 rounded-xl bg-blue-600 p-3 font-bold active:scale-[0.98]">{ar ? 'إعادة المحاولة' : 'Réessayer'}</button></section></main>
-  return <Outlet />
+  return <Outlet key={userId.current} />
 }
 export default AdminProtectedRoute

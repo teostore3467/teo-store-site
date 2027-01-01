@@ -13,6 +13,7 @@ export function estimateCart(lines:{qty:number;price:number|null}[]){
 export function interpret(text:string){
  const input=text.normalize('NFKD').replace(/\p{M}|ـ/gu,'').toLowerCase()
   .replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[?؟!،]/g,' ')
+ if(/(?:الدعم|المساعده|مساعدة|خدمة الزبائن|استرجاع|استرداد|الغاء|support|assistance|remboursement|annuler|retour|service client)/u.test(input))return {intent:'support'} as const
  const tokens=input.trim().split(/\s+/)
  if(tokens.some(w=>/^(commande[s]?|suivi|suivre|طلبي|طلباتي|تتبع|الطلبات)$/.test(w)))return {intent:'orders'} as const
  if(tokens.some(w=>/^(paiement|payer|acheter|achat|ادفع|اشتري|الدفع|الشراء|دفع)$/.test(w)))return {intent:'payment'} as const
