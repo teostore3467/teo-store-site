@@ -18,6 +18,6 @@ export function Monitor42({products,costs,orders,profits,ar,pending,error}:{
  <p>{t('دون تأكيد المورد','Non confirmés')} {s.missing} · {t('بلا مخزون مسجل','Sans stock enregistré')} {s.empty} · {t('أقل من 5 صور','Moins de 5 photos')} {s.photos}</p>
  </div>
  <p>{t('طلبات مفتوحة','Commandes ouvertes')} {orders.filter(o=>!['cancelled','delivered'].includes(o.status)).length} · {t('ربح المنتجات المسلّمة حسب السجلات','Marge enregistrée des livraisons')} <bdi>{total.toFixed(2)} MRU</bdi></p>
- <small>{t('محاكاة فقط · أسعار أقل','Simulation uniquement · prix réduits')} {s.lower}/{s.shown} · <bdi>15% (50–200) + 30 MRU</bdi></small>
+ <small>{t('أسعار مطابقة','Prix conformes')} {s.matched}/{s.shown} · <bdi>15% (20–100) MRU</bdi></small>
  </section>
 }

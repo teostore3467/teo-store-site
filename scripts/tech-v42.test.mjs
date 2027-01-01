@@ -1,12 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {model38,watch42} from '../src/features/tech/monitor42.ts'
+import {watch42} from '../src/features/tech/monitor42.ts'
 import {catalogMatcher} from '../src/features/tech/catalogV32.ts'
 import {estimateCart,safeCheckout,inspectProduct} from '../src/features/tech/commerce37.ts'
-test('V38 boundaries, rounding, invalid costs',()=>{
- for(const c of [0,-1,NaN,Infinity]) assert.equal(model38(c),null)
- for(const [c,n] of [[100,180],[100.01,185],[400,490],[2000,2230]])assert.equal(model38(c).price,n)
-})
 test('V40 multilingual search',()=>{
  assert.ok(catalogMatcher('عبايه ۱۲ bleu coeur')({name_ar:'عباية ١٢',color_fr:'Bleu',description_fr:'cœur'}))
 })
@@ -25,5 +21,5 @@ test('V41 isolated cart and order gate, no payment provider',()=>{
 })
 test('V42 missing data raises alerts',()=>{
  assert.deepEqual(watch42([{id:'a',stock:0,price_mru:10,images:[]}],[]),
- {missing:1,empty:1,photos:1,errors:1,lower:0,shown:0})
+ {missing:1,empty:1,photos:1,errors:1,matched:0,shown:0})
 })

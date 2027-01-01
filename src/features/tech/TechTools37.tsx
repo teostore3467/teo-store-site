@@ -66,7 +66,7 @@ export function Readiness({products,costs,edit}:{products:Product[];costs:Cost[]
   return products.map(p=>{
    const c=byId.get(p.id)
    const cost=c?unitCostV27(Number(c.cost_usd),Number(c.exchange_rate),Number(c.extra_mru)):0
-   const valid=cost>0&&cost===Number(c?.unit_cost_mru)&&priceForCostV21(cost,false,Number(p.price_mru))>0
+   const valid=cost>0&&cost===Number(c?.unit_cost_mru)&&priceForCostV21(cost)===Number(p.price_mru)
    return {p,issues:inspectProduct(p,c,valid)}
   })
  },[products,costs])

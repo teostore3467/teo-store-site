@@ -12,10 +12,10 @@ const product=i=>({url:'https://www.shein.com/test-only-p-'+i+'.html',name_ar:'Ø
  department_v16:'electronics',subcategory_v16:'iphone_cases',options:[{...variant,sku:'fixture-'+i}]})
 const batch=(...products)=>({supplier:'SHEIN',source:auth.source,region:auth.region,asOf:new Date(now).toISOString(),products})
 const run=(b,prev)=>stageFeed(b,auth,[],prev,now)
-test('V27 boundaries, reserve, ceiling and manual limits',()=>{
+test('V42.1 single margin, half-cent and boundaries',()=>{
  assert.equal(unitCostV27(1.2345,40,2),51.38)
- for(const [c,m,out] of [[100,null,180],[100,179,0],[100,430,430],[100,431,0],[6600,null,6930],[6601,null,0],[0,null,0],[250.01,null,335]])
-   for(const sale of [false,true])assert.equal(price(c,sale,m),out)
+ for(const [c,out] of [[100,120],[0,0],[NaN,0],[200.1,230.12],[666.67,766.67],[2000,2100],[408.91,470.25]])
+  assert.equal(price(c),out)
 })
 test('restricted sources, duplicates, invalid and archived options are rejected',()=>{
  const one=product(1)
@@ -34,7 +34,7 @@ test('snapshot replay, new price, missing SKU and out of stock never enable sale
  Object.assign(b.options[0],{regularPrice:3,stock:0,available:false})
  const second=run(batch(b),first)
  assert.deepEqual(second.changes.map(c=>c.action),['UPDATE_REVIEW','HOLD_MISSING'])
- assert.equal(second.rows[0].estimatedMRU,200)
+ assert.equal(second.rows[0].estimatedMRU,140)
  assert(second.rows.every(r=>!r.active&&!r.verified&&!r.available&&!r.preview_enabled))
 })
 test('10,000 distinct listings, bilingual search, grouping, price and image switching',()=>{

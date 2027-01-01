@@ -1,4 +1,3 @@
-import {previewEstimate27} from './previewPrices27'
 import {previewChoices} from './catalogV32'
 import './gallery371.css'
 import {useRef,useState,type CSSProperties,type ReactNode} from 'react'
@@ -14,7 +13,7 @@ export async function fetchPreviews():Promise<Preview[]>{
  const {data,error}=await supabase.rpc('teo_tech_catalog_previews_v5')
  if(error)throw error
  const rows=((data??[]) as Preview[]).filter(p=>photosFor(p).length>=5)
- return import.meta.env.V27_PREVIEW?rows.map(p=>({...p,price_mru:null,estimated_price_mru:previewEstimate27(p.key,p.estimated_price_mru)})):rows
+ return rows
 }
 // Informational estimate only. The checkout price remains null for previews.
 export function estimatedPrice(p:Preview):number|null{const n=p.estimated_price_mru;return typeof n==='number'&&Number.isFinite(n)&&n>0?n:null}

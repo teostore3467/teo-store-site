@@ -72,7 +72,7 @@ export function stageFeed(feed, approval, registry, previous = null, now = Date.
         typeof v.available === 'boolean' && (!v.available || v.stock > 0) &&
         Number.isFinite(v.weightGrams) && v.weightGrams > 0 && text(v.evidence), 'Missing supplier evidence')
       const cost = unitCostV27(v.regularPrice, approval.usdMRU, v.extraMRU)
-      const price = priceForCostV21(cost, false, v.manualMRU)
+      const price = priceForCostV21(cost)
       requireField(price > 0, 'Invalid V27 price')
       const row = {id, sku, supplierSKU:v.sku.trim(), localId:existing.get(id) ?? null,
         listing:p.url.split('?')[0], department_v16:p.department_v16, subcategory_v16:p.subcategory_v16,
