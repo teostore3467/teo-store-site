@@ -1,5 +1,21 @@
 {
   "rewrites": [
+    { "source": "/services-numeriques", "destination": "/index.html" },
+    { "source": "/services-numeriques/:path*", "destination": "/index.html" },
+    { "source": "/assistance", "destination": "/index.html" },
+    { "source": "/favoris", "destination": "/index.html" },
+    { "source": "/panier", "destination": "/index.html" },
+    { "source": "/panier/:path*", "destination": "/index.html" },
+    { "source": "/demande-service", "destination": "/index.html" },
+    { "source": "/information/:path*", "destination": "/index.html" },
+    { "source": "/profil", "destination": "/index.html" },
+    { "source": "/commande/:path*", "destination": "/index.html" },
+    { "source": "/connexion", "destination": "/index.html" },
+    { "source": "/inscription", "destination": "/index.html" },
+    { "source": "/mot-de-passe-oublie", "destination": "/index.html" },
+    { "source": "/reinitialiser-mot-de-passe", "destination": "/index.html" },
+    { "source": "/admin", "destination": "/index.html" },
+    { "source": "/admin/:path*", "destination": "/index.html" },
     { "source": "/tech", "destination": "/index.html" },
     { "source": "/tech/:path*", "destination": "/index.html" }
   ]
