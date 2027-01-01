@@ -1,6 +1,7 @@
 import {previewEstimate27} from './previewPrices27'
 import {previewChoices} from './catalogV32'
-import {useState,type ReactNode} from 'react'
+import './gallery371.css'
+import {useRef,useState,type CSSProperties,type ReactNode} from 'react'
 import {Link} from 'react-router-dom'
 import {ArrowLeft,ChevronLeft,ChevronRight,Package} from 'lucide-react'
 import {supabase} from '../../lib/supabase'
@@ -32,10 +33,54 @@ export function ColorSwatches({variant}:{variant:string}){
  return <div className="tech5-variant"><strong>{t('الموديل / اللون','Variante / couleur')}</strong><div>{colors.map(c=><span className="tech5-swatch" key={c} style={{background:palette[c]}} aria-label={c} title={c}/>)}<span>{variant}</span></div></div>
 }
 export function ProductGallery({images,name,indicative=false}:{images:string[];name:string;indicative?:boolean}){
- const {t}=useTechLanguage(),[photo,setPhoto]=useState(0)
- const usable=images,index=Math.min(photo,Math.max(0,usable.length-1)),selected=usable[index]
- if(!usable.length)return <div className="tech12-unavailable"><Package size={20}/><small>{t('لا توجد صور قابلة للعرض لهذا المنتج حاليًا.','Aucune photo disponible pour cet article.')}</small></div>
- return <div className="tech5-gallery"><div className="tech5-main-photo"><Asset key={selected} path={selected} alt={name} zoom/>{usable.length>1&&<><button type="button" className="tech5-prev" aria-label={t('الصورة السابقة','Photo précédente')} onClick={()=>setPhoto((index+usable.length-1)%usable.length)}><ChevronLeft size={20}/></button><button type="button" className="tech5-next" aria-label={t('الصورة التالية','Photo suivante')} onClick={()=>setPhoto((index+1)%usable.length)}><ChevronRight size={20}/></button></>}</div>{usable.length>1&&<div className="tech9-photo-meta"><span dir="ltr">{index+1} / {usable.length}</span>{indicative&&<small>{t('صور المنتج','Photos du produit')}</small>}</div>}{usable.length>1&&<div className="tech-thumbs tech7-thumbs">{usable.map((p,i)=><button type="button" key={p} aria-label={t('صورة','Photo')+' '+(i+1)} aria-pressed={i===index} onClick={()=>setPhoto(i)}><Asset path={p} alt={name}/></button>)}</div>}</div>
+ const {t}=useTechLanguage()
+ const [photo,setPhoto]=useState(0)
+ const [ratios,setRatios]=useState<Record<string,number>>({})
+ const thumbs=useRef<HTMLDivElement>(null)
+ const start=useRef<{x:number;y:number}|null>(null)
+ const ignoreTapUntil=useRef(0)
+ const index=Math.min(photo,Math.max(0,images.length-1)), selected=images[index]
+ if(!selected)return <div className="tech12-unavailable"><Package size={20}/><small>{t('لا توجد صور قابلة للعرض لهذا المنتج حاليًا.','Aucune photo disponible pour cet article.')}</small></div>
+ const go=(n:number)=>{
+  const next=(n+images.length)%images.length
+  setPhoto(next)
+  const rail=thumbs.current,button=rail?.children[next]
+  if(rail&&button){
+   const b=button.getBoundingClientRect(),r=rail.getBoundingClientRect()
+   if(b.left<r.left||b.right>r.right)rail.scrollBy({left:b.left+b.width/2-r.left-r.width/2})
+  }
+ }
+ return <div className="tech5-gallery gallery371" role="region" aria-label={t('صور المنتج','Photos du produit')}>
+  <div className="tech5-main-photo" dir="ltr" style={{'--photo-ratio':ratios[selected]??0.75} as CSSProperties}
+   onLoadCapture={e=>{
+    const el=e.target
+    if(el instanceof HTMLImageElement&&el.naturalHeight&&el.classList.contains('tech-zoomable')){
+     const ratio=el.naturalWidth/el.naturalHeight
+     setRatios(old=>old[selected]===ratio?old:{...old,[selected]:ratio})
+    }
+   }}
+   onTouchStart={e=>{const p=e.touches[0];start.current=e.touches.length===1?{x:p.clientX,y:p.clientY}:null}}
+   onTouchCancel={()=>{start.current=null}}
+   onTouchEnd={e=>{
+    const first=start.current,last=e.changedTouches[0];start.current=null
+    if(!first||!last||e.touches.length||images.length<2)return
+    const dx=last.clientX-first.x,dy=last.clientY-first.y
+    if(Math.abs(dx)>42&&Math.abs(dx)>Math.abs(dy)*1.5){
+     ignoreTapUntil.current=Date.now()+300;go(index+(dx<0?1:-1))
+    }
+   }}
+   onClickCapture={e=>{if(Date.now()<ignoreTapUntil.current){e.stopPropagation();e.preventDefault()}}}>
+   <Asset key={selected} path={selected} alt={name} zoom/>
+   {images.length>1&&<>
+    <button type="button" className="tech5-prev" aria-label={t('الصورة السابقة','Photo précédente')} onClick={()=>go(index-1)}><ChevronLeft size={20}/></button>
+    <button type="button" className="tech5-next" aria-label={t('الصورة التالية','Photo suivante')} onClick={()=>go(index+1)}><ChevronRight size={20}/></button>
+    <span className="count371" aria-live="polite">{index+1} / {images.length}</span>
+   </>}
+  </div>
+  {images.length>1&&<div ref={thumbs} className="tech-thumbs tech7-thumbs" dir="ltr" aria-label={indicative?t('صور المنتج','Photos du produit'):name}>
+   {images.map((path,i)=><button type="button" key={path} aria-label={t('صورة','Photo')+' '+(i+1)} aria-pressed={i===index} onClick={()=>go(i)}><Asset path={path} alt={name}/></button>)}
+  </div>}
+ </div>
 }
 export function Variants({product,products}:{product:Product;products:Product[]}){
  const {ar,t}=useTechLanguage()
@@ -57,7 +102,7 @@ export function PreviewDetail({p,previews,action}:{p:Preview;previews:Preview[];
  const label=(v:Preview)=>ar?(v.color_ar||v.color_fr):(v.color_fr||v.color_ar)
  const {colors,sizes}=previewChoices(p,previews)
  const photos=photosFor(p),packCounts=declaredPackCounts(p.name_ar)
- return <><Link className="tech-back" to="/tech"><ArrowLeft size={17}/>{t('العودة إلى المنتجات','Retour aux produits')}</Link>
+ return <><Link className="tech-back gallery371-back" to="/tech"><ArrowLeft size={17}/>{t('العودة إلى المنتجات','Retour aux produits')}</Link>
  <section className="tech-product-detail tech5-detail">
  {photos.length>0&&<ProductGallery key={p.key} images={photos} name={name} indicative/>}
  <div className="tech-panel tech-product-info"><h2>{name}</h2>

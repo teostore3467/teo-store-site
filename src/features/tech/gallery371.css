@@ -1,0 +1,95 @@
+.tech-page.tech-v4 .tech5-gallery.gallery371 {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  align-content: start;
+  align-self: start;
+  min-width: 0;
+  width: 100%;
+  gap: 8px;
+}
+.tech-page.tech-v4 .gallery371 .tech5-main-photo {
+  justify-self: center;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: var(--photo-ratio);
+  max-width: calc(580px * var(--photo-ratio));
+  max-width: calc(min(580px,60svh) * var(--photo-ratio));
+  max-height: min(580px,60vh);
+  max-height: min(580px,60svh);
+  background: transparent;
+  touch-action: pan-y pinch-zoom;
+}
+.tech-page.tech-v4 .gallery371 .tech5-main-photo > span:first-child {
+  position: absolute;
+  inset: 0;
+}
+.tech-page.tech-v4 .gallery371 .tech5-main-photo > span > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: center;
+  border-radius: 14px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.gallery371 .count371 {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #0f172acc;
+  color: white;
+  border-radius: 24px;
+  padding: 4px 11px;
+  font: 600 12px/1.4 system-ui,sans-serif;
+  pointer-events: none;
+}
+.tech-v4 .gallery371 .tech5-main-photo > button {width:44px;height:44px}
+.tech-page.tech-v4 .gallery371 .tech7-thumbs {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  gap: 7px;
+  padding: 2px;
+  scroll-padding: 2px;
+  scrollbar-width: thin;
+}
+.tech-page.tech-v4 .gallery371 .tech7-thumbs > button {
+  flex: 0 0 54px;
+  width: 54px;
+  height: 66px;
+  padding: 2px;
+  border-radius: 10px;
+  background: transparent;
+}
+.tech-page.tech-v4 .gallery371 .tech7-thumbs img {object-fit:cover;border-radius:7px}
+.tech-page.tech-v4 .gallery371 .tech7-thumbs button[aria-pressed=true] {
+  border: 2px solid #387af8;
+}
+.tech-page.tech-v4 .gallery371 .tech-lightbox {
+  touch-action: auto;
+  padding-top: max(18px,env(safe-area-inset-top));
+}
+.tech-page.tech-v4 .gallery371 .tech-lightbox button {
+  top: max(18px,env(safe-area-inset-top));
+  transform: none;
+  right: 15px;
+  color: #111827;
+  background: white;
+}
+@media (max-width:680px) {
+  .tech-page.tech-v4 .gallery371-back {display:none}
+  .tech-page.tech-v4 .tech-product-detail.tech5-detail {grid-template-columns:minmax(0,1fr)}
+  .tech-page.tech-v4 .gallery371 .tech5-main-photo {
+    max-width:calc(52vh * var(--photo-ratio));
+    max-width:calc(52svh * var(--photo-ratio));
+    max-height:52vh;
+    max-height:52svh;
+  }
+}
