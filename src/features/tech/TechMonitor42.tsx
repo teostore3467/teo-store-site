@@ -1,3 +1,4 @@
+import {Shipping47} from './Shipping47'
 import {useMemo} from 'react'
 import {watch42} from './monitor42'
 import type {Product,Cost,Order} from './tech'
@@ -19,5 +20,6 @@ export function Monitor42({products,costs,orders,profits,ar,pending,error}:{
  </div>
  <p>{t('طلبات مفتوحة','Commandes ouvertes')} {orders.filter(o=>!['cancelled','delivered'].includes(o.status)).length} · {t('ربح المنتجات المسلّمة حسب السجلات','Marge enregistrée des livraisons')} <bdi>{total.toFixed(2)} MRU</bdi></p>
  <small>{t('أسعار مطابقة','Prix conformes')} {s.matched}/{s.shown} · <bdi>15% (20–100) MRU</bdi></small>
+ <Shipping47 products={products} costs={costs} ar={ar}/>
  </section>
 }

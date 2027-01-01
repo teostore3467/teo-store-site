@@ -1,3 +1,4 @@
+import {pilot47} from './shein-pilot.mjs'
 import {readFileSync, mkdirSync, writeFileSync, renameSync, existsSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {stageFeed} from './shein-feed.mjs'
@@ -14,13 +15,15 @@ function run(){
   if (!Array.isArray(registry) || !registry.length) throw Error('Missing catalog registry')
   const prior=existsSync(root+'stage.json')?read('stage.json'):null
   const next=stageFeed(JSON.parse(input.toString('utf8')),policy,registry,prior)
-  if (prior?.digest===digest && !next.changes.length) return console.log('Already staged')
+  const pilot=pilot47(next,policy)
+  if (prior?.digest===digest && !next.changes.length && JSON.stringify(prior.pilot)===JSON.stringify(pilot)) return console.log('Already staged')
   const folder=root+'history/'+Date.now()+'-'+process.pid
   mkdirSync(folder,{recursive:true})
   if(prior) writeFileSync(folder+'/previous.json',JSON.stringify(prior),{flag:'wx'})
   const review=reviewFeed(next,prior,registry)
   writeFileSync(folder+'/review.json',JSON.stringify(review,null,2),{flag:'wx'})
-  const state=JSON.stringify({...next,digest,review})
+  writeFileSync(folder+'/pilot.json',JSON.stringify(pilot,null,2),{flag:'wx'})
+  const state=JSON.stringify({...next,digest,review,pilot})
   writeFileSync(folder+'/snapshot.json',state,{flag:'wx'})
   writeFileSync(folder+'/pending.json',state,{flag:'wx'})
   renameSync(folder+'/pending.json',root+'stage.json')
