@@ -30,7 +30,11 @@ export function stageFeed(feed, approval, registry, previous = null, now = Date.
       requireField(!existing.has(id), 'Ambiguous existing listing')
       existing.set(id, localId)
     }
-    if (text(sku)) refs.set(norm(sku), retired ? null : id)
+    if (text(sku)) {
+      const key=norm(sku)
+      // Never let a later active record shadow a retired or conflicting SKU.
+      refs.set(key, retired || (refs.has(key) && refs.get(key)!==id) ? null : id)
+    }
   }
   const prior = new Map(previous?.rows.map(row => [row.sku, row]))
   const rows = [], seen = new Set(), skus = new Set(), changes = []

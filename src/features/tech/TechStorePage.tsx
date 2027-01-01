@@ -138,8 +138,11 @@ function OpenTechStoreV24({browse,admin}:{browse:boolean;admin:boolean}){
  const deferredQuery=useDeferredValue(query)
  const matches=useMemo(()=>catalogMatcher(deferredQuery),[deferredQuery])
  const favoriteIds=useMemo(()=>new Set(favorites),[favorites])
- const itemSize=(p:Product|Preview)=>'id' in p?p.size_v7??'':p.size_v9??''
- const itemColor=(p:Product|Preview)=>'id' in p?(ar?p.color_ar_v7:p.color_fr_v7)??'':(ar?p.color_ar:p.color_fr)??''
+ const itemSize=(p:Product|Preview)=>(('id' in p?p.size_v7:p.size_v9)??'').trim()
+ const itemColor=(p:Product|Preview)=>{
+  const [a,f]='id' in p?[p.color_ar_v7,p.color_fr_v7]:[p.color_ar,p.color_fr]
+  return ((ar?a:f)?.trim()||(ar?f:a)?.trim()||'')
+ }
  const visibleItems=items,visiblePreviews=previews
  const allOptions=useMemo(()=>[...visibleItems,...visiblePreviews],[visibleItems,visiblePreviews])
  const scopedOptions=useMemo(()=>allOptions.filter(p=>matchesTaxonomy(p,category,collection)),[allOptions,category,collection])

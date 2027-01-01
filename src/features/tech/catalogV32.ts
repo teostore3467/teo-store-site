@@ -1,6 +1,7 @@
 export function normalizeSearch(value:string){
  return value.normalize('NFKD').replace(/\p{M}|ـ/gu,'').toLowerCase()
-  .replace(/ى/g,'ي').replace(/[٠-٩]/g,n=>String(n.charCodeAt(0)-1632))
+  .replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/œ/g,'oe')
+  .replace(/[٠-٩۰-۹]/g,n=>String(n.charCodeAt(0)&15))
   .replace(/[^\p{L}\p{N}]+/gu,' ').trim()
 }
 
