@@ -101,19 +101,19 @@ function OpenTechStoreV24({browse,admin}:{browse:boolean;admin:boolean}){
  const channelName=(p:Product)=>p.mode==='preorder'?t('حسب الطلب','À la commande'):t('جاهز','En stock')
  const available=(p:Product)=>p.max_qty>=min(p)
  useEffect(()=>{
-  let live=true,openReady=cacheOpen!==undefined,listReady=cacheItems!==undefined||cachePreviews!==undefined,success=0
+  let live=true,openReady=cacheOpen!==undefined,listReady=cachePreviews!==undefined||(!browse&&cacheItems!==undefined),success=0
   const ready=()=>{if(live&&openReady&&listReady)setLoading(false)}
   // On remount use the fresh in-memory result immediately; refresh in background otherwise.
   if(refresh===0&&cacheOpen!==undefined&&cacheItems&&cachePreviews&&Date.now()-cacheAt<30000){setLoading(false);return}
   setFailed(false);setPreviewFailed(false)
   const open=timed(rpc<boolean>('visible25')).then(v=>{if(!live)return;cacheOpen=v;setEnabled(v);openReady=true;ready()}).catch(()=>{if(live&&cacheOpen===undefined){setFailed(true);setLoading(false)}})
-  const list=timed(rpc<Product[]>('catalog')).then(v=>{if(!live)return;cacheItems=(v??[]).filter(p=>matchesTaxonomy(p,'all')&&Array.isArray(p.images)&&p.images.length>=5);setItems(cacheItems);success++;listReady=true;ready()})
+  const list=timed(rpc<Product[]>('catalog')).then(v=>{if(!live)return;cacheItems=(v??[]).filter(p=>matchesTaxonomy(p,'all')&&Array.isArray(p.images)&&p.images.length>=5);setItems(cacheItems);success++;if(!browse)listReady=true;ready()})
   const refs=timed(fetchPreviews()).then(v=>{if(!live)return;cachePreviews=(v??[]).filter(p=>matchesTaxonomy(p,'all'));setPreviews(cachePreviews);success++;listReady=true;ready()}).catch(e=>{if(live)setPreviewFailed(true);throw e})
   void Promise.allSettled([open,list,refs]).then(()=>{if(!live)return;if(success===2&&openReady)cacheAt=Date.now();if(!success&&!cacheItems&&!cachePreviews)setFailed(true);setLoading(false)})
   void timed(rpc2<Schedule>('schedule')).then(v=>{if(live){cacheSchedule=v;setSchedule(v)}}).catch(()=>{})
   void timed(supabase.rpc('teo_tech_shop_public_v11')).then(config=>{if(live&&!config.error&&config.data){cacheShop=config.data as ShopV11;setShop(cacheShop)}}).catch(()=>{})
   return()=>{live=false}
- },[refresh])
+ },[refresh,browse])
  useEffect(()=>{const timer=window.setInterval(()=>{if(document.visibilityState==='visible')setRefresh(v=>v+1)},60000);return()=>window.clearInterval(timer)},[])
  useEffect(()=>{setQty(product&&Number.isInteger(requestedQty)&&requestedQty>=(product.minimum_qty??1)&&requestedQty<=product.max_qty?requestedQty:product?.minimum_qty??1);setErr('');setReviews([]);let live=true;if(productId)void rpc<Review[]>('public_reviews',{p_product:productId}).then(v=>{if(live)setReviews(v??[])}).catch(()=>{});return()=>{live=false}},[productId,product?.minimum_qty,product?.max_qty,requestedQty])
  useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(cart));localStorage.setItem(previewKey,JSON.stringify(previewCart));window.dispatchEvent(new Event('teo-tech-cart-change'))}catch{/* session only */}},[cart,previewCart])
