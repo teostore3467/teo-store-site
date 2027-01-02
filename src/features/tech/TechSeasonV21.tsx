@@ -11,6 +11,7 @@ export function useSeasonV21(){
 }
 export function seasonTitle56(mode:SeasonV21,ar:boolean){
  const labels={off:['عادي','Normal'],ramadan:['رمضان','Ramadan'],eid:['العيد','Aïd'],school:['العودة للمدارس','Rentrée'],summer:['الصيف','Été'],winter:['الشتاء','Hiver']}
+ if(mode==='off')return ar?'عادي':'Normal'
  return (ar?'اختيارات ':'Sélection ')+labels[mode][ar?0:1]
 }
 export function SeasonBadgeV21({product,season}:{product:unknown;season:SeasonV21}){

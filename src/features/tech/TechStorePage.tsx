@@ -128,7 +128,7 @@ function OpenTechStoreV24({browse,admin}:{browse:boolean;admin:boolean}){
  const editPreview=(id:string)=>setPreviewCart(c=>c.filter(l=>l.key!==id))
  const lines=Object.entries(cart).map(([id,q])=>({id,q,p:items.find(p=>p.id===id)}))
 
- const subtotal=lines.reduce((s,l)=>s+(l.p?unitPrice(l.p,l.q)*l.q:0),0)+previewLines.reduce((sum,l)=>sum+(l.p?estimatedPrice(l.p)??0:0)*l.qty,0),fee=100,total=Math.round((subtotal+fee)*100)/100
+ const subtotal=lines.reduce((s,l)=>s+(l.p?unitPrice(l.p,l.q)*l.q:0),0)+previewLines.reduce((sum,l)=>sum+(l.p?estimatedPrice(l.p)??0:0)*l.qty,0),fee=ship.fee,total=Math.round((subtotal+fee)*100)/100
 
  // TEO CHECKOUT V23
  const cartSignature=JSON.stringify([user,cart,previewCart,delivery,total,enabled,browse,lines.map(l=>[l.id,l.p?.price_mru,l.p?.max_qty])])
@@ -202,6 +202,7 @@ function OpenTechStoreV24({browse,admin}:{browse:boolean;admin:boolean}){
 
 function Preorder53({p,user,save,full,existing}:{save:(line:PreviewLine)=>void;full:boolean;existing?:PreviewLine;p:Preview;user:string|null|undefined}){
  const {ar,t}=useTechLanguage(),navigate=useNavigate()
+ const [buy58,buyNow58]=useState(false)
  const [qty,setQty]=useState(String(existing?.qty??1)),ship=useShip56(),[size,setSize]=useState(()=>{try{return p.size_v9||sessionStorage.getItem('teo54-size-'+p.key)||''}catch{return p.size_v9??''}})
  useEffect(()=>{try{sessionStorage.setItem('teo54-size-'+p.key,size)}catch{}},[p.key,size])
  const [busy,setBusy]=useState(false),[error,setError]=useState('')
@@ -228,8 +229,8 @@ function Preorder53({p,user,save,full,existing}:{save:(line:PreviewLine)=>void;f
  const add56=<button type="button" className="tech-secondary" disabled={full||busy||packMissing||option.length>80||!valid||!!p.size_required&&!size.trim()} onClick={()=>save({key:p.key,qty:n,size:option,color,request:uid()})}>{full?t('السلة ممتلئة','Panier complet'):existing?t('تحديث السلة','Mettre à jour le panier'):t('أضف إلى السلة','Ajouter au panier')}</button>
  async function send(e:React.FormEvent){
   e.preventDefault()
-  if(!user||lock.current||packMissing||option.length>80||!valid||!price||!ship.valid||p.size_required&&!size.trim())return
-  const args={p_lines:[{source:p.key,qty:n,size:option}],p_expected_total:Math.round((price*n+100)*100)/100,...ship.args}
+  if(!buy58||!user||lock.current||packMissing||option.length>80||!valid||!price||!ship.valid||p.size_required&&!size.trim())return
+  const args={p_lines:[{source:p.key,qty:n,size:option}],p_expected_total:Math.round((price*n+ship.fee)*100)/100,...ship.args}
   const body=JSON.stringify(args)
   if(request.current.body!==body)request.current={body,id:uid()}
   lock.current=true;setBusy(true);setError('')
@@ -242,13 +243,14 @@ function Preorder53({p,user,save,full,existing}:{save:(line:PreviewLine)=>void;f
  return <form className="tech-form request54" onSubmit={send}>
  {options}
  {option.length>80&&<small role="alert">{t("اختصر المقاس أو الموديل.","Raccourcissez la taille ou le modèle.")}</small>}
- <label>{packs.length?t("عدد العبوات","Nombre de lots"):t('الكمية','Quantité')}<input required type="number" min={1} max={100} step={1} disabled={busy} inputMode="numeric" value={qty} onChange={e=>setQty(e.target.value)}/></label>
+ <label>{packs.length?t('عدد العبوات','Nombre de lots'):t('الكمية','Quantité')}</label>
+ <div className="qty58" dir="ltr"><button type="button" disabled={busy||n<=1} onClick={()=>setQty(String(n-1))}>−</button><input aria-label={t('الكمية','Quantité')} type="number" min={1} max={100} required value={qty} inputMode="numeric" disabled={busy} onChange={e=>setQty(e.target.value)}/><button type="button" disabled={busy||n>=100} onClick={()=>setQty(String(n+1))}>+</button></div>
 
- {add56}
- {!user?<TechLogin/>:<>{valid&&<><div className="tech-total"><span>{t('المنتجات','Articles')}</span><bdi>{money(price*n)}</bdi></div><Ship56 ship={ship} total={Math.round((price*n+100)*100)/100} disabled={busy}/></>}
+ {!buy58?<div className="buy58">{add56}<button className="tech-primary" type="button" disabled={!valid||packMissing||option.length>80||!!p.size_required&&!size.trim()} onClick={()=>buyNow58(true)}>{t('اشترِ الآن','Acheter maintenant')}</button></div>:<><button type="button" disabled={busy} className="tech-secondary" onClick={()=>buyNow58(false)}>{t('العودة للمنتج','Retour au produit')}</button>
+ {!user?<TechLogin/>:<>{valid&&<><div className="tech-total"><span>{t('المنتجات','Articles')}</span><bdi>{money(price*n)}</bdi></div><Ship56 ship={ship} total={Math.round((price*n+ship.fee)*100)/100} disabled={busy}/></>}
  {error&&<p className="tech-error" role="alert">{error}</p>}
  <button type="submit" className="tech-primary" disabled={busy||packMissing||option.length>80||!valid||!ship.valid||!!p.size_required&&!size.trim()}>{busy?t('جار الإرسال…','Envoi…'):t('تسجيل الطلب والمتابعة للدفع','Commander et payer')}</button>
- <Link className="tech-secondary" to="/tech/commandes">{t('متابعة طلباتي','Mes commandes')}</Link></>}
+ <Link className="tech-secondary" to="/tech/commandes">{t('متابعة طلباتي','Mes commandes')}</Link></>}</>}
  </form>
 }
 
@@ -259,25 +261,29 @@ function useShip56(){
  const change=(key:keyof typeof data,v:string)=>{setData(d=>({...d,[key]:v}));setAccepted(false)}
  const a=normalizeWhatsApp(data.recipient),b=normalizeWhatsApp(data.backup),phone=normalizeWhatsApp(data.phone)
  const city=delivery==='station'?data.city.trim():'Nouakchott'
- const valid=!!(accepted&&phone&&a&&b&&a!==b&&data.name.trim()&&city&&data.address.trim().length>=3)
- return {delivery,setDelivery,accepted,setAccepted,opt,setOpt,data,change,valid,a,b,args:{p_name:data.name.trim(),p_phone:phone,p_recipient:a,p_backup:b,p_address:data.address.trim(),p_city:city,p_delivery:delivery,p_accept:accepted,p_opt_in:opt,p_language:ar?'ar':'fr'}}
+ const pickup=delivery==='pickup',fee=pickup?0:100
+ const valid=!!(accepted&&phone&&data.name.trim()&&(pickup||a&&b&&a!==b&&city&&data.address.trim().length>=3))
+ return {pickup,fee,delivery,setDelivery,accepted,setAccepted,opt,setOpt,data,change,valid,a,b,args:{p_name:data.name.trim(),p_phone:phone,p_recipient:pickup?null:a,p_backup:pickup?null:b,p_address:pickup?'':data.address.trim(),p_city:city,p_delivery:delivery,p_accept:accepted,p_opt_in:opt,p_language:ar?'ar':'fr'}}
 }
 function Ship56({ship:s,total,disabled}:{ship:ReturnType<typeof useShip56>;total:number;disabled:boolean}){
  const {t}=useTechLanguage(),outside=s.delivery==='station'
  const field=(key:'recipient'|'backup'|'name'|'city'|'address',label:string,tel=false)=><label>{label}<input required type={tel?'tel':'text'} dir={tel?'ltr':'auto'} maxLength={tel?45:key==='address'?350:100} minLength={key==='address'?3:1} value={s.data[key]} onChange={e=>s.change(key,e.target.value)}/></label>
  return <fieldset className="ship56" disabled={disabled}><legend>{t('الاستلام والتتبع','Livraison et suivi')}</legend>
- <label>{t('وجهة الطلب','Destination')}<select value={s.delivery} onChange={e=>{s.setDelivery(e.target.value);s.setAccepted(false)}}><option value="nouakchott">{t('داخل نواكشوط','Dans Nouakchott')}</option><option value="station">{t('خارج نواكشوط','Hors Nouakchott')}</option></select></label>
+ <strong>{t('طريقة الاستلام','Mode de réception')}</strong>
+ {([['pickup',t('استلام شخصي','Retrait sur place')],['nouakchott',t('داخل نواكشوط','Dans Nouakchott')],['station',t('خارج نواكشوط · إلى المحطة','Hors Nouakchott · Gare')]]).map(([code,label])=><label className="choice58" key={code}><input type="radio" name="delivery58" checked={s.delivery===code} onChange={()=>{s.setDelivery(code);s.setAccepted(false)}}/><span>{label}</span><bdi>{code==='pickup'?t('مجاني','Gratuit'):'100 MRU'}</bdi></label>)}
+ {s.pickup&&<small>{t('ادفع ثمن المنتجات فقط. سنتواصل معك لتحديد مكان وموعد الاستلام عند الجاهزية.','Payez uniquement les articles. Nous vous contacterons pour convenir du lieu et du moment du retrait.')}</small>}
  {field('name',t('اسم المستلم','Nom du destinataire'))}
- {outside&&field('city',t('مدينة الوصول','Ville de destination'))}
+ {!s.pickup&&<>{outside&&field('city',t('مدينة الوصول','Ville de destination'))}
  {field('address',t('الحي والعنوان وأقرب معلم','Quartier, adresse et repère'))}
  {field('recipient',t('هاتف المستلم','Téléphone du destinataire'),true)}
  {field('backup',t('رقم إضافي مختلف','Autre numéro distinct'),true)}
  {(s.data.recipient&&!s.a||s.data.backup&&!s.b||s.a&&s.a===s.b)&&<small role="alert">{t('أدخل رقمين مختلفين من 8 أرقام أو مع رمز الدولة.','Deux numéros distincts à 8 chiffres ou avec indicatif.')}</small>}
+ </>}
  <WhatsAppField value={s.data.phone} onChange={v=>s.change('phone',v)} disabled={disabled}/>
  <label className="tech-check"><input type="checkbox" checked={s.opt} onChange={e=>s.setOpt(e.target.checked)}/>{t('أرغب بتحديثات التتبع عبر واتساب','Recevoir le suivi par WhatsApp')}</label>
- <div className="tech-total"><span>{outside?t('إلى المحطة فقط','Jusqu’à la gare uniquement'):t('التوصيل للعنوان','À domicile')}</span><bdi>{money(100)}</bdi></div>
+ <div className="tech-total"><span>{s.pickup?t('استلام شخصي','Retrait sur place'):outside?t('إلى المحطة فقط','Jusqu’à la gare uniquement'):t('التوصيل للعنوان','À domicile')}</span><bdi>{money(s.fee)}</bdi></div>
  <div className="tech-total"><strong>{t('المطلوب الآن','À payer maintenant')}</strong><bdi>{money(total)}</bdi></div>
  <p>{t('حسب الطلب فقط. التوصيل من 4 إلى 16 يومًا بعد الشحن. اختر وسيلة التحويل في الخطوة التالية وارفع لقطة الدفع للمراجعة.','Sur commande uniquement. Livraison sous 4 à 16 jours après expédition. Choisissez le transfert puis joignez une capture pour vérification.')}</p>
- <label className="tech-check"><input required type="checkbox" checked={s.accepted} onChange={e=>s.setAccepted(e.target.checked)}/>{outside?t('أوافق على الدفع المسبق. 100 MRU تغطي التوصيل للمحطة فقط. سيتصل بي المتجر ويرفق صور الطرد عند الإرسال وأدفع باقي أجرة النقل للناقل.','J’accepte le prépaiement. Les 100 MRU couvrent uniquement le trajet jusqu’à la gare. La boutique me contactera et joindra des photos du colis à l’envoi. Je paierai le solde au transporteur.'):t('أوافق على الدفع المسبق والتوصيل إلى عنواني داخل نواكشوط مقابل 100 MRU للطلب.','J’accepte le prépaiement et la livraison à mon adresse dans Nouakchott pour 100 MRU par commande.')}</label>
+ <label className="tech-check"><input required type="checkbox" checked={s.accepted} onChange={e=>s.setAccepted(e.target.checked)}/>{s.pickup?t('أوافق على دفع ثمن المنتجات مسبقًا والاستلام بنفسي دون رسوم.','J’accepte le prépaiement des articles et le retrait gratuit sur place.'):outside?t('أوافق على الدفع المسبق. 100 MRU تغطي التوصيل للمحطة فقط. سيتصل بي المتجر ويرفق صور الطرد عند الإرسال وأدفع باقي أجرة النقل للناقل.','J’accepte le prépaiement. Les 100 MRU couvrent uniquement le trajet jusqu’à la gare. La boutique me contactera et joindra des photos du colis à l’envoi. Je paierai le solde au transporteur.'):t('أوافق على الدفع المسبق والتوصيل إلى عنواني داخل نواكشوط مقابل 100 MRU للطلب.','J’accepte le prépaiement et la livraison à mon adresse dans Nouakchott pour 100 MRU par commande.')}</label>
  </fieldset>
 }
