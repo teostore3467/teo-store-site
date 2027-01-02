@@ -380,6 +380,12 @@ const toastTimerRef = useRef<number | null>(null)
   }, [])
 
   const userId = currentUser?.id
+  const [admin57,setAdmin57]=useState('')
+  useEffect(()=>{
+    let live=true
+    if(userId)void supabase.rpc('is_admin').then(({data,error})=>{if(live)setAdmin57(!error&&data===true?userId:'')},()=>{})
+    return ()=>{live=false}
+  },[userId])
   const supportAlerts = useSupportAlerts(userId)
   const cartLines = useCart()
   useEffect(() => {
@@ -741,6 +747,7 @@ const toastTimerRef = useRef<number | null>(null)
       <span className="teo-user-avatar">{profileInitial}</span>
       <div className="min-w-0 flex-1"><strong>{profileName}</strong>{currentUser?.email&&<p dir="ltr" className="teo-drawer-muted">{currentUser.email}</p>}</div>
     </div>
+    {userId&&admin57===userId&&menuLink(LayoutGrid,'/admin/tech',t('لوحة إدارة TEO TECH','Administration TEO TECH'))}
     {accountItems.map(({Icon,href,ar,fr})=>menuLink(Icon,href,t(ar,fr)))}
     <button type="button" className="teo-drawer-link" onClick={()=>openDrawer('notifications')}><Bell/><span className="teo-drawer-label">{t('الإشعارات','Notifications')}</span>{pill(unreadCount)}</button>
     <hr className="teo-drawer-rule"/>
@@ -778,7 +785,7 @@ const toastTimerRef = useRef<number | null>(null)
                 window.setTimeout(()=>document.querySelector<HTMLInputElement>('.teo-mobile-search input')?.focus(),0)
               }}><Search aria-hidden="true"/></button>
               {isAuthenticated&&<button type="button" className="teo-compact-control teo-notice-header-button" onClick={()=>openDrawer('notifications')} aria-label={t('الإشعارات','Notifications')+': '+unreadCount} title={t('الإشعارات','Notifications')}><Bell aria-hidden="true"/>{badge(unreadCount)}</button>}<button type="button" className="teo-compact-control teo-premium-message" onClick={()=>openDrawer('chat')} aria-label={t('المحادثات','Messages')+': '+supportAlerts.count} title={t('المحادثات','Messages')}><MessageCircle aria-hidden="true"/>{badge(supportAlerts.count)}</button>
-              {!techPage&&<button type="button" className="teo-compact-control" onClick={()=>openDrawer('cart')} aria-label={t('السلة','Panier')+' '+cartLines.length}><ShoppingCart/>{badge(cartLines.length)}</button>}
+              <button type="button" className={'teo-compact-control'+(techPage?' tech-desktop-cart57':'')} onClick={()=>openDrawer('cart')} aria-label={t('السلة','Panier')+' '+(techPage?techCount:cartLines.length)}><ShoppingCart/>{badge(techPage?techCount:cartLines.length)}</button>
               <button type="button" className="teo-compact-control teo-premium-language" onClick={toggleLanguage} aria-label={t('تغيير اللغة','Changer la langue')}>{isArabic?'FR':'AR'}</button>
               <ThemeSwitch arabic={isArabic}/>
               <button type="button" data-teo-account-trigger className={'teo-compact-control '+(isAuthenticated?'teo-avatar':'')} disabled={authLoading} onClick={()=>openDrawer('account')} aria-label={t('القائمة والحساب','Menu et compte')} title={isAuthenticated?profileName:t('القائمة','Menu')}>{isAuthenticated?profileInitial:<UserRound aria-hidden="true"/>}</button>

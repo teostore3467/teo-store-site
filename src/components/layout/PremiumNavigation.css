@@ -54,3 +54,5 @@ html[data-teo-theme=dark] body,html[data-teo-theme=dark] #root{background:#0D152
  .teo-premium-bottom-nav svg{width:18px;height:18px}
  .teo-premium-public:has(.teo-premium-bottom-nav){padding-bottom:calc(54px + env(safe-area-inset-bottom,0px))}
 }
+
+@media(max-width:1023px){.teo-premium-header button.tech-desktop-cart57{display:none!important}}
