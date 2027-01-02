@@ -19,8 +19,8 @@ export function useZones(){
  return zones
 }
 export function Delivery52(){
- const zones=useZones(),{ar,t}=useTechLanguage()
- return <div><p>{t('حسب الطلب فقط · التوصيل من 4 إلى 16 يومًا بعد الشحن.','Sur commande uniquement · Livraison de 4 à 16 jours après expédition.')}</p>{zones.length?zones.map(z=><p key={z.code}>{ar?z.name_ar:z.name_fr} · <bdi>{money(z.fee)}</bdi></p>):t('لا توجد تعرفة توصيل مؤكدة حاليًا.','Aucun tarif de livraison confirmé pour le moment.')} <Link to="/assistance">{t('اسأل خدمة الزبائن','Contacter le support')}</Link></div>
+ const {t}=useTechLanguage()
+ return <div><p>{t('حسب الطلب فقط · التوصيل من 4 إلى 16 يومًا بعد الشحن.','Sur commande uniquement · Livraison de 4 à 16 jours après expédition.')}</p>{t('100 MRU لكل طلب داخل نواكشوط أو حتى المحطة فقط لخارجها. نتصل بك ونرفق صور الطرد، وتدفع باقي النقل.','100 MRU par commande à Nouakchott ou jusqu’à la gare uniquement. Hors ville, nous vous appelons et joignons des photos. Le solde du transport reste à votre charge.')} <Link to="/assistance">{t('اسأل خدمة الزبائن','Contacter le support')}</Link></div>
 }
 export function MyOrders52(){
  const user=useTechUser(),login=useLoginText()
@@ -104,8 +104,8 @@ export function Operations52({select}:{select:(id:string)=>void}){
  <p role={h.pending_payments||h.failed_notifications||h.returns?'alert':undefined}>{t('طلبات مفتوحة','Commandes ouvertes')} {h.open_orders} · {t('مدفوعات للمراجعة','Paiements à vérifier')} {h.pending_payments} · {t('إشعارات فاشلة','Notifications échouées')} {h.failed_notifications}</p>
  <p>{t('تكلفة أو سعر غير مطابق','Anomalies tarifaires')} {h.price_errors} · {t('نفاد مخزون مؤكد','Ruptures confirmées')} {h.empty_stock} · {t('دون تأكيد المورد','Non confirmés')} {h.unverified}</p></div>}
  <p role="status">{message}</p>
- <details><summary>{t('مناطق التوصيل داخل موريتانيا','Zones de livraison en Mauritanie')} ({zones.filter(z=>Date.parse(z.expires_at)>Date.now()).length})</summary>
- {!zones.some(z=>Date.parse(z.expires_at)>Date.now())&&<p>{t('لا توجد تعرفة سارية. يمكن للزبون الاستلام مجانًا أو طلب تعرفة.','Aucun tarif valide. Retrait gratuit ou livraison sur devis.')}</p>}
+ <details><summary>{t('تعرفات مرجعية لا تؤثر على الدفع','Tarifs de référence hors paiement')} ({zones.filter(z=>Date.parse(z.expires_at)>Date.now()).length})</summary>
+ {!zones.some(z=>Date.parse(z.expires_at)>Date.now())&&<p>{t('التوصيل 100 MRU داخل نواكشوط أو إلى المحطة.','100 MRU dans Nouakchott ou jusqu’à la gare.')}</p>}
  {zones.map(z=><p key={z.code}>{ar?z.name_ar:z.name_fr} · {money(z.fee)} · {z.expires_at.slice(0,10)} {Date.parse(z.expires_at)<=Date.now()&&t("منتهية","Expiré")} <button type="button" disabled={busy} onClick={()=>void save(supabase.from('tech_zones48').update({active:false}).eq('code',z.code).select('code').single())}>{t('إيقاف','Désactiver')}</button></p>)}
  <form className="tech-form" onSubmit={e=>{
   e.preventDefault()
