@@ -1,0 +1,37 @@
+.manage54,.steps54,.request54,.size54,.banks54,.payment54{min-width:0;overflow-wrap:anywhere}
+.manage54,.steps54{display:grid;gap:12px;padding:16px;border:1px solid var(--color-border,#dce2ed);background:var(--color-surface,#fff);border-radius:16px}
+.steps54,.manage54>div,.banks54{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.steps54 span,.manage54>div>*{display:flex;gap:10px;align-items:center;font-weight:600;font-size:14px}
+.steps54 b{display:grid;place-items:center;border-radius:50%;width:28px;flex:none;height:28px;color:white;background:#106963}
+.manage54>div>*{text-align:start;align-items:start;flex-direction:column;justify-content:space-between;color:inherit;cursor:pointer;text-decoration:none;background:#347ff00b;border-radius:12px;padding:12px;border:1px solid #347ff035}
+.manage54 b{font-size:16px;color:var(--color-primary,#2563eb)}
+.manage54>div>*:hover,.chips54 button:hover{border-color:#2563eb}
+.teo54 .tech-heading{flex-wrap:wrap}
+.teo54 .tech-heading-actions{justify-content:flex-start}
+.teo54 .tech-card-body .tech9-order-kind{white-space:normal;line-height:1.5;height:auto}
+.teo54 .tech-card .tech7-card-add{display:flex;align-items:center;justify-content:center;min-height:44px;flex:none;padding:9px;margin:8px;border-radius:11px;color:white;background:#1858cd;white-space:normal;text-align:center}
+.teo54 .tech-product-info .tech7-delivery{display:flex;gap:10px;align-items:start;padding:13px;border-radius:13px;background:#1198880d;border:1px solid #11988845;line-height:1.6}
+.teo54 .tech7-delivery svg{flex:none;margin-top:3px}
+.request54,.size54{display:grid;gap:12px}
+.chips54{display:flex;flex-wrap:wrap;gap:6px;padding-block:10px}
+.chips54 button,.banks54 label{border:1px solid var(--color-border,#ccd7e4);cursor:pointer;min-width:44px;min-height:44px;padding:9px;border-radius:10px;background:transparent;color:inherit}
+.chips54 button[aria-pressed=true],.banks54 label:has(input:checked){background:#1858cd;color:white;border-color:#1858cd}
+.payment54{scroll-margin-top:110px}
+.banks54{padding:0;border:0;margin:0}
+.banks54 legend{margin-bottom:10px}
+.payment54 .banks54 label{display:flex;gap:8px;align-items:center;justify-content:center}
+.payment54 .banks54 input[type=radio]{width:17px;height:17px;min-height:17px;flex:none;margin:0;accent-color:#176649}
+.payment54 input[type=file]{max-width:100%;height:auto;white-space:normal}
+.payment54 input::file-selector-button{background:#1858cd;color:white;border:0;border-radius:8px;min-height:40px;padding:8px;margin-inline-end:8px}
+.teo54 :is(input,select),.payment54 :is(input,select){font-size:16px;max-width:100%}
+@media(max-width:640px){
+ .steps54{gap:6px;padding:10px}.steps54 span{flex-direction:column;font-size:12px;text-align:center;gap:5px}
+ .manage54>div,.banks54{grid-template-columns:1fr}
+ .manage54>div>*{flex-direction:row;align-items:center;flex-wrap:wrap}
+ .teo54 .tech-heading-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+ .teo54 .tech-heading-actions a{justify-content:center;min-height:44px;white-space:normal;text-align:center}
+ .teo54 .tech-heading-actions a span{display:inline}
+ .teo54 .tech-total,.payment54 .tech-total{flex-wrap:wrap;gap:8px}
+ .payment54 .banks54 label{justify-content:flex-start}
+ .tech-admin .tech-admin-tabs{flex-wrap:wrap}
+}

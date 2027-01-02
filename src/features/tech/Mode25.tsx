@@ -4,7 +4,7 @@ export function Mode25({sync}:{sync:(enabled:boolean)=>void}){
  const {t}=useTechLanguage()
  const [mode,set]=useState(''),[busy,wait]=useState(true),[err,error]=useState(false)
  useEffect(()=>{let live=true;void rpc<string>('mode25').then(v=>{if(live)set(v)}).catch(()=>{if(live)error(true)}).finally(()=>{if(live)wait(false)});return()=>{live=false}},[])
- const choices=[['browse',t('تصفح فقط','Consultation'),t('المنتجات ظاهرة دون شراء أو دفع','Catalogue sans achat ni paiement')],['maintenance',t('صيانة','Maintenance'),t('معاينة للإدارة فقط','Aperçu réservé aux admins')],['soon',t('قريبًا','Bientôt'),t('إخفاء الكتالوج','Masquer le catalogue')],['open',t('فتح البيع','Ouvrir les ventes'),t('السلة والشراء والدفع','Panier, achats et paiements')]]
+ const choices=[['browse',t('تصفح فقط','Consultation'),t('المنتجات ظاهرة دون شراء أو دفع','Catalogue sans achat ni paiement')],['maintenance',t('صيانة','Maintenance'),t('معاينة للإدارة فقط','Aperçu réservé aux admins')],['soon',t('قريبًا','Bientôt'),t('إخفاء الكتالوج','Masquer le catalogue')],['open',t('فتح البيع','Ouvrir les ventes'),t('طلب مسبق والدفع بعد التأكيد','Précommande et paiement après confirmation')]]
  async function change(key:string){
  if(busy||key===mode||!window.confirm(t('تغيير وضع المتجر إلى ','Passer au mode ')+choices.find(x=>x[0]===key)?.[1]+' ?'))return
  wait(true);error(false)

@@ -19,7 +19,7 @@ export function CatalogHelp({items,browse}:{items:Preview[];browse:boolean}){
   const matches=catalogMatcher(request.query)
   return distinctOptions(items.filter(p=>matches(p)&&(request.max===null||(estimatedPrice(p)??Infinity)<=request.max)),p=>p.variant_group_v9).slice(0,5)
  },[asked,items])
- const payment=browse?t('الشراء والدفع متوقفان. الأسعار تقديرية ولا تثبت التوفر.','Achats et paiements suspendus. Les prix indicatifs ne garantissent pas la disponibilité.'):t('تحقق من التوفر والمبلغ في سلة الطلب.','Vérifiez les disponibilités et le montant dans votre panier.')
+ const payment=browse?t('الشراء والدفع متوقفان. الأسعار تقديرية ولا تثبت التوفر.','Achats et paiements suspendus. Les prix indicatifs ne garantissent pas la disponibilité.'):t('أرسل طلبًا مسبقًا، وبعد التأكيد اختر وسيلة التحويل وأرفق لقطة الشاشة.','Précommandez puis, après confirmation, choisissez le moyen de paiement et joignez une capture.')
  return <details className="tech-panel tools37">
   <summary>{t('مساعد التسوق','Assistant shopping')}</summary>
   <p>{t('ابحث باسم المنتج أو بميزانيتك، أو اسأل عن طلباتك.','Recherchez par article ou budget, ou consultez vos commandes.')}</p>
