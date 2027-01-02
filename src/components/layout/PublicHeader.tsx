@@ -124,12 +124,12 @@ const toastTimerRef = useRef<number | null>(null)
 
   useEffect(() => { setDrawer(null); setIsSearchOpen(false); setSearchQuery(new URLSearchParams(search).get('q') ?? '') }, [locationKey, search])
   useEffect(() => {
-    const openCart = () => { setIsSearchOpen(false); setDrawer('cart') }
+    const openCart = () => { setIsSearchOpen(false); if(techPage){setDrawer(null);navigate('/tech?cart=1')}else setDrawer('cart') }
     const openChat = () => { setIsSearchOpen(false); setDrawer('chat') }
     window.addEventListener('teo-open-cart',openCart)
     window.addEventListener('teo-open-chat',openChat)
     return () => { window.removeEventListener('teo-open-cart',openCart); window.removeEventListener('teo-open-chat',openChat) }
-  }, [])
+  }, [techPage,navigate])
 
   const [
     notifications,
@@ -725,6 +725,7 @@ const toastTimerRef = useRef<number | null>(null)
     {Icon:UserRound,href:'/profil?section=account',ar:'ملفي الشخصي',fr:'Mon profil'},
     {Icon:Package,href:'/profil?section=orders',ar:'طلباتي',fr:'Mes commandes'},
     {Icon:Package,href:'/tech/commandes',ar:'طلبات TEO TECH',fr:'Commandes TEO TECH'},
+    {Icon:Package,href:'/tech?devis=1&mine=1',ar:'طلبات التأكيد السابقة',fr:'Anciens devis TEO TECH'},
     // Subscription history is available from orders when records exist.
     {Icon:Star,href:'/profil?section=loyalty',ar:'نقاطي',fr:'Mes points'},
   ]
@@ -747,7 +748,7 @@ const toastTimerRef = useRef<number | null>(null)
     {menuLink(Home,'/',t('الرئيسية','Accueil'))}
     {menuLink(LayoutGrid,'/services-numeriques',t('الخدمات الرقمية','Services numériques'))}
     {menuLink(Package,'/tech','TEO TECH')}
-    {menuLink(Heart,'/favoris',t('المفضلة','Favoris'))}
+    {menuLink(Heart,techPage?'/tech?favorites=1':'/favoris',t('المفضلة','Favoris'))}
     <button type="button" className="teo-drawer-link" onClick={()=>openDrawer('chat')}><MessageCircle/><span className="teo-drawer-label">{t('الدعم والمحادثات','Assistance & messages')}</span>{pill(supportAlerts.count)}</button>
     <hr className="teo-drawer-rule"/>
     {languageButton}
@@ -777,7 +778,7 @@ const toastTimerRef = useRef<number | null>(null)
                 window.setTimeout(()=>document.querySelector<HTMLInputElement>('.teo-mobile-search input')?.focus(),0)
               }}><Search aria-hidden="true"/></button>
               {isAuthenticated&&<button type="button" className="teo-compact-control teo-notice-header-button" onClick={()=>openDrawer('notifications')} aria-label={t('الإشعارات','Notifications')+': '+unreadCount} title={t('الإشعارات','Notifications')}><Bell aria-hidden="true"/>{badge(unreadCount)}</button>}<button type="button" className="teo-compact-control teo-premium-message" onClick={()=>openDrawer('chat')} aria-label={t('المحادثات','Messages')+': '+supportAlerts.count} title={t('المحادثات','Messages')}><MessageCircle aria-hidden="true"/>{badge(supportAlerts.count)}</button>
-              <button type="button" className="teo-compact-control" onClick={()=>openDrawer('cart')} aria-label={t('السلة','Panier')+': '+(techPage?techCount:cartLines.length)} title={t('السلة','Panier')}><ShoppingCart aria-hidden="true"/>{badge(techPage?techCount:cartLines.length)}</button>
+              {!techPage&&<button type="button" className="teo-compact-control" onClick={()=>openDrawer('cart')} aria-label={t('السلة','Panier')+' '+cartLines.length}><ShoppingCart/>{badge(cartLines.length)}</button>}
               <button type="button" className="teo-compact-control teo-premium-language" onClick={toggleLanguage} aria-label={t('تغيير اللغة','Changer la langue')}>{isArabic?'FR':'AR'}</button>
               <ThemeSwitch arabic={isArabic}/>
               <button type="button" data-teo-account-trigger className={'teo-compact-control '+(isAuthenticated?'teo-avatar':'')} disabled={authLoading} onClick={()=>openDrawer('account')} aria-label={t('القائمة والحساب','Menu et compte')} title={isAuthenticated?profileName:t('القائمة','Menu')}>{isAuthenticated?profileInitial:<UserRound aria-hidden="true"/>}</button>
@@ -790,7 +791,7 @@ const toastTimerRef = useRef<number | null>(null)
        <Link to="/" aria-current={pathname==='/'?'page':undefined}><Home/><span>{t('الرئيسية','Accueil')}</span></Link>
        <Link to="/services-numeriques" aria-current={pathname.startsWith('/services-numeriques')?'page':undefined}><LayoutGrid/><span>{t('الخدمات','Services')}</span></Link>
        <button type="button" onClick={()=>openDrawer('cart')} aria-current={pathname==='/panier'||drawer==='cart'||techPage&&new URLSearchParams(search).get('cart')==='1'?'page':undefined}><ShoppingCart/>{badge(techPage?techCount:cartLines.length)}<span>{t('سلتي','Panier')}</span></button>
-       <Link to="/favoris" aria-current={favoritePage?'page':undefined}><Heart/><span>{t('المفضلة','Favoris')}</span></Link>
+       <Link to={techPage?'/tech?favorites=1':'/favoris'} aria-current={favoritePage||techPage&&new URLSearchParams(search).get('favorites')==='1'?'page':undefined}><Heart/><span>{t('المفضلة','Favoris')}</span></Link>
        <Link to={isAuthenticated?'/profil':'/connexion'} onClick={closeDrawer} aria-current={accountPage?'page':undefined}><UserRound/><span>{t('حسابي','Compte')}</span></Link>
       </nav>}
       {drawer&&<HeaderDrawer key={drawer} kind={drawer} title={drawerTitle} arabic={isArabic} onClose={closeDrawer}>
