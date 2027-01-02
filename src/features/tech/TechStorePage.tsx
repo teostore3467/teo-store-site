@@ -22,7 +22,7 @@ import './techV11.css'
 import './techV12.css'
 import './techV13.css'
 import './techV15.css'
-import {declaredPackCounts,hasPackLabel} from './techPackV15'
+import {declaredPackCounts,hasPackLabel,packLabel} from './techPackV15'
 import {departmentsV16,departmentOf,departmentLabel,subcategoryLabel,subcategoriesOf,matchesTaxonomy} from './techTaxonomyV16'
 import './techV16.css'
 import {type ShopV11,CampaignV11} from './TechDayV11'
@@ -205,6 +205,10 @@ function Preorder53({p,user}:{p:Preview;user:string|null|undefined}){
  const [qty,setQty]=useState('1'),[phone,setPhone]=useState(''),[size,setSize]=useState(()=>{try{return p.size_v9||sessionStorage.getItem('teo54-size-'+p.key)||''}catch{return p.size_v9??''}})
  useEffect(()=>{try{sessionStorage.setItem('teo54-size-'+p.key,size)}catch{}},[p.key,size])
  const [busy,setBusy]=useState(false),[error,setError]=useState('')
+ const packs=p.size_v9?[]:declaredPackCounts(p.name_ar)
+ const [pack,setPack]=useState(()=>{try{return Number(sessionStorage.getItem('teo54-pack-'+p.key))||0}catch{return 0}})
+ const packMissing=packs.length>0&&!packs.includes(pack)
+ const option=[packs.includes(pack)?packLabel(pack,false):'',size.trim()].filter(Boolean).join(' · ')
  const lock=useRef(false),request=useRef({body:'',id:''})
  const price=estimatedPrice(p),color=(ar?p.color_ar||p.color_fr:p.color_fr||p.color_ar)??''
  const n=Number(qty),valid=Number.isInteger(n)&&n>=1&&n<=100
@@ -214,6 +218,7 @@ function Preorder53({p,user}:{p:Preview;user:string|null|undefined}){
  const groups=sizeGroupsV21(d,sub)
  const sizeTitle=isPhoneModelV21(d,sub)?t('موديل الهاتف','Modèle du téléphone'):sub==='bedding'?t('أبعاد الفراش','Dimensions de lit'):sub.includes('shoes')||sub==='sandals'?t('مقاس الحذاء','Pointure'):t('المقاس المطلوب','Taille souhaitée')
  const options=<>{color&&<strong>{t('اللون','Couleur')} · {color}</strong>}
+ {packs.length>0&&<div className="size54"><strong>{t('اختر العبوة المطلوبة','Choisissez le conditionnement')}</strong><div className="chips54">{packs.map(n=><button type="button" key={n} aria-pressed={pack===n} disabled={busy} onClick={()=>{setPack(n);try{sessionStorage.setItem('teo54-pack-'+p.key,String(n))}catch{}}}>{packLabel(n,ar)}</button>)}</div><small>{t('سنتحقق من سعر العبوة المختارة قبل الدفع.','Nous vérifierons le prix du lot choisi avant paiement.')}</small></div>}
  {p.size_v9?<strong>{sizeTitle} · <bdi>{p.size_v9}</bdi></strong>:p.size_required&&<div className="size54">
  <strong>{sizeTitle}</strong><small>{t('اختر مقاسًا لنتحقق منه أو اكتبه. الخيارات المقترحة لا تعني تأكيد التوفر.','Choisissez ou saisissez une taille à vérifier. Les suggestions ne garantissent pas la disponibilité.')}</small>
  {groups.map((g,i)=><details key={g.fr} open={i===0&&g.values.length<=16}><summary>{ar?g.ar:g.fr}</summary><div className="chips54">{g.values.map(v=><button type="button" dir="ltr" key={v} disabled={busy} aria-pressed={size===v} onClick={()=>setSize(v)}>{v}</button>)}</div></details>)}
@@ -222,8 +227,8 @@ function Preorder53({p,user}:{p:Preview;user:string|null|undefined}){
  if(!user)return <div className="tech-form">{options}<TechLogin/></div>
  async function send(e:React.FormEvent){
   e.preventDefault()
-  if(!user||lock.current||!valid||!price||!normalizeWhatsApp(phone))return
-  const args={p_key:p.key,p_qty:n,p_price:price,p_phone:normalizeWhatsApp(phone),p_size:size.trim(),p_color:color.trim()}
+  if(!user||lock.current||packMissing||option.length>80||!valid||!price||!normalizeWhatsApp(phone))return
+  const args={p_key:p.key,p_qty:n,p_price:price,p_phone:normalizeWhatsApp(phone),p_size:option,p_color:color.trim()}
   const body=JSON.stringify(args)
   if(request.current.body!==body)request.current={body,id:uid()}
   lock.current=true;setBusy(true);setError('')
@@ -235,11 +240,12 @@ function Preorder53({p,user}:{p:Preview;user:string|null|undefined}){
  }
  return <form className="tech-form request54" onSubmit={send}>
  {options}
- <label>{t('الكمية','Quantité')}<input required type="number" min={1} max={100} step={1} disabled={busy} inputMode="numeric" value={qty} onChange={e=>setQty(e.target.value)}/></label>
+ {option.length>80&&<small role="alert">{t("اختصر المقاس أو الموديل.","Raccourcissez la taille ou le modèle.")}</small>}
+ <label>{packs.length?t("عدد العبوات","Nombre de lots"):t('الكمية','Quantité')}<input required type="number" min={1} max={100} step={1} disabled={busy} inputMode="numeric" value={qty} onChange={e=>setQty(e.target.value)}/></label>
  <WhatsAppField value={phone} onChange={setPhone} disabled={busy}/>
  {valid&&<div className="tech-total"><span>{t('المجموع التقديري قبل التوصيل المحلي','Estimation hors livraison locale')}</span><bdi>{money(price*n)}</bdi></div>}
  {error&&<p className="tech-error" role="alert">{error}</p>}
- <button type="submit" className="tech-primary" disabled={busy||!valid||!normalizeWhatsApp(phone)||!!p.size_required&&!size.trim()}>{busy?t('جار الإرسال…','Envoi…'):t('إرسال طلب مسبق دون دفع','Précommander sans payer')}</button>
+ <button type="submit" className="tech-primary" disabled={busy||packMissing||option.length>80||!valid||!normalizeWhatsApp(phone)||!!p.size_required&&!size.trim()}>{busy?t('جار الإرسال…','Envoi…'):t('إرسال طلب مسبق دون دفع','Précommander sans payer')}</button>
  <Link className="tech-secondary" to="/tech?devis=1&mine=1">{t('متابعة الطلبات المسبقة','Suivre mes précommandes')}</Link>
  </form>
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ImageOff, Package, ArrowRight } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useLanguage } from '../../i18n/LanguageContext'
 import './tech.css'
@@ -102,6 +102,6 @@ export function Asset({bucket='teo-tech-products',path,alt='',zoom=false,fallbac
  {open&&url&&<div role="dialog" aria-modal="true" className="tech-lightbox" onClick={()=>setOpen(false)}><button type="button" aria-label={t('إغلاق','Fermer')} onClick={()=>setOpen(false)}>×</button>{picture(true)}</div>}</>
 }
 export function TechEntry(){const [open,setOpen]=useState(false);const {t}=useTechLanguage();useEffect(()=>{let live=true;void rpc<boolean>('visible25').then(v=>{if(live)setOpen(v)}).catch(()=>{});return()=>{live=false}},[]);return <Link to="/tech" className="tech-entry"><span className="tech-entry-icon"><Package size={24}/></span><span><strong>TEO TECH</strong><small>{t('التقنية والتسوق','Tech & shopping')}</small></span><span className="tech-entry-action">{open?t('اكتشف','Découvrir'):t('قريبًا','Bientôt')}<ArrowRight size={17}/></span></Link>}
-export function TechLogin(){const {t}=useTechLanguage();return <div className="tech-panel tech-empty"><Package size={34}/><h2>{t('سجل الدخول للمتابعة','Connectez-vous pour continuer')}</h2><Link className="tech-primary" to="/connexion">{t('تسجيل الدخول','Connexion')}</Link></div>}
+export function TechLogin(){const {t}=useTechLanguage(),location=useLocation();return <div className="tech-panel tech-empty"><Package size={34}/><h2>{t('سجل الدخول للمتابعة','Connectez-vous pour continuer')}</h2><Link className="tech-primary" to={"/connexion?redirect="+encodeURIComponent(location.pathname+location.search)}>{t('تسجيل الدخول','Connexion')}</Link></div>}
 export function Status({value}:{value:string}){const {ar}=useTechLanguage();return <span className="tech-status" data-status={value}>{statusLabel(value,ar)}</span>}
 export function ReviewCard({review}:{review:Review}){const {t}=useTechLanguage();return <article className="tech-review"><div className="tech-row"><span className="tech-stars" aria-label={String(review.rating)+'/5'}>{'★'.repeat(review.rating)}{'☆'.repeat(5-review.rating)}</span><small>{t('شراء موثق','Achat vérifié')} · {when(review.created_at)}</small></div>{review.comment&&<p className="tech-text">{review.comment}</p>}{review.images.length>0&&<div className="tech-thumbs">{review.images.map(p=><div key={p}><Asset bucket="teo-tech-reviews" path={p} zoom/></div>)}</div>}</article>}
